@@ -368,3 +368,38 @@ select.campo option { background: #111; color: #fff; }
 .ini-d { font-size: 11px; color: var(--sec); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cifra { display: none; }
 .ini[data-k=alarma] .ini-c { font-size: 32px; }
+/* vistas de la Agenda (vistas_agenda.js): cifra de puntos, etiquetas en mayúsculas y tarjetas con el color de urgencia. Usan --txt/--sec/--vidrio: valen en todos los estilos y temas */
+.va { padding: 4px 0 2px; } .va + .va { margin-top: 6px; }
+.va-et, .va-s { color: var(--sec); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; margin: 2px 0; }
+.va-big { font-size: 48px; font-weight: 700; line-height: 1.05; letter-spacing: -1px; padding: 2px 0 6px; } .va-reloj { font-size: 72px; letter-spacing: -2px; }
+.va-ocupado { color: var(--acento); }
+.va-t { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.va-card { padding: 12px 14px; border-radius: 18px; background: var(--vidrio); } .va-mini .va-big { font-size: 28px; padding: 0 0 4px; }
+.va-card.u-rojo { background: #d71921; color: #fff; } .va-card.u-naranja { background: #ff7a1a; color: #000; } .va-card.u-amarillo { background: #ffd21a; color: #000; }
+.va-card.u-verde { background: #2fbf71; color: #000; } .va-card.u-azul { background: #3d8bff; color: #fff; }
+.va-card[class*=u-] .va-et, .va-card[class*=u-] .va-s { color: inherit; opacity: .75; }
+.va-p { display: grid; grid-template-columns: 44px 44px 1fr; gap: 8px; align-items: center; padding: 6px 10px; margin-bottom: 4px; border-radius: 14px; background: var(--vidrio); }
+.va-d { font-size: 11px; font-weight: 700; text-align: center; padding: 2px 0; border-radius: 8px; letter-spacing: 1px; background: var(--b2); }
+.va-d.u-rojo { background: #d71921; color: #fff; } .va-d.u-naranja { background: #ff7a1a; color: #000; } .va-d.u-amarillo { background: #ffd21a; color: #000; } .va-d.u-verde { background: #2fbf71; color: #000; } .va-d.u-azul { background: #3d8bff; color: #fff; }
+.va-h { color: var(--sec); font-size: 11px; letter-spacing: 1px; } .va-p .va-t { font-size: 13px; font-weight: 500; }
+.va-anio { display: grid; grid-template-columns: repeat(31, 1fr); gap: 3px; padding: 4px 0 8px; } .va-anio i { aspect-ratio: 1; border-radius: 50%; background: #333; }
+.va-anio i.p { background: #fff; } .va-anio i.h { background: #d71921; }
+#w[data-tema=oscuro] .va-anio i.p { background: #111; } #w[data-tema=oscuro] .va-anio i.f { background: #ccc; }
+.va-card { text-shadow: none; }
+/* vistas Semana, Mes, Carga, Etiquetas, Semana en horas y Días: los colores de evento van en --c (colorea / data-c) */
+.va-pts { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; } .va-pts i, .va-pt { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--txt)); flex: none; } .va-pts b { font-size: 9px; color: var(--sec); line-height: 1; }
+.va-sd { display: grid; grid-template-columns: 34px 30px 1fr 20px; gap: 8px; align-items: center; padding: 5px 10px; margin-bottom: 3px; border-radius: 14px; background: var(--vidrio); }
+.va-sd.hoy, .va-cr.hoy { box-shadow: inset 0 0 0 1px var(--acento); } .va-dn { color: var(--sec); font-size: 10px; letter-spacing: 1.5px; } .va-dd { font-size: 20px; font-weight: 700; }
+.va-n { color: var(--sec); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; } .va-sd.fest .va-dd, .va-mc.fest em, .va-ch.fest { color: var(--acento); }
+.va-mes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; } .va-ms { color: var(--sec); font-size: 10px; font-weight: 500; letter-spacing: 1px; }
+.va-mc { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-height: 34px; padding: 3px 0; border-radius: 10px; background: var(--vidrio); } .va-mc em { font-style: normal; font-size: 12px; font-weight: 600; } .va-mc .va-pts { min-height: 7px; justify-content: center; }
+.va-mc.hoy { background: #d71921; color: #fff; } .va-mc.hoy em { color: #fff; } .va-mc.hoy .va-pts i { box-shadow: 0 0 0 1px #fff; }
+.va-cr, .va-er { display: grid; grid-template-columns: 34px 1fr 40px; gap: 8px; align-items: center; padding: 4px 10px; margin-bottom: 3px; border-radius: 14px; background: var(--vidrio); } .va-er { grid-template-columns: minmax(70px, 38%) 1fr 24px; }
+.va-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; } .va-bar i { height: 10px; border-radius: 3px; background: var(--b2); } .va-bar i.on { background: var(--txt); } .va-bar i.on.mucho { background: var(--acento); }
+.va-en { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.va-hg { display: grid; gap: 0 4px; grid-template-columns: 22px repeat(var(--n, 3), 1fr); } .va-hg.va-n2 { --n: 2; } .va-hg.va-n3 { --n: 3; } .va-hg.va-n4 { --n: 4; } .va-hg.va-n7 { --n: 7; }
+.va-ch { text-align: center; font-size: 10px; letter-spacing: 1px; color: var(--sec); padding-bottom: 3px; } .va-ch b { font-size: 13px; color: var(--txt); } .va-ch.hoy { color: var(--acento); } .va-ch.fest b { color: var(--acento); }
+.va-hl .wh-h { width: 22px; font-size: 9px; } .va-hc { margin: 2px 0 4px; border-radius: 8px; background: var(--vidrio); overflow: hidden; } .va-hc.hoy { box-shadow: inset 0 0 0 1px var(--acento); } .va-hc .wh-ya { left: 0; }
+.va-hc .wh-in { padding: 2px 3px; border-radius: 6px; font-size: 10px; } .va-n7 .va-hc .wh-in { font-size: 9px; padding: 1px 2px; } .va-hc .wh-b .tt { -webkit-line-clamp: 4; }
+
+.va-hc .wh-b .tt { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: 10px; line-height: 1.15; } .va-hc .wh-in { padding-left: 3px; padding-right: 2px; } /* columnas estrechas: mejor cortar la palabra que partirla letra a letra */

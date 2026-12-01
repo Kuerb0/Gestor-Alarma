@@ -5,7 +5,7 @@ const T = require('./tiempo'), Puente = require('./puente'), Salida = require('.
 
 const ICONO = path.join(__dirname, 'assets', 'icon.png');
 const W = 260, H = 480, ANCHO = { pequeno: 240, mediano: 260, grande: 320 }; // ancho del overlay según el tamaño de las burbujas // el overlay es transparente y click-through: tener más espacio del necesario no estorba
-let app, log, HUMO, ventanas = () => [], alAbrir = () => {}, alEtiquetas = () => {};
+let app, log, HUMO, ventanas = () => [], alAbrir = () => {}, alEtiquetas = () => {}, oculto = () => false;
 let DIR, DATOS, AJUSTES, alarmas = [], externas = [], descartadasExt = new Set(), sincronizando = false, promesaSync = null, ultimoSync = null, exportando = false, pendientesBorrar = [], proximoIntentoOutlook = 0, categorias = {}, ajustes = { formato: 'adaptativo', ventanaDias: 14, calendarioOutlook: '' }, overlay;
 
 // ---- disco: escritura atómica con copia .bak de la versión anterior
@@ -142,7 +142,7 @@ function crearOverlay() {
   overlay.setIgnoreMouseEvents(true);
   colocarOverlay();
   overlay.loadFile(path.join(__dirname, 'overlay.html'), HUMO ? { query: { humo: '1' } } : {}); // en la prueba de humo no suena
-  overlay.once('ready-to-show', () => overlay.showInactive());
+  overlay.once('ready-to-show', () => { if (!oculto()) overlay.showInactive(); }); // main decide si las fichas arrancan ocultas
 }
 
 // ---- IPC: el renderer solo puede pedir estas operaciones
@@ -203,7 +203,7 @@ const menuItems = () => [
 ];
 
 function iniciar(o) { // llamar con la app lista; `ventanas()` devuelve las ventanas del panel que también reciben los envíos
-  ({ app, log, HUMO } = o); if (o.ventanas) ventanas = o.ventanas; if (o.alAbrir) alAbrir = o.alAbrir; if (o.alEtiquetas) alEtiquetas = o.alEtiquetas;
+  ({ app, log, HUMO } = o); if (o.ventanas) ventanas = o.ventanas; if (o.alAbrir) alAbrir = o.alAbrir; if (o.alEtiquetas) alEtiquetas = o.alEtiquetas; if (o.oculto) oculto = o.oculto;
   DIR = HUMO ? app.getPath('userData') : path.join(app.getPath('appData'), 'gestor-alarmas'); // los datos del Gestor, para no perder nada
   fs.mkdirSync(DIR, { recursive: true });
   DATOS = path.join(DIR, 'alarmas.json'); AJUSTES = path.join(DIR, 'ajustes.json');

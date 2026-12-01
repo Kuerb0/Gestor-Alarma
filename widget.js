@@ -1,12 +1,12 @@
 // Widget del escritorio: la misma gráfica que una pestaña del panel (tipo = tiempo | sistema), en su propia ventana.
 const $ = id => document.getElementById(id);
 const tipo = ['sistema', 'agenda', 'notas', 'alarmas'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
-let buscaAl = false, qAl = '', notas = null, listaAl = null, formatoAl = 'adaptativo', firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '';
+let etiq = null, ultH = '', tic = 0, buscaAl = false, qAl = '', notas = null, listaAl = null, formatoAl = 'adaptativo', firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '';
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'alarmas');
 function pinta() {
   if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; $('w-c').innerHTML = o.html; }
-  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, maxDiaAg(correo)); $('w-c').innerHTML = htmlAgenda(correo, { ...cfg, dia: diaSel }); colorea($('w-c')); }
+  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, maxDiaAg(correo)); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel }, etiq, new Date()); if (h !== ultH) { ultH = h; $('w-c').innerHTML = h; colorea($('w-c')); } } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'alarmas') pintaAlarmasW();
   else $('w-c').innerHTML = sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
@@ -64,9 +64,11 @@ function pintaCfg() {
   const nd = tipo === 'tiempo' ? `<div class="cfg-f"><span>Próx. días</span>${[3, 5, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '';
   const hop = (de, a, v) => Array.from({ length: a - de + 1 }, (_, k) => de + k).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join(''); // rango de horas editable (mín. 2 h entre Desde y Hasta)
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
-  const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span>${[['eventos', 'Eventos'], ['horas', 'Horas']].map(([k, n]) => `<button class="cfg-b" data-modo="${k}" aria-pressed="${cfg.modo === k}">${n}</button>`).join('')}</div>${cfg.modo === 'horas' ? selHoras : `<div class="cfg-f"><span>Días</span>${[1, 3, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>`}`;
+  const clasico = tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'; // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
+  const nn = ['cuentas', 'proximos'].includes(cfg.modo) ? `<div class="cfg-f"><span>Cuántos</span>${[3, 5].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
+  const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[2, 3, 4].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 3, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
   const selTema = `<div class="cfg-f"><span>Tema</span><select class="cfg-s" id="w-tema" aria-label="Tema de contraste" title="${tema === 'auto' ? 'Automático: mide el fondo del escritorio (ahora: ' + nombreTema(temaEf).toLowerCase() + ')' : nombreTema(tema)}">${TEMAS.map(([k, n]) => `<option value="${k}"${k === tema ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
-  $('w-cfg').innerHTML = `${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div><div class="cfg-f"><span>Detalle</span>${niv}</div>${selTema}<div class="cfg-g">${sw}</div>${nd}${na}`;
+  $('w-cfg').innerHTML = `${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
 }
 $('w-g').onclick = () => { const h = $('w-cfg').hidden; $('w-cfg').hidden = !h; $('w-g').setAttribute('aria-expanded', h); if (h) pintaCfg(); };
 document.addEventListener('contextmenu', e => { // clic derecho: abre el panel de ajustes (con el rango de horas) y lo deja a la vista
@@ -78,11 +80,11 @@ $('w-cfg').addEventListener('click', e => {
   if (b.dataset.tam) { cfg.tam = b.dataset.tam; $('w').classList.remove('fijo'); } // elegir un tamaño vuelve al automático
   else if (b.dataset.nd) cfg.ndias = +b.dataset.nd;
   else if (b.dataset.na) cfg.n = +b.dataset.na;
-  else if (b.dataset.modo) cfg.modo = b.dataset.modo;
   else if (b.dataset.niv) Object.entries(NIVELES[b.dataset.niv]).forEach(([k, v]) => cfg[k] = !!v);
   guardaCfg();
 });
 $('w-cfg').addEventListener('change', e => { // desplegables «Desde» / «Hasta»: siempre quedan al menos 2 h entre uno y otro
+  if (e.target.id === 'w-modo') { cfg.modo = e.target.value; guardaCfg(); return; }
   if (e.target.id === 'w-tema') { tema = TEMAS.some(([k]) => k === e.target.value) ? e.target.value : 'auto'; aplicaTema(); api.widgetTema(tema); pintaCfg(); return; } // el tema no es parte de cfg: va por su propio canal
   const hh = e.target.dataset.hh;
   if (hh) { const v = +e.target.value; if (hh === 'h0') { cfg.h0 = v; cfg.h1 = Math.max(cfg.h1, v + 2); } else { cfg.h1 = v; cfg.h0 = Math.min(cfg.h0, v - 2); } guardaCfg(); return; }
@@ -151,7 +153,11 @@ else if (tipo === 'alarmas') { // datos del motor (alarmas.js): lista y formato 
   window.alarmas.formato().then(f => { formatoAl = f; ticAl(); }); window.alarmas.alFormato(f => { formatoAl = f; ticAl(); });
   setInterval(ticAl, 1000);
 }
-else if (tipo === 'agenda') { api.on('correo', r => { correo = r; pinta(); }); setInterval(pinta, 6e4); } // la línea de «ahora» avanza sola
+else if (tipo === 'agenda') { // «importante» = etiquetas de la pestaña Alarmas (mismo canal que el panel; main.js manda 'sync' también a los widgets de Agenda)
+  api.on('correo', r => { correo = r; pinta(); });
+  window.alarmas.syncEstado().then(s => { etiq = s.etiquetas; pinta(); }); window.alarmas.alSync(s => { etiq = s.etiquetas; pinta(); });
+  setInterval(() => { if (cfg.modo === 'reloj' || ++tic % 30 === 0) pinta(); }, 1000); // la línea de «ahora» y las cuentas atrás avanzan solas (el reloj cada segundo; el resto cada 30 s)
+}
 else {
   api.on('sistema', s => { sis = s; pinta(); });
   if (navigator.getBattery) navigator.getBattery().then(b => { bateria = b; b.onlevelchange = b.onchargingchange = pinta; pinta(); }).catch(() => {});

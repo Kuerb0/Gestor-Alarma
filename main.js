@@ -88,15 +88,18 @@ function pausarUso(hasta) {
   uso && uso.pausar(hasta); tray && tray.setContextMenu(menu());
   clearTimeout(tPausaUso); if (hasta && Number.isFinite(hasta)) tPausaUso = setTimeout(() => tray && tray.setContextMenu(menu()), Math.max(0, hasta - Date.now()) + 1e3); // al caducar, el menú deja de decir «en pausa»
 }
-// ---- Ctrl+Alt+H: oculta o enseña las fichas de alarmas y eventos (el overlay). Solo en memoria: al reiniciar vuelven a verse.
+// ---- Ctrl+Alt+H: oculta o enseña las fichas de alarmas y eventos (el overlay), en memoria.
 // Si con ellas ocultas empieza a sonar una alarma nueva, vuelven a salir solas (lo que ya sonaba al ocultarlas no cuenta).
+// ajustes.fichas (menú de la bandeja): 'ver' (por defecto), 'ocultas' (arrancan ocultas; salen al sonar) o 'nunca' (desactivadas: no salen ni al sonar; el aviso suena igual)
 let fichasOcultas = false, sonabanAlOcultar = new Set();
-function verFichas() { const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) completa || fichasOcultas ? ov.hide() : ov.showInactive(); }
+const fichasNunca = () => ajustes.fichas === 'nunca';
+function verFichas() { const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) completa || fichasOcultas || fichasNunca() ? ov.hide() : ov.showInactive(); }
+function modoFichas(m) { ajustes.fichas = m; guardarAjustes(); ocultarFichas(m !== 'ver'); }
 function ocultarFichas(v = !fichasOcultas) {
   fichasOcultas = v; sonabanAlOcultar = new Set(v ? Alarmas.sonando() : []);
   verFichas(); tray && tray.setContextMenu(menu());
 }
-function vigilarFichas() { if (fichasOcultas && Alarmas.sonando().some(id => !sonabanAlOcultar.has(id))) ocultarFichas(false); }
+function vigilarFichas() { if (fichasOcultas && !fichasNunca() && Alarmas.sonando().some(id => !sonabanAlOcultar.has(id))) ocultarFichas(false); }
 const estado = () => enviar('estado', { abierto, fijado: ajustes.fijado });
 
 // ---- lecturas (si falla, se conserva el último dato bueno y se marca `obsoleto`)
@@ -134,7 +137,7 @@ async function leerCorreo() { // nunca dos lecturas de Outlook a la vez; si lleg
   if (leyendoCorreo) { pendienteCorreo = true; return; }
   leyendoCorreo = true;
   try {
-    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14) }), c = r.ok ? limpiar({ ...r, dias: diasAgenda }) : r; conservar('correo', c);
+    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, abiertosDe('agenda').some(id => ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(cfgWidget(id).modo)) ? 45 : 0) }), c = r.ok ? limpiar({ ...r, dias: diasAgenda }) : r; conservar('correo', c);
     if (c.ok && Array.isArray(c.agenda)) try { Alarmas.seguirOutlook(c.agenda); } catch (e) { log('seguir Outlook ' + (e && e.stack || e)); } // las alarmas ligadas a un evento siguen sus cambios en Outlook
   } // se leen ≥14 días (el overlay colorea alarmas lejanas); la pestaña pinta solo `dias`
   catch (e) { log('correo ' + e.message); conservar('correo', { ok: false, motivo: 'error' }); }
@@ -281,6 +284,7 @@ app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia &&
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
 const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, alarmas: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Alarmas' } };
 const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], alarmas: ['crear', 'externas'] }; // qué se puede mostrar/ocultar en cada widget
+const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const WMIN = { ancho: 160, alto: 80 }, WMAX = 1400; // límites del tamaño a mano
 const gw = id => (ajustes.widgets && ajustes.widgets[id]) || {};
 const ponGw = (id, v) => { ajustes.widgets = { ...ajustes.widgets, [id]: { ...gw(id), ...v } }; };
@@ -298,7 +302,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
   if (tipo === 'alarmas') n.n = [3, 5, 8].includes(c.n) ? c.n : 5; // cuántas alarmas se enseñan
-  if (tipo === 'agenda') { n.modo = c.modo === 'horas' ? 'horas' : 'eventos'; n.ndias = [1, 3, 7].includes(c.ndias) ? c.ndias : 3; }
+  if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = [1, 2, 3, 4, 7].includes(c.ndias) ? c.ndias : 3; }
   { const d0 = tipo === 'agenda' ? 8 : 0, d1 = tipo === 'agenda' ? 20 : 24; if (tipo === 'tiempo' || tipo === 'agenda') { n.h0 = Number.isInteger(c.h0) ? Math.max(0, Math.min(22, c.h0)) : d0; n.h1 = Math.max(n.h0 + 2, Math.min(24, Number.isInteger(c.h1) ? c.h1 : d1)); } } // rango de horas editable: eje del gráfico del Tiempo / línea de tiempo de la Agenda
   return n;
 }
@@ -404,6 +408,7 @@ ipcMain.on('widget:cfg', (e, c) => {
   if (cfgWidget(id).tam !== tamAntes) sinTamanoManual(id); // elegir Pequeño/Mediano/Grande vuelve al tamaño automático
   guardarAjustes();
   const w = widgets.get(id), b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, width: anchoWidget(id), height: b.height }); pintarWidgets();
+  if (tipoDe(id) === 'agenda' && ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(cfgWidget(id).modo)) leerCorreo(); // estos modos miran 45 días
 });
 // Tamaño a mano. Con `ancla` (arrastre de un borde o esquina: 'n','s','e','w' y combinaciones) llegan dx/dy en px desde que se pulsó, y se aplican a los límites
 // que tenía la ventana entonces: con 'w'/'n' el borde contrario se queda quieto (con el escalado de pantalla, innerWidth no coincide con getBounds: no se usa).
@@ -518,7 +523,8 @@ const menu = () => Menu.buildFromTemplate([
   { label: 'Abrir Outlook al iniciar', type: 'checkbox', checked: ajustes.abrirOutlook !== false, click: i => { ajustes.abrirOutlook = i.checked; guardarAjustes(); } },
   { type: 'separator' },
   ...Alarmas.menuItems(),
-  { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas, click: i => ocultarFichas(i.checked) },
+  { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas || fichasNunca(), enabled: !fichasNunca(), click: i => ocultarFichas(i.checked) },
+  { label: 'Alarmas arriba a la derecha', submenu: [['ver', 'Mostrar siempre'], ['ocultas', 'Ocultas al arrancar (salen al sonar)'], ['nunca', 'Desactivadas']].map(([m, l]) => ({ label: l, type: 'radio', checked: (ajustes.fichas || 'ver') === m, click: () => modoFichas(m) })) },
   { label: 'Esconder widgets (Ctrl+Alt+J)', type: 'checkbox', checked: widgetsOcultos, click: i => ponerOcultos(i.checked) },
   { type: 'separator' },
   { label: silenciando() ? `No molestar · hasta las ${horaSilencio()}` : 'No molestar', submenu: [
@@ -676,7 +682,8 @@ app.whenReady().then(async () => {
   AJUSTES = path.join(app.getPath('userData'), 'ajustes.json');
   try { ajustes = { ...ajustes, ...JSON.parse(fs.readFileSync(AJUSTES, 'utf8')) }; } catch {}
   crearVentana();
-  Alarmas.iniciar({ app, log, HUMO, alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
+  fichasOcultas = !HUMO && ['ocultas', 'nunca'].includes(ajustes.fichas);
+  Alarmas.iniciar({ app, log, HUMO, oculto: () => fichasOcultas || fichasNunca(), alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
   uso = require('./uso').crear({ dir: path.join(app.getPath('userData'), 'uso') }); uso.limpiar(); setInterval(() => uso.limpiar(), 864e5);
   if (HUMO) { // datos de uso inventados de ayer y hoy, para que los gráficos tengan algo que enseñar
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const H = 36e5, M = 6e4, udir = path.join(app.getPath('userData'), 'uso'); fs.mkdirSync(udir, { recursive: true });
@@ -867,7 +874,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 14 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 27 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   await js(win, `document.querySelectorAll('.wg')[0].click()`); await esp(1200);
   if (!widgets.has('tiempo') || cfgWidget('tiempo').dias !== false || cfgWidget('tiempo').tam !== 'p') fallos.push('galería: pulsar una variante no abre el widget con su configuración');
@@ -980,6 +987,18 @@ async function humo() {
         ponerWidget('agenda', true, { tam: 'm', modo: 'horas', h0: Math.max(0, hh - 1), h1: Math.min(24, Math.max(0, hh - 1) + 6), todo: true, lugar: false, ndias: 3 }); await esp(900);
         if (await n(wa, '.wh-b') < 2 || await n(wa, '.wchip') !== 1) fallos.push('widget Agenda: el modo horas no pinta bloques');
         await captura('widget-agenda-horas', wa);
+        ponerWidget('agenda', true, { tam: 'm', modo: 'reloj' }); await esp(900);
+        if (await n(wa, '.va-reloj') !== 1) fallos.push('widget Agenda: el modo reloj no pinta la hora');
+        await captura('widget-agenda-reloj', wa);
+        ponerWidget('agenda', true, { tam: 'm', modo: 'cuentas', n: 3 }); await esp(900);
+        if (await n(wa, '.va-card') < 1) fallos.push('widget Agenda: el modo cuentas atrás no pinta tarjetas');
+        await captura('widget-agenda-cuentas', wa);
+        ponerWidget('agenda', true, { tam: 'm', modo: 'mes' }); await esp(900);
+        if (await n(wa, '.va-mc') < 28) fallos.push('widget Agenda: el modo mes no pinta el calendario');
+        await captura('widget-agenda-mes', wa);
+        ponerWidget('agenda', true, { tam: 'g', modo: 'semanah', h0: Math.max(0, hh - 1), h1: Math.min(24, Math.max(0, hh - 1) + 8) }); await esp(900);
+        if (await n(wa, '.va-hc') !== 7) fallos.push('widget Agenda: el modo semana en horas no pinta 7 columnas');
+        await captura('widget-agenda-semanah', wa);
       }
       ponerWidget('agenda', false); await esp(200);
       enviar('correo', previo); // deja los datos de la prueba como estaban
