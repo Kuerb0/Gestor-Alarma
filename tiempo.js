@@ -129,13 +129,11 @@
     return `${pad(mi)}:${pad(se)}`;
   }
 
-  // Color de las cifras según lo que falta: azul (más de 1 h) → ámbar (a 10 min) → rojo (a 0). Mezcla lineal en RGB, uniforme en cada tramo.
-  const AZUL = [74, 163, 255], AMBAR = [255, 190, 40], ROJO = [255, 70, 55];
-  const mezcla = (a, b, t) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')';
+  // Color de las cifras (estilo Nothing): blanco con más de 1 h y vira linealmente al rojo #d71921 al llegar a 0; el cronómetro (Infinity), blanco
+  const ROJO = [215, 25, 33];
   function color(ms) {
-    if (ms >= 36e5) return mezcla(AZUL, AMBAR, 0);
-    if (ms >= 6e5) return mezcla(AZUL, AMBAR, (36e5 - ms) / 30e5);
-    return mezcla(AMBAR, ROJO, (6e5 - Math.max(0, ms)) / 6e5);
+    const t = Math.max(0, Math.min(1, (36e5 - ms) / 36e5));
+    return 'rgb(' + ROJO.map(v => Math.round(255 + (v - 255) * t)).join(',') + ')';
   }
 
   // activa → sonando (0‑60 s tras llegar a cero; suena 30 s) → fin. Si nunca se vio sonar (app apagada) → perdida, hasta descartarla.

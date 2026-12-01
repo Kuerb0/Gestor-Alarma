@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, systemPreferences, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn, execFile } = require('child_process');
 const Act = require('./actualizar'); // versiones nuevas en GitHub Releases
 const Salida = require('./outlook_salida'), limpiar = c => c && Array.isArray(c.agenda) ? { ...c, agenda: Salida.sinCopiasAlarma(c.agenda) } : c; // sin las copias «Alarma» que el Gestor exportó
@@ -12,7 +12,7 @@ const ICONO = path.join(__dirname, 'assets', 'icon.png');
 const PW = 380; // ancho del panel
 let widgetsOcultos = false; // Ctrl+Alt+J: los widgets del escritorio están escondidos (ventanas ocultas, no cerradas)
 const widgets = new Map(); // widgets del escritorio abiertos: id -> BrowserWindow (varios por tipo; ver tipoDe)
-let AJUSTES, ajustes = { fijado: false, iniciarConWindows: true, lugar: null }, win, raya, tray, anim = 0, acento = '#4a9eff';
+let AJUSTES, ajustes = { fijado: false, iniciarConWindows: true, lugar: null }, win, raya, tray, anim = 0, acento = '#d71921';
 nativeTheme.themeSource = HUMO && process.env.PANEL_TEMA === 'light' ? 'light' : 'system'; // el CSS sigue prefers-color-scheme
 let diasAgenda = 7, cerradoDesde = 0, extraHumo = [], abierto = false, fuera = 0, ultCorreo = 0, leyendoCorreo = false, tSistema = null, bueno = {}, cache = {};
 
@@ -220,9 +220,8 @@ function poner(v) { // abre/cierra de verdad
   vigilarSistema();
   if (v && !HUMO && Date.now() - ultCorreo > 15e3) leerCorreo();
 }
-// tono de Windows: el acento va al panel y al overlay (el claro/oscuro lo resuelve el CSS con prefers-color-scheme)
+// estilo Nothing: acento rojo fijo (ya no se lee el de Windows); va al panel, widgets y overlay
 function enviarTema() {
-  try { const c = systemPreferences.getAccentColor(); if (/^[0-9a-f]{8}$/i.test(c)) acento = '#' + c.slice(0, 6); } catch {}
   enviar('tema', { acento });
   const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) ov.webContents.send('tema', { acento });
   if (raya && !raya.isDestroyed()) raya.loadURL(rayaUrl());
@@ -351,7 +350,7 @@ function programarRecolocar() { // tras un cambio de pantallas o de sesión: Win
   clearTimeout(recolocarT1); clearTimeout(recolocarT2);
   recolocarT1 = setTimeout(recolocarWidgets, 1500); recolocarT2 = setTimeout(recolocarWidgets, 5000);
 }
-const cargarWidget = (w, id) => w.loadFile('widget.html', { query: { tipo: tipoDe(id), cfg: JSON.stringify(cfgWidget(id)), estilo: gw(id).estilo || 'consumo', tema: temaDe(id), ef: efectivoDe(id), fijo: altoFijo(id) ? '1' : '' } });
+const cargarWidget = (w, id) => w.loadFile('widget.html', { query: { tipo: tipoDe(id), cfg: JSON.stringify(cfgWidget(id)), estilo: gw(id).estilo || 'nothing', tema: temaDe(id), ef: efectivoDe(id), fijo: altoFijo(id) ? '1' : '' } });
 function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcional): configuración que se aplica al abrirlo; si ya está abierto se recarga con ella
   if (!tipoDe(id)) return;
   const w0 = widgets.get(id);
@@ -392,7 +391,7 @@ function nuevoWidget(tipo, c, desde) { // añade otro widget de `tipo`; `desde`:
 const idWidget = wc => [...widgets].find(([, w]) => !w.isDestroyed() && w.webContents === wc)?.[0];
 ipcMain.on('widget:poner', (_, tipo, v, c) => v === true ? nuevoWidget(tipo, c) : abiertosDe(tipo).forEach(id => ponerWidget(id, false))); // desde el panel: añadir otro / quitar los de ese tipo
 ipcMain.on('widget:duplicar', e => { const id = idWidget(e.sender); if (id) nuevoWidget(tipoDe(id), undefined, id); });
-ipcMain.on('widget:estilo', (e, est) => { const id = idWidget(e.sender); if (!id || !['consumo', 'cristal', 'fino', 'flotante', 'liquido', 'solido'].includes(est)) return; ponGw(id, { estilo: est }); guardarAjustes(); });
+ipcMain.on('widget:estilo', (e, est) => { const id = idWidget(e.sender); if (!id || !['nothing', 'consumo', 'cristal', 'fino', 'flotante', 'liquido', 'solido'].includes(est)) return; ponGw(id, { estilo: est }); guardarAjustes(); });
 ipcMain.on('widget:tema', (e, t) => {
   const id = idWidget(e.sender); if (!id || !TEMAS.includes(t)) return;
   ponGw(id, { tema: t }); guardarAjustes(); enviarTemaW(id); pintarWidgets();
@@ -754,8 +753,8 @@ async function humo() {
   const salida = path.join(require('os').tmpdir(), 'panel-humo'); fs.mkdirSync(salida, { recursive: true });
   const js = (w, c) => w.webContents.executeJavaScript(c), esp = ms => new Promise(r => setTimeout(r, ms));
   const captura = async (n, w) => { try { fs.writeFileSync(path.join(salida, n + '.png'), (await w.webContents.capturePage()).toPNG()); } catch (e) { fallos.push('captura ' + n + ': ' + e.message); } };
-  for (const tema of ['', '-claro']) for (const t of ['alarmas', 'correo', 'agenda', 'tiempo', 'notas', 'sistema', 'uso', 'widgets']) {
-    if (tema && t === 'alarmas') { nativeTheme.themeSource = 'light'; await esp(400); }
+  for (const tema of ['', '-claro']) for (const t of ['inicio', 'alarmas', 'correo', 'agenda', 'tiempo', 'notas', 'sistema', 'uso', 'widgets']) {
+    if (tema && t === 'inicio') { nativeTheme.themeSource = 'light'; await esp(400); }
     if (!await js(win, `(b => b ? (b.click(), true) : false)(document.querySelector('button[data-tab="${t}"]'))`)) { fallos.push('falta el botón de la pestaña ' + t); continue; }
     if (t === 'alarmas' && !tema) { // el botón de sincronizar responde (en humo, sin leer nada real)
       await js(win, `document.getElementById('al-refrescar')?.click()`); await esp(500);
@@ -928,7 +927,7 @@ async function humo() {
     await js(ws, `document.getElementById('w-g').click(); document.querySelector('[data-niv=Mínimo]').click()`); await esp(200);
     if (await n(ws, '.barra') !== 2) fallos.push('widget Sistema: el nivel Mínimo no deja CPU y RAM');
     await js(ws, `document.querySelector('[data-niv=Completo]').click(); document.getElementById('w-g').click()`); await esp(200);
-    for (const est of ['cristal', 'fino', 'flotante', 'liquido', 'solido']) {
+    for (const est of ['consumo', 'cristal', 'fino', 'flotante', 'liquido', 'solido']) {
       await js(wt, `document.getElementById('w').dataset.estilo !== '${est}' && document.getElementById('w-e').click()`); await js(ws, `document.getElementById('w').dataset.estilo !== '${est}' && document.getElementById('w-e').click()`); await esp(300);
       await captura('widget-tiempo-' + est, wt); await captura('widget-sistema-' + est, ws);
     }

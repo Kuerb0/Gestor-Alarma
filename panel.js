@@ -45,9 +45,10 @@ $('pin').onclick = () => api.fijar(!$('pin').classList.contains('on'));
 // ---- pestañas
 const TABS = [...document.querySelectorAll('[role=tab]')], NOMBRES = TABS.map(t => t.dataset.tab);
 function ir(n, foco = true) {
-  if (!NOMBRES.includes(n)) n = 'alarmas';
+  if (!NOMBRES.includes(n)) n = 'inicio';
   TABS.forEach(t => { const on = t.dataset.tab === n; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('p-' + t.dataset.tab).hidden = !on; });
-  $('tabs').style.setProperty('--i', NOMBRES.indexOf(n));
+  $('tabs').style.setProperty('--i', NOMBRES.indexOf(n)); $('tabs').style.setProperty('--n', NOMBRES.length);
+  if (n === 'inicio') queueMicrotask(pintaInicio); // tras cargar el script: `alarmasL` y `meteo` aún no existen
   try { localStorage.setItem('pestana', n); } catch {}
   if (n === 'alarmas' && foco) $('al-rapido').focus();
   if (n === 'widgets') queueMicrotask(pintaWidgets); else $('widgets-g').replaceChildren(); // fuera de la pestaña no queda nada (evita ids y gráficos duplicados)
@@ -161,7 +162,7 @@ $('tabs').addEventListener('keydown', e => {
   if (!d || i < 0) return;
   e.preventDefault(); ir(NOMBRES[(i + d + NOMBRES.length) % NOMBRES.length], false); $('t-' + document.querySelector('[role=tab][aria-selected=true]').dataset.tab).focus();
 });
-let ult = 'alarmas'; try { ult = localStorage.getItem('pestana') || ult; } catch {}
+let ult = 'inicio'; try { ult = localStorage.getItem('pestana') || ult; } catch {}
 ir(ult, false);
 document.addEventListener('keydown', e => { // Esc: vacía el campo con texto de la pestaña Alarmas; si no, cierra el panel
   if (e.key !== 'Escape') return;
@@ -452,7 +453,7 @@ $('agenda').addEventListener('click', e => {
   const el = e.target.closest('.evento'); if (el) evAlarma(el);
 });
 $('agenda').addEventListener('keydown', e => { if (e.target.classList.contains('evento') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); evAlarma(e.target); } });
-if (window.alarmas) { window.alarmas.lista().then(l => { alarmasL = l; marcaEventos(); }); window.alarmas.alCambiar(l => { alarmasL = l; marcaEventos(); }); }
+if (window.alarmas) { window.alarmas.lista().then(l => { alarmasL = l; marcaEventos(); pintaInicio(); }); window.alarmas.alCambiar(l => { alarmasL = l; marcaEventos(); pintaInicio(); }); }
 
 // ---- notas rápidas (main las guarda en %APPDATA%\panel\notas.json; cada cambio manda la lista entera)
 let notasPidiendo = false, notas = null, notaEdit = null, notaBorrar = null, notaT = 0;
@@ -523,9 +524,9 @@ api.on('widgetsCfg', c => { wCfgs = Array.isArray(c) ? c : []; pintaWidgets(); }
 if (navigator.getBattery) navigator.getBattery().then(b => { bateria = b; b.onlevelchange = b.onchargingchange = pintaSistema; pintaSistema(); }).catch(() => {});
 
 // ---- IPC
-api.on('correo', r => { if (!r || !r.ok || r.obsoleto || (r.dias || 7) > agN) { agCarga = false; clearTimeout(agTimer); } pintaCorreo(r); });
+api.on('correo', r => { if (!r || !r.ok || r.obsoleto || (r.dias || 7) > agN) { agCarga = false; clearTimeout(agTimer); } pintaCorreo(r); pintaInicio(); });
 api.on('notas', l => { notas = l; if (notaEdit === null) pintaNotas(); pintaWidgets(); }); // cambios desde el widget de Notas
-api.on('meteo', r => { meteo = r; meteoT = Date.now(); pintaMeteo(); });
+api.on('meteo', r => { meteo = r; meteoT = Date.now(); pintaMeteo(); pintaInicio(); });
 api.on('pestana', n => ir(n));
 api.on('nuevo-evento', () => { ir('agenda'); evAbrir(); }); // Alt+C
 api.on('tema', t => t && /^#[0-9a-f]{6}$/i.test(t.acento) && document.documentElement.style.setProperty('--acento', t.acento));
@@ -536,11 +537,37 @@ api.on('actualizacion', a => { // pastilla «Nueva versión X» (solo si hay y n
   $('nueva-ok').textContent = a.estado === 'error' ? 'Reintentar' : 'Actualizar'; $('nueva-ok').hidden = $('nueva-tarde').hidden = ocupado;
 });
 $('nueva-ok').onclick = () => api.instalarActualizacion(); $('nueva-tarde').onclick = () => api.masTarde();
-api.on('sistema', s => { sis = s; pintaSistema(); });
+api.on('sistema', s => { sis = s; pintaSistema(); pintaInicio(); });
 document.querySelectorAll('.wd').forEach(b => b.onclick = () => api.widget(b.dataset.w, true)); // widgets del escritorio: cada pulsación añade otro
 api.on('widgets', l => document.querySelectorAll('.wd').forEach(b => { const on = Array.isArray(l) && l.includes(b.dataset.w); b.setAttribute('aria-pressed', on); b.textContent = on ? '🖥️ Otro widget' : '🖥️ Widget'; }));
-api.on('estado', e => { document.body.classList.toggle('abierto', e.abierto); $('pin').classList.toggle('on', e.fijado); $('pin').setAttribute('aria-pressed', !!e.fijado); if (e.abierto) reloj(); });
+api.on('estado', e => { document.body.classList.toggle('abierto', e.abierto); $('pin').classList.toggle('on', e.fijado); $('pin').setAttribute('aria-pressed', !!e.fijado); if (e.abierto) { reloj(); pintaInicio(); } });
 reloj(); pintaAgenda();
+// ---- pestaña Inicio: tarjetas que llevan a su pestaña; se crean una vez y solo se cambia el texto que varía (no se pierde el foco)
+const INI = [['reloj', 'Reloj', 'alarmas', 1], ['alarma', 'Próxima alarma', 'alarmas'], ['tiempo', 'Tiempo', 'tiempo'], ['evento', 'Próximo evento', 'agenda'], ['correo', 'Correo', 'correo'], ['sistema', 'Sistema', 'sistema']];
+function pintaInicio() {
+  const cont = $('inicio'); if ($('p-inicio').hidden) return;
+  if (!cont.children.length) {
+    cont.innerHTML = INI.map(([k, e, d, an]) => `<button class="ini${an ? ' ancha' : ''}" data-k="${k}" data-ir="${d}"><span class="ini-e">${e}</span><span class="ini-c puntos"></span><span class="ini-d"></span></button>`).join('');
+    cont.onclick = e => { const b = e.target.closest('.ini'); if (b) ir(b.dataset.ir); };
+  }
+  const n = new Date(), ahora = n.getTime(), v = {};
+  v.reloj = [hhmm(n), n.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })];
+  const a = visiblesAlarmas(alarmasL, { n: 9 }, ahora).vis.find(x => x.tipo !== 'crono');
+  if (a) { const f = Tiempo.fase(a, ahora); v.alarma = [textoAl(a, f, 'adaptativo'), a.nombre, f.fase === 'sonando' || f.fase === 'perdida']; } else v.alarma = ['—', 'Sin alarmas'];
+  const c = meteo && meteo.lista && (meteo.lista.find(x => x.clave === ciudadSel) || meteo.lista[0]);
+  v.tiempo = c && c.r && c.r.ok ? [Math.round(c.r.actual.temp) + '°', c.r.actual.texto + ' · ' + c.nombre] : ['—', 'Sin datos'];
+  const fin = dia0(n).getTime() + 2 * 864e5, ev = correo && correo.ok && (correo.agenda || []).filter(e => !e.todoDia && +new Date(e.inicio) >= ahora && +new Date(e.inicio) < fin).sort((x, y) => new Date(x.inicio) - new Date(y.inicio))[0];
+  v.evento = ev ? [hhmm(new Date(ev.inicio)), ev.titulo] : ['—', 'Sin eventos'];
+  v.correo = correo && correo.ok ? [String(correo.noLeidos || 0), correo.noLeidos === 1 ? 'no leído' : 'no leídos', correo.noLeidos > 0] : ['—', 'Sin datos'];
+  v.sistema = sis ? [Math.round(sis.cpu) + '%', 'CPU · RAM ' + Math.round(sis.ramUsada / sis.ramTotal * 100) + '%'] : ['—', 'CPU · RAM'];
+  for (const k in v) {
+    const b = cont.querySelector('[data-k=' + k + ']'), [c1, d, rojo] = v[k], x = b.children[1], y = b.children[2];
+    if (x.textContent !== c1) x.textContent = c1;
+    if (y.textContent !== d) { y.textContent = d; y.title = d; }
+    x.classList.toggle('rojo', !!rojo);
+  }
+}
+setInterval(() => { if (document.body.classList.contains('abierto')) pintaInicio(); }, 1000); // barato: solo toca el texto que cambió y solo con Inicio visible
 setInterval(reloj, 1000);
 setInterval(pintaAgenda, 6e4);
 setInterval(pintaMeteo, 6e4); // la rayita de ahora avanza sola

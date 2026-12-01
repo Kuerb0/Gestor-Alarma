@@ -84,3 +84,25 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo #w-c::-webkit-scrollbar { display: none; }
 #wn-texto, #wa-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
 #w #wa-texto { background: var(--vidrio); border-color: var(--b1); border-radius: 17px; padding: 7px 36px 7px 12px; } /* el campo de Alarmas es una tarjeta más: claro como las filas, no un hueco oscuro */
+/* nothing (por defecto): negro casi puro, borde 1 px #222, tarjetas planas #111 y acento rojo. Con el tema «oscuro» (texto oscuro) pasa a blanco para que se lea */
+#w[data-estilo=nothing] { border-radius: 24px; --wfondo: rgba(0,0,0,.88); --wborde: #222; --vidrio: #111; --vidrio-h: #1c1c1c; --b1: #333; --b2: #222; --brillo: transparent; --sombra: transparent; background: var(--wfondo); box-shadow: inset 0 0 0 1px var(--wborde); }
+#w[data-tema=oscuro][data-estilo=nothing] { --wfondo: rgba(255,255,255,.92); --wborde: #cfcfcf; --vidrio: #f0f0f0; --vidrio-h: #e2e2e2; --b1: #bdbdbd; --b2: #d6d6d6; }
+#w[data-estilo=nothing] #w-c *::after { display: none; }
+#w[data-estilo=nothing] #w-c * { box-shadow: none; }
+#w[data-estilo=nothing] .evento[data-c], #w[data-estilo=nothing] .wev { box-shadow: inset 4px 0 0 var(--c); }
+/* nothing: aire, etiquetas pequeñas en mayúsculas, cifra protagonista de puntos, línea fina sin relleno y barras finas */
+#w[data-estilo=nothing] { padding: 16px; }
+#w[data-estilo=nothing] .ahora { background: none; border: 0; padding: 4px 0 8px; }
+#w[data-estilo=nothing] .ahora .t { font-size: 64px; line-height: 1; letter-spacing: -2px; }
+#w[data-estilo=nothing] .ahora .x, #w[data-estilo=nothing] .det, #w[data-estilo=nothing] .wa-n small, #w[data-estilo=nothing] .wev .h { color: var(--sec); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; }
+#w[data-estilo=nothing] .ahora .x b { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; }
+#w[data-estilo=nothing] .barra { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; }
+#w[data-estilo=nothing] .wdia, #w[data-estilo=nothing] .dias div { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--sec); }
+#w[data-estilo=nothing] .fr-l { stroke: var(--txt); stroke-width: 1.5; filter: none; }
+#w[data-estilo=nothing] .fr-a { opacity: .06; }
+#w[data-estilo=nothing] .fr-ya, #w[data-estilo=nothing] .fr-k { stroke: var(--acento); } #w[data-estilo=nothing] .fr-k { fill: var(--acento); }
+#w[data-estilo=nothing] .barra progress { height: 4px; }
+#w[data-estilo=nothing] .barra progress, #w[data-estilo=nothing] .barra progress::-webkit-progress-bar { background: var(--b2); box-shadow: none; }
+#w[data-estilo=nothing] .barra progress::-webkit-progress-value { background: var(--txt); } #w[data-estilo=nothing] .barra progress.alto::-webkit-progress-value { background: var(--acento); }
+#w[data-estilo=nothing] .wa-lista > .wa-f:first-child .wa-t { font-size: 24px; font-weight: 700; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
+#w[data-estilo=nothing] .cifra { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -1px; padding: 2px 0 8px; }

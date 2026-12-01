@@ -28,16 +28,8 @@ function dibujar(cont, texto) {
   });
   while (cont.children.length > t.length) cont.lastChild.remove();
 }
-// acento (canal 'tema'); cifras: acento > 1 h → ámbar a 10 min → rojo a 0 (Tiempo.color cubre ámbar→rojo)
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-let acento = [74, 158, 255];
-function colorDe(ms) {
-  if (ms < 6e5) return Tiempo.color(ms);
-  const t = Math.min(1, (36e5 - ms) / 30e5), A = [255, 190, 40];
-  return 'rgb(' + acento.map((v, i) => Math.round(v + (A[i] - v) * Math.max(0, t))).join(',') + ')';
-}
 if (window.api) window.api.on('tema', t => {
-  if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { document.documentElement.style.setProperty('--acento', t.acento); acento = rgb(t.acento); pintar(); }
+  if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { document.documentElement.style.setProperty('--acento', t.acento); pintar(); }
 });
 const hm = t => new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
@@ -60,8 +52,8 @@ function pintar() {
     if (e.className !== cls) e.className = cls;
     dibujar(e.querySelector('.nom'), a.nombre.toUpperCase().slice(0, NOMBRE_MAX));
     dibujar(e.querySelector('.hora'), f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato));
-    // cifras: acento > 1 h → ámbar a 10 min → rojo a 0 (el cronómetro, acento fijo); sonando y perdida las colorea el CSS
-    if (f.fase === 'activa') { const c = colorDe(a.tipo === 'crono' ? Infinity : f.ms); if (e.style.getPropertyValue('--th') !== c) e.style.setProperty('--th', c); }
+    // cifras: blanco > 1 h → rojo a 0 (el cronómetro, blanco); sonando y perdida las colorea el CSS
+    if (f.fase === 'activa') { const c = Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms); if (e.style.getPropertyValue('--th') !== c) e.style.setProperty('--th', c); }
     else e.style.removeProperty('--th');
     e.title = a.nombre + (a.tipo === 'crono' ? '' : ' · ' + hm(a.objetivo));
     if (f.suena && !a.silencioso) suena = true; // las de Post-It solo se ven: ya suenan en Post-It

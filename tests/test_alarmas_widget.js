@@ -1,7 +1,7 @@
 // htmlAlarmas (graficos.js no es un módulo: se evalúa en un contexto aparte, con el global Tiempo)
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const Tiempo = require('../tiempo');
-const { htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas } = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'graficos.js'), 'utf8') + '\n({ htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas })', { Tiempo });
+const { htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda } = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'graficos.js'), 'utf8') + '\n({ htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda })', { Tiempo });
 const ah = 1e12, m = 6e4;
 const l = [
   { id: 'a', tipo: 'cuenta', nombre: 'Pizza <b>', objetivo: ah + 25 * m },
@@ -29,3 +29,7 @@ assert.strictEqual(visiblesAlarmas(l, { q: 'zzz' }, ah).vis.length, 0, 'búsqued
 assert(htmlAlarmas(l, { buscar: true, q: 'zzz' }, ah).includes('Sin resultados') && !htmlAlarmas(l, { buscar: true, q: 'zzz' }, ah).includes('id="wa-vista"'), 'sin resultados y sin vista previa al buscar');
 assert(htmlAlarmas(l, {}, ah).includes('id="wa-buscar"') && htmlAlarmas(l, { buscar: true, q: 'Es' }, ah).includes('value="Es"'), 'lupa y valor de la búsqueda');
 console.log('test_alarmas_widget OK');
+// cifra protagonista del estilo nothing (Sistema: CPU; Agenda: hora del próximo evento)
+assert(htmlSistema({ cpu: 37.4, ramUsada: 1, ramTotal: 2, discoTotal: 2, discoLibre: 1, dispositivos: [] }, null).includes('<div class="cifra puntos">37%</div>'), 'cifra CPU');
+const d9 = new Date(2030, 0, 1, 9, 0), ag = { ok: true, agenda: [{ titulo: 'Cita', inicio: new Date(2030, 0, 1, 10, 30).toISOString() }] };
+assert(htmlAgenda(ag, {}, d9).includes('<div class="cifra puntos">10:30</div>') && !htmlAgenda({ ok: true, agenda: [] }, {}, d9).includes('cifra'), 'cifra Agenda');

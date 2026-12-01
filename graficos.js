@@ -132,7 +132,7 @@ function htmlSistema(sis, bateria, o = {}) { // `o` (opcional, solo el widget): 
   let h = '';
   if (sis) {
     const gb = b => (b / 1e9).toFixed(1);
-    if (o.cpu !== false) h += barra('CPU', sis.cpu, Math.round(sis.cpu) + '%');
+    if (o.cpu !== false) h += `<div class="cifra puntos">${Math.round(sis.cpu)}%</div>` + barra('CPU', sis.cpu, Math.round(sis.cpu) + '%');
     if (o.ram !== false) h += barra('RAM', sis.ramUsada / sis.ramTotal * 100, `${gb(sis.ramUsada)}/${gb(sis.ramTotal)} GB`);
     const u = sis.discoTotal - sis.discoLibre;
     if (o.disco !== false) h += barra('Disco C:', u / sis.discoTotal * 100, `${Math.round(sis.discoLibre / 1e9)} GB libres`);
@@ -162,6 +162,7 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
   if (!r || !r.ok) return '<div class="vacio">Agenda no disponible</div>';
   const ev = (r.agenda || []).map(e => ({ ...e, i: +new Date(e.inicio), f: +new Date(e.fin || e.inicio) })).filter(e => Number.isFinite(e.i)).sort((a, b) => a.i - b.i);
   const d0 = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()), dia = k => +new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + k), now = +ahora;
+  const prox = ev.find(e => !e.todoDia && e.i >= now), cifra = prox ? `<div class="cifra puntos">${hhmm2(new Date(prox.i))}</div>` : ''; // hora del próximo evento (solo el estilo nothing la enseña)
   const cdata = e => HEX.test(e.color) ? ` data-c="${e.color}"` : '';
   const sel = clamp(o.dia || 0, 0, maxDiaAg(r)); // día elegido con las flechas (0 = hoy)
   const delDia = k => ev.filter(e => e.i < dia(k + 1) && Math.max(e.f, e.i + 1) > dia(k) && (o.todo !== false || !e.todoDia));
@@ -181,7 +182,7 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
     }).join('');
     const ya = nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
     const chips = o.todo !== false && todos.length ? `<div class="wtodo">${todos.map(e => `<span class="wchip"${cdata(e)}>${esc(e.titulo)}</span>`).join('')}</div>` : '';
-    return nav + chips + `<div class="wh" data-nh="${nh}" role="img" aria-label="Agenda de ${esc(nom(sel).toLowerCase())}, de ${h0} a ${h1} h">${rej}<div class="wh-ev">${bloques}</div>${ya}</div>`;
+    return nav + cifra + chips + `<div class="wh" data-nh="${nh}" role="img" aria-label="Agenda de ${esc(nom(sel).toLowerCase())}, de ${h0} a ${h1} h">${rej}<div class="wh-ev">${bloques}</div>${ya}</div>`;
   }
   const nd = [1, 3, 7].includes(o.ndias) ? o.ndias : 3;
   let h = '';
@@ -190,7 +191,7 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
     if (!l.length && j) continue;
     h += `<div class="wdia">${nom(k)}</div>` + (l.length ? l.map(e => `<div class="wev"${cdata(e)}><span class="h">${e.todoDia ? 'Todo el día' : hhmm2(new Date(e.i)) + (e.fin ? '–' + hhmm2(new Date(e.f)) : '')}</span><span class="tt">${esc(e.titulo)}${o.lugar !== false && e.lugar ? `<small>${esc(e.lugar)}</small>` : ''}</span></div>`).join('') : '<div class="vacio">Sin eventos</div>');
   }
-  return nav + (h || '<div class="vacio">Sin eventos</div>');
+  return nav + cifra + (h || '<div class="vacio">Sin eventos</div>');
 }
 
 // Notas rápidas (widget y galería). `lista` = [{ id, texto, creada }] (null = aún sin cargar). fecha = false oculta la fecha; nueva = false quita el cuadro de «nueva nota»

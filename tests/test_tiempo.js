@@ -80,11 +80,10 @@ assert.strictEqual(T.validar({ tipo: 'recurrente', dias: [2], hh: 7, mm: 30 }, A
 // ---- formato completo y color
 assert.strictEqual(T.formatear(2 * 864e5 + 3 * 36e5 + 15 * 6e4 + 8e3, false, 'completo'), '2d 03h 15m 08s');
 assert.strictEqual(T.formatear(3 * 36e5 + 8e3, false, 'completo'), '03h 00m 08s'); assert.strictEqual(T.formatear(75e3, false, 'completo'), '01m 15s'); assert.strictEqual(T.formatear(8e3, false, 'completo'), '08s');
-assert.strictEqual(T.color(5 * 36e5), 'rgb(74,163,255)');                     // más de 1 h: azul
-assert.strictEqual(T.color(6e5), 'rgb(255,190,40)');                          // a 10 min: ámbar
-assert.strictEqual(T.color(0), 'rgb(255,70,55)');                             // a 0: rojo
-assert.strictEqual(T.color(3e5), 'rgb(255,130,48)');                          // a 5 min: mitad ámbar→rojo (uniforme)
-assert.strictEqual(T.color(36e5 - 15e5), 'rgb(165,177,148)');                 // mitad azul→ámbar
+assert.strictEqual(T.color(5 * 36e5), 'rgb(255,255,255)');                    // más de 1 h: blanco
+assert.strictEqual(T.color(Infinity), 'rgb(255,255,255)');                    // cronómetro: blanco
+assert.strictEqual(T.color(0), 'rgb(215,25,33)');                             // a 0: rojo Nothing
+assert.strictEqual(T.color(18e5), 'rgb(235,140,144)');                        // a 30 min: mitad blanco→rojo
 
 // ---- duración dentro del texto de un evento
 const ed = T.extraerDuracion;
