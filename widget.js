@@ -1,13 +1,20 @@
 // Widget del escritorio: la misma gráfica que una pestaña del panel (tipo = tiempo | sistema), en su propia ventana.
 const $ = id => document.getElementById(id);
-const tipo = ['sistema', 'agenda', 'notas', 'alarmas'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
-let etiq = null, ultH = '', tic = 0, buscaAl = false, qAl = '', notas = null, listaAl = null, formatoAl = 'adaptativo', firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '';
+const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'alarmas', 'mini'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
+let etiq = null, ultH = '', tic = 0, buscaAl = false, qAl = '', notas = null, tareas = null, listaAl = null, formatoAl = 'adaptativo', firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
-document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'alarmas');
+document.getElementById('w').classList.toggle('mini', tipo === 'mini');
+document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'alarmas');
 function pinta() {
   if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; $('w-c').innerHTML = o.html; }
   else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, maxDiaAg(correo)); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel }, etiq, new Date()); if (h !== ultH) { ultH = h; $('w-c').innerHTML = h; colorea($('w-c')); } } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
+  else if (tipo === 'mini') { // cuadrado de una cifra; con el campo del «+» en uso no se repinta (conserva texto y foco)
+    if ($('mini-texto')) return;
+    const h = VistasAg.htmlMini(cfg.que, { correo, meteo, ciudad: cfg.ciudad || ciudadSel, tareas, etiquetas: etiq, leido: correo && correo.leido, abre: miniAbre }, new Date());
+    if (h !== ultH) { ultH = h; $('w-c').innerHTML = h; if (miniAbre) { const t = $('mini-texto'); t && t.focus(); } }
+  }
   else if (tipo === 'notas') pintaNotasW();
+  else if (tipo === 'tareas') pintaTareasW();
   else if (tipo === 'alarmas') pintaAlarmasW();
   else $('w-c').innerHTML = sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
 }
@@ -15,6 +22,15 @@ function pintaNotasW() { // si se está escribiendo una nota, solo se repinta la
   const t = $('wn-texto'), l = $('w-c').querySelector('.wn-lista');
   if (t && l && cfg.nueva !== false && (t.value || document.activeElement === t)) { const tmp = document.createElement('div'); tmp.innerHTML = htmlNotas(notas, cfg); l.replaceWith(tmp.querySelector('.wn-lista')); return; }
   $('w-c').innerHTML = htmlNotas(notas, cfg);
+}
+function pintaTareasW() { // como en Notas: con el campo en uso o una edición en línea, el campo no se toca (la lista tampoco mientras se edita)
+  const t = $('wt-texto'), l = $('w-c').querySelector('.wt-lista'), ed = $('wt-edit');
+  if (l && ((t && cfg.nueva !== false && (t.value || document.activeElement === t)) || ed)) {
+    const tmp = document.createElement('div'); tmp.innerHTML = htmlTareas(tareas, cfg);
+    $('w-c').querySelector('.wt-cab').replaceWith(tmp.querySelector('.wt-cab'));
+    if (!ed) l.replaceWith(tmp.querySelector('.wt-lista')); return;
+  }
+  $('w-c').innerHTML = htmlTareas(tareas, cfg);
 }
 // Alarmas: el campo de crear conserva texto, foco y mensaje (solo se repinta la lista); cada segundo solo se actualizan los tiempos, salvo que cambien las filas visibles o su orden
 const optsAl = () => ({ ...cfg, buscar: buscaAl && cfg.crear !== false, q: buscaAl ? qAl : '' }); // buscaAl: el campo busca entre las alarmas en vez de crear (lupa)
@@ -36,13 +52,13 @@ function vistaAl() { // vista previa como en la pestaña Alarmas (Tiempo.parsear
   mensajeAl('· ' + ETIQ_AL[c.tipo] + rep + (c.tipo === 'crono' ? '' : ' · ' + (c.tipo === 'recurrente' ? 'próxima en ' : '') + Tiempo.formatear(c.objetivo - Date.now(), false, formatoAl) + ' (' + new Date(c.objetivo).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') + ')'), false, c.nombre);
 }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola
-const SEC = tipo === 'alarmas' ? [['crear', 'Campo para crear'], ['externas', 'Post-It y Outlook']] : tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
+const SEC = tipo === 'alarmas' ? [['crear', 'Campo para crear'], ['externas', 'Post-It y Outlook']] : tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
   ? [['ciu', 'Ciudades'], ['graf', 'Gráfico'], ['ico', 'Iconos'], ['lluvia', 'Lluvia'], ['tmp', 'Temp. cada 3 h'], ['res', 'Resumen'], ['det', 'Detalles'], ['dias', 'Próx. días']]
   : [['cpu', 'CPU'], ['ram', 'RAM'], ['disco', 'Disco'], ['disp', 'Dispositivos'], ['bat', 'Batería']];
-const NIVELES = tipo === 'alarmas' ? { Mínimo: { crear: 0, externas: 0 }, Normal: { crear: 0, externas: 1 }, Completo: { crear: 1, externas: 1 } } : tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
+const NIVELES = tipo === 'alarmas' ? { Mínimo: { crear: 0, externas: 0 }, Normal: { crear: 0, externas: 1 }, Completo: { crear: 1, externas: 1 } } : tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
   ? { Mínimo: { ciu: 0, graf: 1, ico: 0, lluvia: 0, tmp: 0, res: 0, det: 0, dias: 0 }, Normal: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 0, dias: 1 }, Completo: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 1, dias: 1 } }
   : { Mínimo: { cpu: 1, ram: 1, disco: 0, disp: 0, bat: 0 }, Normal: { cpu: 1, ram: 1, disco: 1, disp: 0, bat: 1 }, Completo: { cpu: 1, ram: 1, disco: 1, disp: 1, bat: 1 } };
-let cfg = { tam: 'm', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
+let cfg = { tam: 'm', que: 'hoy', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
 if (cfg.ciudad) ciudadSel = cfg.ciudad; // cada widget del Tiempo guarda su ciudad (dos widgets pueden enseñar ciudades distintas)
 // ---- tema de contraste: automático (main.js mide el fondo del escritorio y manda el tema efectivo) o elegido a mano. data-tema en #w; los colores de cada tema están en panel.css
 const TEMAS = [['auto', 'Automático'], ['claro', 'Claro (fondo oscuro)'], ['oscuro', 'Oscuro (fondo claro)'], ['claroscuro', 'Claroscuro (fondo mixto)'], ['velado', 'Velado'], ['contraste', 'Alto contraste']];
@@ -64,11 +80,12 @@ function pintaCfg() {
   const nd = tipo === 'tiempo' ? `<div class="cfg-f"><span>Próx. días</span>${[3, 5, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '';
   const hop = (de, a, v) => Array.from({ length: a - de + 1 }, (_, k) => de + k).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join(''); // rango de horas editable (mín. 2 h entre Desde y Hasta)
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
-  const clasico = tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'; // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
+  const clasico = tipo !== 'mini' && (tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'); // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
   const nn = ['cuentas', 'proximos'].includes(cfg.modo) ? `<div class="cfg-f"><span>Cuántos</span>${[3, 5].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
   const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[2, 3, 4].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 3, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
+  const mi = tipo !== 'mini' ? '' : `<div class="cfg-f"><span>Mini</span><select class="cfg-s" id="w-que" aria-label="Qué enseña el mini">${VistasAg.MINIS.map(([k, n]) => `<option value="${k}"${k === cfg.que ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
   const selTema = `<div class="cfg-f"><span>Tema</span><select class="cfg-s" id="w-tema" aria-label="Tema de contraste" title="${tema === 'auto' ? 'Automático: mide el fondo del escritorio (ahora: ' + nombreTema(temaEf).toLowerCase() + ')' : nombreTema(tema)}">${TEMAS.map(([k, n]) => `<option value="${k}"${k === tema ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
-  $('w-cfg').innerHTML = `${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
+  $('w-cfg').innerHTML = `${mi}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
 }
 $('w-g').onclick = () => { const h = $('w-cfg').hidden; $('w-cfg').hidden = !h; $('w-g').setAttribute('aria-expanded', h); if (h) pintaCfg(); };
 document.addEventListener('contextmenu', e => { // clic derecho: abre el panel de ajustes (con el rango de horas) y lo deja a la vista
@@ -84,6 +101,7 @@ $('w-cfg').addEventListener('click', e => {
   guardaCfg();
 });
 $('w-cfg').addEventListener('change', e => { // desplegables «Desde» / «Hasta»: siempre quedan al menos 2 h entre uno y otro
+  if (e.target.id === 'w-que') { cfg.que = e.target.value; miniAbre = false; ultH = ''; guardaCfg(); return; }
   if (e.target.id === 'w-modo') { cfg.modo = e.target.value; guardaCfg(); return; }
   if (e.target.id === 'w-tema') { tema = TEMAS.some(([k]) => k === e.target.value) ? e.target.value : 'auto'; aplicaTema(); api.widgetTema(tema); pintaCfg(); return; } // el tema no es parte de cfg: va por su propio canal
   const hh = e.target.dataset.hh;
@@ -126,6 +144,27 @@ $('w-c').addEventListener('keydown', e => { // Intro guarda la nota nueva; Mayú
   if (e.target.id !== 'wn-texto' || e.key !== 'Enter' || e.shiftKey) return;
   e.preventDefault(); const v = e.target.value.trim(); if (!v) return; e.target.value = ''; api.notasAnadir(v);
 });
+$('w-c').addEventListener('keydown', e => { // Tareas: Intro añade, Esc vacía; en la edición en línea Intro guarda y Esc cancela
+  if (e.target.id === 'wt-texto') { if (e.key === 'Escape') e.target.value = ''; else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) { e.target.value = ''; api.tareasAnadir(v); } } return; }
+  if (e.target.id !== 'wt-edit') return;
+  if (e.key === 'Escape') { e.target.id = ''; pinta(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(), id = e.target.closest('.wt-f').dataset.id; e.target.id = ''; if (v) api.tareasEditar(id, v); else pinta(); }
+});
+$('w-c').addEventListener('keydown', e => { // mini Tareas: Intro añade, Esc cierra el campo
+  if (e.target.id !== 'mini-texto') return;
+  if (e.key === 'Escape') { miniAbre = false; e.target.id = ''; pinta(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); miniAbre = false; e.target.id = ''; if (v) api.tareasAnadir(v); pinta(); }
+});
+$('w-c').addEventListener('click', e => {
+  if (e.target.closest('.mini-mas')) { miniAbre = true; pinta(); return; }
+  if (e.target.closest('.mini-sync')) { api.actualizar(); return; }
+  const f = e.target.closest('.wt-f'), id = f && f.dataset.id;
+  if (e.target.closest('.wt-c')) api.tareasAlternar(id); else if (e.target.closest('.wt-x')) api.tareasBorrar(id); else if (e.target.closest('.wt-lim')) api.tareasLimpiar();
+});
+$('w-c').addEventListener('dblclick', e => { // editar en línea: el texto pasa a ser un campo
+  const s = e.target.closest('.wt-t'); if (!s) return;
+  const i = document.createElement('input'); i.id = 'wt-edit'; i.className = 'campo wt-i'; i.maxLength = 200; i.value = s.textContent; i.setAttribute('aria-label', 'Editar tarea'); s.replaceWith(i); i.focus(); i.select();
+});
 // mover: arrastrando cualquier parte del cuadro que no sea un control (a mano, no con -webkit-app-region: así los botones reciben los clics en Windows)
 $('w').addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.target.closest('button, input, textarea, select, label, a, [data-d], .ciu-n')) return;
@@ -148,6 +187,12 @@ $('w-c').addEventListener('click', e => {
 api.on('tema', t => t && /^#[0-9a-f]{6}$/i.test(t.acento) && document.documentElement.style.setProperty('--acento', t.acento));
 if (tipo === 'tiempo') { api.on('meteo', r => { meteo = r; meteoT = Date.now(); pinta(); }); setInterval(pinta, 6e4); } // la rayita de ahora avanza sola
 else if (tipo === 'notas') api.on('notas', l => { notas = l; pinta(); });
+else if (tipo === 'tareas') api.on('tareas', l => { tareas = l; pinta(); });
+else if (tipo === 'mini') { // recibe agenda, tiempo, tareas y etiquetas «importantes»; cada 15 s se mira si hay que repintar (pinta compara antes de tocar el DOM)
+  api.on('correo', r => { correo = r; pinta(); }); api.on('meteo', r => { meteo = r; pinta(); }); api.on('tareas', l => { tareas = l; pinta(); }); api.tareasLeer().then(l => { tareas = l; pinta(); }).catch(() => {});
+  window.alarmas.syncEstado().then(x => { etiq = x.etiquetas; pinta(); }); window.alarmas.alSync(x => { etiq = x.etiquetas; pinta(); });
+  setInterval(() => { if (cfg.que === 'min' || ++tic % 2 === 0) pinta(); }, 15000);
+}
 else if (tipo === 'alarmas') { // datos del motor (alarmas.js): lista y formato por los mismos canales que el panel
   window.alarmas.lista().then(l => { listaAl = l; pinta(); }); window.alarmas.alCambiar(l => { listaAl = l; pinta(); });
   window.alarmas.formato().then(f => { formatoAl = f; ticAl(); }); window.alarmas.alFormato(f => { formatoAl = f; ticAl(); });

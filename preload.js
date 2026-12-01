@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'widget:tema'];
+const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'widget:tema'];
 contextBridge.exposeInMainWorld('api', {
   on: (canal, fn) => { if (CANALES.includes(canal)) ipcRenderer.on(canal, (_, d) => fn(d)); },
   abrirCorreo: id => ipcRenderer.send('abrir-correo', id),
@@ -14,6 +14,12 @@ contextBridge.exposeInMainWorld('api', {
   notasLeer: () => ipcRenderer.invoke('notas:leer'),
   notasAnadir: t => ipcRenderer.invoke('notas:anadir', t),
   notasGuardar: lista => ipcRenderer.invoke('notas:guardar', lista),
+  tareasLeer: () => ipcRenderer.invoke('tareas:leer'),
+  tareasAnadir: t => ipcRenderer.invoke('tareas:anadir', t),
+  tareasAlternar: id => ipcRenderer.invoke('tareas:alternar', id),
+  tareasEditar: (id, t) => ipcRenderer.invoke('tareas:editar', id, t),
+  tareasBorrar: id => ipcRenderer.invoke('tareas:borrar', id),
+  tareasLimpiar: () => ipcRenderer.invoke('tareas:limpiar'),
   usoCategorias: () => ipcRenderer.invoke('uso:categorias'),
   usoGuardarCategorias: c => ipcRenderer.invoke('uso:guardarCategorias', c),
   usoSinClasificar: () => ipcRenderer.invoke('uso:sinClasificar'),

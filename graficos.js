@@ -81,7 +81,7 @@ function detalles(hs, o = {}) {
   return s ? `<div class="det">${s}</div>` : '';
 }
 // Galería de widgets (pestaña «Widgets»): cada variante = un tipo + su configuración completa. WANCHO = ancho real de la ventana (como en main.js).
-const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 } };
+const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
 const WVARIANTES = [
   { tipo: 'tiempo', nombre: 'Tiempo · Gráfico', cfg: { tam: 'p', ciu: false, graf: true, ico: false, lluvia: false, tmp: true, res: false, det: false, dias: false, ndias: 5 } },
   { tipo: 'tiempo', nombre: 'Tiempo · Ahora y próximos días', cfg: { tam: 'p', ciu: false, graf: false, ico: true, lluvia: true, tmp: true, res: true, det: false, dias: true, ndias: 3 } },
@@ -108,8 +108,24 @@ const WVARIANTES = [
   { tipo: 'agenda', nombre: 'Agenda · Días', cfg: { tam: 'm', modo: 'dias', ndias: 3, h0: 8, h1: 20 } },
   { tipo: 'notas', nombre: 'Notas · Lista', cfg: { tam: 'm', fecha: true, nueva: false } },
   { tipo: 'notas', nombre: 'Notas · Con añadir', cfg: { tam: 'm', fecha: false, nueva: true } },
+  { tipo: 'tareas', nombre: 'Tareas · Lista', cfg: { tam: 'm', hechas: true, nueva: false } },
+  { tipo: 'tareas', nombre: 'Tareas · Con añadir', cfg: { tam: 'm', hechas: false, nueva: true } },
   { tipo: 'alarmas', nombre: 'Alarmas · Lista', cfg: { tam: 'm', n: 5, crear: false, externas: true } },
   { tipo: 'alarmas', nombre: 'Alarmas · Con campo', cfg: { tam: 'm', n: 3, crear: true, externas: false } },
+  { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
+  { tipo: 'mini', nombre: 'Mini · Días', cfg: { tam: 'm', que: 'dias' } },
+  { tipo: 'mini', nombre: 'Mini · Siguiente (min)', cfg: { tam: 'm', que: 'min' } },
+  { tipo: 'mini', nombre: 'Mini · Eventos de hoy', cfg: { tam: 'm', que: 'hoy' } },
+  { tipo: 'mini', nombre: 'Mini · Libre / Ocupado', cfg: { tam: 'm', que: 'libre' } },
+  { tipo: 'mini', nombre: 'Mini · Día de hoy', cfg: { tam: 'm', que: 'dia' } },
+  { tipo: 'mini', nombre: 'Mini · Carga de hoy', cfg: { tam: 'm', que: 'carga' } },
+  { tipo: 'mini', nombre: 'Mini · Próximo festivo', cfg: { tam: 'm', que: 'festivo' } },
+  { tipo: 'mini', nombre: 'Mini · Semana del año', cfg: { tam: 'm', que: 'semana' } },
+  { tipo: 'mini', nombre: 'Mini · Sincronizar', cfg: { tam: 'm', que: 'sync' } },
+  { tipo: 'mini', nombre: 'Mini · Tareas pendientes', cfg: { tam: 'm', que: 'tareas' } },
+  { tipo: 'mini', nombre: 'Mini · Tarea suelta', cfg: { tam: 'm', que: 'tarea' } },
+  { tipo: 'mini', nombre: 'Mini · Temperatura', cfg: { tam: 'm', que: 'temp' } },
+  { tipo: 'mini', nombre: 'Mini · ¿Paraguas?', cfg: { tam: 'm', que: 'paraguas' } },
 ];
 const NOM_DIA = ['Hoy', 'Mañana', 'Pasado mañana'];
 // Todo el bloque del tiempo (flechas de día, gráfico, resumen, detalles y próximos días). `dia` = día elegido (0 = hoy), `t0` = cuándo llegó
@@ -215,6 +231,19 @@ function htmlNotas(lista, o = {}) {
   const cuerpo = !lista ? '<div class="vacio">Cargando…</div>' : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
     : lista.map(n => `<article class="wn-nota"><div class="wn-t">${esc(n.texto)}</div>${o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : ''}</article>`).join('');
   return nueva + `<div class="wn-lista wn-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
+}
+
+// Tareas (widget y galería). `lista` = [{ id, texto, hecha, creada }] (null = sin cargar). Pendientes primero (por creación), hechas al final tachadas; hechas = false las oculta;
+// nueva = false quita el campo (tampoco sale en la galería: `uid`). La cabecera `.wt-cab` y la lista `.wt-lista` se repintan por separado (widget.js).
+const porCreada = (a, b) => String(a.creada).localeCompare(String(b.creada));
+function htmlTareas(lista, o = {}) {
+  const pend = (lista || []).filter(t => !t.hecha).sort(porCreada), hechas = (lista || []).filter(t => t.hecha).sort(porCreada);
+  const fila = t => `<div class="wt-f${t.hecha ? ' hecha' : ''}" data-id="${esc(t.id)}"><button class="wt-c" aria-pressed="${!!t.hecha}" aria-label="${t.hecha ? 'Desmarcar' : 'Marcar como hecha'}"></button><span class="wt-t">${esc(t.texto)}</span><button class="wt-x" aria-label="Borrar tarea">×</button></div>`;
+  const filas = o.hechas !== false ? [...pend, ...hechas] : pend;
+  const cab = `<div class="wt-cab"><span class="wt-n puntos">${pend.length}</span><span class="wt-l">TAREAS</span>${hechas.length ? '<button class="wt-lim">LIMPIAR</button>' : ''}</div>`;
+  const nueva = o.nueva !== false && !o.uid ? '<input id="wt-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '';
+  const cuerpo = !lista ? '<div class="vacio">Cargando…</div>' : !filas.length ? '<div class="vacio">Sin tareas</div>' : filas.map(fila).join('');
+  return cab + nueva + `<div class="wt-lista wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 
 // Alarmas (widget y galería). `lista` = alarmas del motor (null = aún sin cargar), `ahora` en ms y `formato` 'adaptativo' | 'completo' (lo manda alarmas.js). Usa el global Tiempo (tiempo.js).

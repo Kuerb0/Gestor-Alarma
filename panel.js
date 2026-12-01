@@ -456,7 +456,7 @@ $('agenda').addEventListener('keydown', e => { if (e.target.classList.contains('
 if (window.alarmas) { window.alarmas.lista().then(l => { alarmasL = l; marcaEventos(); pintaInicio(); }); window.alarmas.alCambiar(l => { alarmasL = l; marcaEventos(); pintaInicio(); }); }
 
 // ---- notas rápidas (main las guarda en %APPDATA%\panel\notas.json; cada cambio manda la lista entera)
-let notasPidiendo = false, notas = null, notaEdit = null, notaBorrar = null, notaT = 0;
+let tareas = null, notasPidiendo = false, notas = null, notaEdit = null, notaBorrar = null, notaT = 0;
 async function notasCargar() {
   if (!notas) { try { notas = await api.notasLeer(); } catch { notas = []; } }
   pintaNotas();
@@ -510,14 +510,15 @@ window.alarmas.syncEstado().then(s => { etiqAg = s.etiquetas; pintaWidgets(); })
 const wN = v => wCfgs.filter(w => w.tipo === v.tipo && Object.keys(v.cfg).every(k => w.cfg[k] === v.cfg[k])).length; // cuántos widgets de esta variante hay en el escritorio
 function pintaWidgets() {
   const g = $('widgets-g'); if (!g || $('p-widgets').hidden) return;
+  if (!tareas) { tareas = []; api.tareasLeer().then(l => { tareas = l; pintaWidgets(); }).catch(() => {}); }
   if (!notas && !notasPidiendo) { notasPidiendo = true; notasCargar().finally(() => { notasPidiendo = false; pintaWidgets(); }); }
   if (!g.children.length) g.innerHTML = WVARIANTES.map((v, i) => `<button class="wg" data-i="${i}" aria-pressed="false"><div class="wg-v"></div><span class="wg-n">${esc(v.nombre)}</span><small></small></button>`).join('');
   const dispo = Math.max(160, g.clientWidth - 22);
   [...g.children].forEach((b, i) => {
-    const v = WVARIANTES[i], ancho = WANCHO[v.tipo][v.cfg.tam], el = b.firstElementChild, n = wN(v), cfg = { ...v.cfg, uid: 'v' + i };
+    const v = WVARIANTES[i], ancho = WANCHO[v.tipo][v.cfg.tam] * (v.cfg.que === 'siguiente2' ? 2 : 1), el = b.firstElementChild, n = wN(v), cfg = { ...v.cfg, uid: 'v' + i };
     const abierto = wCfgs.find(w => w.tipo === v.tipo && Object.keys(v.cfg).every(k => w.cfg[k] === v.cfg[k])); el.dataset.tema = abierto && abierto.tema || 'claroscuro'; // vista previa con el tema del widget si está abierto; si no, claroscuro (se lee sobre cualquier fondo)
     el.style.setProperty('width', ancho + 'px'); el.style.setProperty('zoom', Math.min(1, dispo / ancho));
-    el.innerHTML = v.tipo === 'alarmas' ? htmlAlarmas(listaAl, cfg, Date.now(), formatoAl) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
+    el.innerHTML = v.tipo === 'alarmas' ? htmlAlarmas(listaAl, cfg, Date.now(), formatoAl) : v.tipo === 'mini' ? VistasAg.htmlMini(v.cfg.que, { correo, meteo, ciudad: ciudadSel, tareas, etiquetas: etiqAg, leido: correo && correo.leido }, new Date()) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tareas' ? htmlTareas(tareas, cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
     colorea(el); b.setAttribute('aria-pressed', n > 0); b.lastElementChild.textContent = n ? (n > 1 ? n + ' en el escritorio' : 'En el escritorio') + ' · pulsa para añadir otro' : 'Pulsa para añadirlo al escritorio';
   });
 }
@@ -528,6 +529,7 @@ if (navigator.getBattery) navigator.getBattery().then(b => { bateria = b; b.onle
 // ---- IPC
 api.on('correo', r => { if (!r || !r.ok || r.obsoleto || (r.dias || 7) > agN) { agCarga = false; clearTimeout(agTimer); } pintaCorreo(r); pintaInicio(); });
 api.on('notas', l => { notas = l; if (notaEdit === null) pintaNotas(); pintaWidgets(); }); // cambios desde el widget de Notas
+api.on('tareas', l => { tareas = l; pintaWidgets(); });
 api.on('meteo', r => { meteo = r; meteoT = Date.now(); pintaMeteo(); pintaInicio(); });
 api.on('pestana', n => ir(n));
 api.on('nuevo-evento', () => { ir('agenda'); evAbrir(); }); // Alt+C

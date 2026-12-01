@@ -137,7 +137,7 @@ async function leerCorreo() { // nunca dos lecturas de Outlook a la vez; si lleg
   if (leyendoCorreo) { pendienteCorreo = true; return; }
   leyendoCorreo = true;
   try {
-    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, abiertosDe('agenda').some(id => ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(cfgWidget(id).modo)) ? 45 : 0) }), c = r.ok ? limpiar({ ...r, dias: diasAgenda }) : r; conservar('correo', c);
+    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, [...widgets.keys()].some(pide45) ? 45 : 0) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar» conservar('correo', c);
     if (c.ok && Array.isArray(c.agenda)) try { Alarmas.seguirOutlook(c.agenda); } catch (e) { log('seguir Outlook ' + (e && e.stack || e)); } // las alarmas ligadas a un evento siguen sus cambios en Outlook
   } // se leen ≥14 días (el overlay colorea alarmas lejanas); la pestaña pinta solo `dias`
   catch (e) { log('correo ' + e.message); conservar('correo', { ok: false, motivo: 'error' }); }
@@ -282,9 +282,11 @@ app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia &&
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
-const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, alarmas: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Alarmas' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], alarmas: ['crear', 'externas'] }; // qué se puede mostrar/ocultar en cada widget
+const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, alarmas: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], alarmas: ['crear', 'externas'], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
+const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
+const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'; }; // estos miran 45 días
 const WMIN = { ancho: 160, alto: 80 }, WMAX = 1400; // límites del tamaño a mano
 const gw = id => (ajustes.widgets && ajustes.widgets[id]) || {};
 const ponGw = (id, v) => { ajustes.widgets = { ...ajustes.widgets, [id]: { ...gw(id), ...v } }; };
@@ -300,6 +302,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   c = c && typeof c === 'object' ? c : {};
   const n = { tam: ['p', 'm', 'g'].includes(c.tam) ? c.tam : 'm' };
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
+  if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
   if (tipo === 'alarmas') n.n = [3, 5, 8].includes(c.n) ? c.n : 5; // cuántas alarmas se enseñan
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = [1, 2, 3, 4, 7].includes(c.ndias) ? c.ndias : 3; }
@@ -307,7 +310,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   return n;
 }
 // Tamaño a mano (arrastrando bordes o esquinas): ancho/alto guardados en ajustes.widgets[id]; sin ellos, el ancho sale del tamaño p/m/g y el alto del contenido
-const anchoWidget = id => { const g = gw(id); return Number.isFinite(g.ancho) ? Math.round(Math.max(WMIN.ancho, Math.min(WMAX, g.ancho))) : WIDGETS[tipoDe(id)].ancho[cfgWidget(id).tam]; };
+const anchoWidget = id => { const g = gw(id); return Number.isFinite(g.ancho) ? Math.round(Math.max(WMIN.ancho, Math.min(WMAX, g.ancho))) : WIDGETS[tipoDe(id)].ancho[cfgWidget(id).tam] * (tipoDe(id) === 'mini' && cfgWidget(id).que === 'siguiente2' ? 2 : 1) - (tipoDe(id) === 'mini' && cfgWidget(id).que === 'siguiente2' ? 32 : 0); }; // el mini «siguiente» es 2×1: el doble menos los márgenes
 const altoFijo = id => { const g = gw(id); return Number.isFinite(g.alto) ? Math.round(Math.max(WMIN.alto, Math.min(WMAX, g.alto))) : 0; };
 const sinTamanoManual = id => { const { ancho, alto, ...resto } = gw(id); ajustes.widgets = { ...ajustes.widgets, [id]: resto }; };
 const pintarWidgets = () => { const ids = [...widgets.keys()]; enviar('widgets', ids.map(tipoDe)); enviar('widgetsCfg', ids.map(id => ({ tipo: tipoDe(id), cfg: cfgWidget(id), tema: efectivoDe(id) }))); tray && tray.setContextMenu(menu()); };
@@ -360,6 +363,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   const w0 = widgets.get(id);
   if (v && c && typeof c === 'object') {
     ponGw(id, { cfg: cfgWidget(id, c) }); guardarAjustes();
+    if (pide45(id) && !HUMO) leerCorreo(); // desde la galería: estos modos necesitan 45 días ya
     if (w0 && !w0.isDestroyed()) { const b = w0.getBounds(); w0.setBounds({ x: b.x, y: b.y, width: anchoWidget(id), height: b.height }); cargarWidget(w0, id); pintarWidgets(); return; }
   }
   if (!v) {
@@ -374,7 +378,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   widgets.set(id, w);
   cargarWidget(w, id);
-  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); medirLuego(id, 900); });
+  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); medirLuego(id, 900); });
   w.once('ready-to-show', () => { if (!completa && !widgetsOcultos) w.showInactive(); });
   w.on('moved', () => { if (widgets.get(id) === w) medirLuego(id); }); // no se guarda: puede haberla movido Windows; el arrastre del usuario se guarda en widget:mover
   w.on('resized', () => { if (widgets.get(id) === w) medirLuego(id); });
@@ -408,7 +412,7 @@ ipcMain.on('widget:cfg', (e, c) => {
   if (cfgWidget(id).tam !== tamAntes) sinTamanoManual(id); // elegir Pequeño/Mediano/Grande vuelve al tamaño automático
   guardarAjustes();
   const w = widgets.get(id), b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, width: anchoWidget(id), height: b.height }); pintarWidgets();
-  if (tipoDe(id) === 'agenda' && ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(cfgWidget(id).modo)) leerCorreo(); // estos modos miran 45 días
+  if (pide45(id)) leerCorreo();
 });
 // Tamaño a mano. Con `ancla` (arrastre de un borde o esquina: 'n','s','e','w' y combinaciones) llegan dx/dy en px desde que se pulsó, y se aplican a los límites
 // que tenía la ventana entonces: con 'w'/'n' el borde contrario se queda quieto (con el escalado de pantalla, innerWidth no coincide con getBounds: no se usa).
@@ -647,6 +651,27 @@ ipcMain.handle('notas:anadir', (_, texto) => { // desde el widget de Notas: la n
   const l = leerNotas(); l.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString() });
   const r = guardarNotas(l); if (r.ok) enviar('notas', leerNotas()); return r;
 });
+// ---- tareas del widget Tareas: %APPDATA%\panel\tareas.json [{ id, texto, hecha, creada }] (solo del PC, no se sincronizan con el móvil)
+const TAREAS = () => path.join(app.getPath('userData'), 'tareas.json');
+const limpiaTarea = t => t && typeof t.id === 'string' && t.id && typeof t.texto === 'string' && t.texto.trim() ? { id: t.id.slice(0, 64), texto: t.texto.trim().slice(0, 200), hecha: t.hecha === true, creada: String(t.creada || '').slice(0, 40) } : null;
+function leerTareas() {
+  try { const j = JSON.parse(fs.readFileSync(TAREAS(), 'utf8')); return Array.isArray(j) ? j.map(limpiaTarea).filter(Boolean).slice(0, 500) : []; }
+  catch { return []; }
+}
+function cambiarTareas(f) { // f recibe la lista y devuelve la nueva (o un motivo de error en texto)
+  const n = f(leerTareas()); if (typeof n === 'string') return { ok: false, motivo: n };
+  try { fs.writeFileSync(TAREAS() + '.tmp', JSON.stringify(n)); fs.renameSync(TAREAS() + '.tmp', TAREAS()); }
+  catch (e) { log('tareas ' + e.message); return { ok: false, motivo: 'error' }; }
+  cache.tareas = n; enviar('tareas', n); return { ok: true };
+}
+const textoTarea = t => typeof t === 'string' && t.trim() && t.trim().length <= 200 ? t.trim() : null;
+const idTarea = id => typeof id === 'string' && id.length <= 64;
+ipcMain.handle('tareas:leer', leerTareas);
+ipcMain.handle('tareas:anadir', (_, texto) => cambiarTareas(l => !textoTarea(texto) ? 'texto no válido' : l.length >= 500 ? 'demasiadas tareas' : [...l, { id: crypto.randomUUID(), texto: textoTarea(texto), hecha: false, creada: new Date().toISOString() }]));
+ipcMain.handle('tareas:alternar', (_, id) => cambiarTareas(l => !idTarea(id) ? 'id no válido' : l.map(t => t.id === id ? { ...t, hecha: !t.hecha } : t)));
+ipcMain.handle('tareas:editar', (_, id, texto) => cambiarTareas(l => !idTarea(id) || !textoTarea(texto) ? 'datos no válidos' : l.map(t => t.id === id ? { ...t, texto: textoTarea(texto) } : t)));
+ipcMain.handle('tareas:borrar', (_, id) => cambiarTareas(l => !idTarea(id) ? 'id no válido' : l.filter(t => t.id !== id)));
+ipcMain.handle('tareas:limpiar', () => cambiarTareas(l => l.filter(t => !t.hecha)));
 // ---- categorías del uso (reglas en categorias_uso.json; se aplican al leer)
 const CatUso = require('./categorias_uso'), CATS_USO = () => path.join(app.getPath('userData'), 'categorias_uso.json');
 let catsUso = null;
@@ -683,7 +708,7 @@ app.whenReady().then(async () => {
   try { ajustes = { ...ajustes, ...JSON.parse(fs.readFileSync(AJUSTES, 'utf8')) }; } catch {}
   crearVentana();
   fichasOcultas = !HUMO && ['ocultas', 'nunca'].includes(ajustes.fichas);
-  Alarmas.iniciar({ app, log, HUMO, oculto: () => fichasOcultas || fichasNunca(), alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
+  Alarmas.iniciar({ app, log, HUMO, oculto: () => fichasOcultas || fichasNunca(), alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id)), ...abiertosDe('mini').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
   uso = require('./uso').crear({ dir: path.join(app.getPath('userData'), 'uso') }); uso.limpiar(); setInterval(() => uso.limpiar(), 864e5);
   if (HUMO) { // datos de uso inventados de ayer y hoy, para que los gráficos tengan algo que enseñar
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const H = 36e5, M = 6e4, udir = path.join(app.getPath('userData'), 'uso'); fs.mkdirSync(udir, { recursive: true });
@@ -705,7 +730,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', programarRecolocar); powerMonitor.on('unlock-screen', programarRecolocar);
   setInterval(recolocarWidgets, 30000);
   setInterval(sondear, 80);
-  cache.notas = leerNotas(); // para que los widgets de Notas la tengan al abrirse
+  cache.tareas = leerTareas(); cache.notas = leerNotas(); // para que los widgets de Notas la tengan al abrirse
   if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
   vigilarCompleta();
   Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
@@ -874,7 +899,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 27 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 43 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   await js(win, `document.querySelectorAll('.wg')[0].click()`); await esp(1200);
   if (!widgets.has('tiempo') || cfgWidget('tiempo').dias !== false || cfgWidget('tiempo').tam !== 'p') fallos.push('galería: pulsar una variante no abre el widget con su configuración');
@@ -1055,6 +1080,26 @@ async function humo() {
       if (await n(wn, '.wn-nota') !== 2) fallos.push('widget Notas: no se actualiza tras añadir');
     }
     ponerWidget('notas', false); await esp(200); }
+  // widget de Tareas: añadir una (Intro), marcarla (sale tachada) y verlo en el widget
+  ponerWidget('tareas', true, { tam: 'm', hechas: true, nueva: true }); await esp(900);
+  { const wt = widgets.get('tareas');
+    if (!wt) fallos.push('widget Tareas: no se abre');
+    else {
+      await js(wt, `(t => { t.value = 'Tarea de prueba'; t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })(document.getElementById('wt-texto'))`); await esp(500);
+      if (await n(wt, '.wt-f') !== 1) fallos.push('widget Tareas: no se añade la tarea');
+      await js(wt, `document.querySelector('.wt-c').click()`); await esp(500);
+      if (await n(wt, '.wt-f.hecha') !== 1 || !(await js(wt, `getComputedStyle(document.querySelector('.wt-f.hecha .wt-t')).textDecorationLine === 'line-through'`))) fallos.push('widget Tareas: la tarea marcada no sale tachada');
+      await captura('widget-tareas', wt);
+    }
+    ponerWidget('tareas', false); await esp(200); }
+  // widgets mini: 'paraguas' y 'semana' pintan su cuadro
+  for (const q of ['paraguas', 'semana']) {
+    ponerWidget('mini', true, { tam: 'm', que: q }); await esp(900);
+    const wm = widgets.get('mini');
+    if (!wm) { fallos.push('widget Mini ' + q + ': no se abre'); continue; }
+    if (await n(wm, '.mini-' + q + ' .mini-big') !== 1 || !(await js(wm, `document.querySelector('.mini-big').textContent.trim().length > 0`))) fallos.push('widget Mini ' + q + ': no pinta nada');
+    await captura('widget-mini-' + q, wm); ponerWidget('mini', false); await esp(200);
+  }
   // widget de Alarmas: pinta las alarmas de los datos de humo, y una escrita en su campo (Prueba 25m + Intro) llega al motor y a la lista del widget
   ponerWidget('alarmas', true, { tam: 'm', n: 8, crear: true, externas: true }); await esp(900);
   { const wa = widgets.get('alarmas');

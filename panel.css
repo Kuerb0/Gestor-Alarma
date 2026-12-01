@@ -309,6 +309,16 @@ select.campo option { background: #111; color: #fff; }
 #w-c > .campo + .wn-lista { margin-top: 8px; } #wn-texto { width: 100%; resize: none; display: block; font-size: 12.5px; }
 .wn-nota { padding: 7px 10px; margin-bottom: 5px; border-radius: 16px; background: var(--vidrio);  }
 .wn-t { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.4; } .wn-nota time { display: block; margin-top: 3px; color: var(--sec); font-size: 11px; }
+/* widget de Tareas: cabecera con contador de puntos, filas con casilla redonda (se rellena de rojo al marcarla) y × */
+.wt-cab { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; } .wt-n { font-size: 26px; font-weight: 700; line-height: 1; } .wt-l { font-size: 11px; letter-spacing: .12em; color: var(--sec); flex: 1; }
+.wt-lim { width: auto; height: auto; flex: none; background: none; border: 1px solid var(--b2); color: var(--sec); border-radius: 12px; padding: 2px 9px; font-size: 10px; letter-spacing: .1em; cursor: pointer; } .wt-lim:hover { color: var(--txt); border-color: var(--acento); }
+.wt-lista { overflow-y: auto; overscroll-behavior: contain; } .wt-p { max-height: 220px; } .wt-m { max-height: 320px; } .wt-g { max-height: 460px; }
+#w-c > .campo + .wt-lista { margin-top: 8px; } #wt-texto { width: 100%; display: block; font-size: 12.5px; }
+.wt-f { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-bottom: 1px solid var(--b2); }
+.wt-c { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--txt); background: none; cursor: pointer; } .wt-c[aria-pressed=true] { background: var(--acento); border-color: var(--acento); }
+.wt-t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; word-break: break-word; } .wt-i { flex: 1; min-width: 0; font-size: 12.5px; padding: 2px 6px; }
+.wt-f.hecha .wt-t { text-decoration: line-through; opacity: .45; }
+.wt-x { width: auto; height: auto; flex: none; background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 3px; } .wt-x:hover { color: var(--acento); }
 /* ---- temas de contraste de los widgets (data-tema en #w del widget y en las vistas previas de la galería). Cada tema fija texto, halos, trazos y velo; el estilo
    (consumo/cristal/fino/flotante/solido) solo pone el marco y se combina con cualquiera. claro = texto claro para fondo oscuro; oscuro = texto oscuro para fondo claro;
    claroscuro = texto claro con halo oscuro y trazos con contorno (se lee sobre negro y sobre blanco); velado = velo oscuro translúcido; contraste = blanco sobre velo casi negro.
@@ -403,3 +413,19 @@ select.campo option { background: #111; color: #fff; }
 .va-hc .wh-in { padding: 2px 3px; border-radius: 6px; font-size: 10px; } .va-n7 .va-hc .wh-in { font-size: 9px; padding: 1px 2px; } .va-hc .wh-b .tt { -webkit-line-clamp: 4; }
 
 .va-hc .wh-b .tt { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: 10px; line-height: 1.15; } .va-hc .wh-in { padding-left: 3px; padding-right: 2px; } /* columnas estrechas: mejor cortar la palabra que partirla letra a letra */
+
+/* widgets mini (vistas_agenda.js htmlMini): cuadro con la cifra de puntos protagonista; todo en unidades del cuadro (cqmin) para que llene cualquier tamaño */
+#w.mini { padding: 6px; } #w.mini #w-c { align-self: stretch; }
+.mini { container-type: size; position: relative; width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqmin; text-align: center; overflow: hidden; }
+.mini-siguiente2 { aspect-ratio: 2; }
+.mini-et { max-width: 92%; font-size: max(8px, 8.5cqmin); letter-spacing: .14em; text-transform: uppercase; color: var(--sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-big { font-size: 42cqmin; font-weight: 700; line-height: 1; letter-spacing: -.02em; padding: 0; } .mini-big.mini-l { font-size: 21cqmin; } .mini-siguiente2 .mini-big { font-size: 46cqmin; }
+.mini-s { max-width: 92%; font-size: max(8px, 9cqmin); color: var(--sec); line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mini-rojo .mini-big, .mini.u-rojo .mini-big { color: #d71921; } .mini.u-naranja .mini-big { color: #ff7a1a; } .mini.u-amarillo .mini-big { color: #ffd21a; } .mini.u-verde .mini-big, .mini-verde .mini-big { color: #2fbf71; } .mini.u-azul .mini-big, .mini-azul .mini-big { color: #3d8bff; }
+.mini-pg { display: block; width: 72%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--b2); }
+.mini-pg::-webkit-progress-bar { background: var(--b2); } .mini-pg::-webkit-progress-value { background: var(--acento); border-radius: 2px; }
+.mini-clic { cursor: pointer; } #w .mini-sync { cursor: pointer; }
+.mini-mas { position: absolute; right: 5cqmin; bottom: 5cqmin; width: 20cqmin; height: 20cqmin; padding: 0; border: 0; border-radius: 50%; background: var(--acento); color: #fff; font-size: 14cqmin; line-height: 1; }
+#mini-texto { position: absolute; left: 5cqmin; right: 5cqmin; bottom: 5cqmin; width: auto; font-size: 11px; padding: 4px 8px; }
+.mini-tarea .wt-f.mini-tf { border: 0; padding: 0 6px; gap: 6px; align-items: flex-start; max-width: 100%; }
+.mini-tx { font-size: max(10px, 11cqmin); font-weight: 600; line-height: 1.25; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }

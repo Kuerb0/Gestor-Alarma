@@ -37,13 +37,16 @@
     const l = futuros(r, etiquetas, ahora).slice(0, n); if (!l.length) return vacio('Sin eventos importantes');
     return `<div class="va-lista">${l.map(e => { const d = diasHasta(e, ahora); return `<div class="va-p"><span class="va-d ${urgencia(d)}">${d === 0 ? 'HOY' : d === 1 ? 'MAÑ' : d + 'D'}</span><span class="va-h">${e.todoDia ? 'TODO' : hhmm(e.i)}</span><span class="va-t">${esc(e.titulo)}</span></div>`; }).join('')}</div>`;
   }
-  function htmlLibre(r, ahora = new Date()) {
+  function libreDe(r, ahora) { // estado libre/ocupado ahora: { en: ocupado, hasta: fin del bloque ocupado, sig: siguiente evento, lim: inicio del siguiente si es hoy }
     const l = lista(r).filter(e => !e.todoDia), now = +ahora, fin = dia0(now) + 864e5, en = l.filter(e => e.i <= now && e.f > now);
     let hasta = fin;
     if (en.length) { hasta = Math.max(...en.map(e => e.f)); for (let m = true; m;) { m = false; l.forEach(e => { if (e.i <= hasta && e.f > hasta) { hasta = e.f; m = true; } }); } } // fin de los eventos seguidos o solapados
-    const sig = l.find(e => e.i > now && e.i >= (en.length ? hasta : 0)), lim = !en.length && sig && sig.i < fin ? sig.i : 0;
-    const txt = en.length ? 'hasta las ' + hhmm(hasta) : lim ? 'hasta las ' + hhmm(lim) : 'el resto del día';
-    return `<div class="va"><div class="va-et">AHORA</div><div class="va-big puntos${en.length ? ' va-ocupado' : ''}">${en.length ? 'OCUPADO' : 'LIBRE'}</div><div class="va-t">${txt}</div>${sig ? `<div class="va-s">SIGUIENTE · ${hhmm(sig.i)} · ${esc(sig.titulo)}</div>` : ''}</div>`;
+    const sig = l.find(e => e.i > now && e.i >= (en.length ? hasta : 0));
+    return { en: en.length > 0, hasta, sig, lim: !en.length && sig && sig.i < fin ? sig.i : 0 };
+  }
+  function htmlLibre(r, ahora = new Date()) {
+    const { en, hasta, sig, lim } = libreDe(r, ahora), txt = en ? 'hasta las ' + hhmm(hasta) : lim ? 'hasta las ' + hhmm(lim) : 'el resto del día';
+    return `<div class="va"><div class="va-et">AHORA</div><div class="va-big puntos${en ? ' va-ocupado' : ''}">${en ? 'OCUPADO' : 'LIBRE'}</div><div class="va-t">${txt}</div>${sig ? `<div class="va-s">SIGUIENTE · ${hhmm(sig.i)} · ${esc(sig.titulo)}</div>` : ''}</div>`;
   }
   function htmlReloj(r, ahora = new Date()) {
     const e = sigue(r, ahora)[0], f = ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
@@ -113,6 +116,61 @@
   }
   const htmlSemanaHoras = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, 7, o);
   const htmlDias = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, [2, 3, 4].includes(o.ndias) ? o.ndias : 3, o);
+  // ---- Widgets mini (cuadrados, una cifra protagonista) de «Nothing Agenda». datos = { correo, meteo, ciudad, tareas, etiquetas, leido (ms de la última lectura de agenda), abre (campo de «+» abierto) }
+  const MINIS = [['siguiente2', 'Mini siguiente (2×1)'], ['dias', 'Mini días'], ['min', 'Siguiente (min)'], ['hoy', 'Eventos de hoy'], ['libre', 'Libre / Ocupado'], ['dia', 'Día de hoy'], ['carga', 'Carga de hoy'],
+    ['festivo', 'Próximo festivo'], ['semana', 'Semana del año'], ['sync', 'Sincronizar'], ['tareas', 'Tareas pendientes'], ['tarea', 'Tarea suelta'], ['temp', 'Temperatura'], ['paraguas', '¿Paraguas?']];
+  const semanaISO = d => { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7)); return Math.ceil(((x - Date.UTC(x.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); }; // el jueves de la semana decide el año
+  const fechaK = k => +new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
+  const proxFestivo = ahora => { const D = dia0(+ahora), k = Object.keys(FESTIVOS).sort().find(k => fechaK(k) >= D); return k ? { d: Math.round((fechaK(k) - D) / 864e5), nombre: FESTIVOS[k] } : null; };
+  const lluviaEn = (m, desde, hasta) => { // máx. % de lluvia por horas entre dos instantes de hoy (con su hora); mx -1 = sin datos
+    const D = dia0(desde); let mx = -1, pico = 0;
+    ((m && m.horas) || []).forEach(h => { const t = D + (parseInt(h.hora, 10) || 0) * 36e5; if (t + 36e5 > desde && t < Math.max(hasta, desde + 1) && h.lluvia > mx) { mx = h.lluvia; pico = Math.max(t, desde); } });
+    return { mx, pico };
+  };
+  const ciudadMeteo = d => { const l = (d.meteo && d.meteo.lista) || [], e = l.find(x => x.clave === d.ciudad) || l[0]; return e && e.r && e.r.ok ? e.r : null; };
+  function infoParaguas(l, m, ahora) { // SÍ si la lluvia llega al 40 % en las horas de los eventos que quedan hoy (sin eventos, hasta las 22 h)
+    const now = +ahora, D = dia0(now), fin = D + 864e5, ev = l.filter(e => !e.todoDia && e.f > now && e.i < fin);
+    if (!m) return { s: 'x', pct: -1 };
+    if (!ev.length) { const o = lluviaEn(m, now, Math.max(D + 22 * 36e5, now + 36e5)); return o.mx < 0 ? { s: 'x', pct: -1 } : { s: o.mx >= 40 ? 'si' : 'no', pct: o.mx, al: o.pico, hoy: true }; }
+    let w = null; ev.forEach(e => { const o = lluviaEn(m, Math.max(e.i, now), Math.min(e.f, fin)); if (o.mx >= 0 && (!w || o.mx > w.pct)) w = { pct: o.mx, e }; });
+    return w ? { s: w.pct >= 40 ? 'si' : 'no', pct: w.pct, e: w.e } : { s: 'x', pct: -1 };
+  }
+  function htmlMini(que, d = {}, ahora = new Date()) {
+    const r = d.correo, ok = !!(r && r.ok), now = +ahora, D = dia0(now), l = ok ? lista(r) : [];
+    const M = (et, big, sub = '', cls = '', extra = '') => `<div class="mini mini-${que}${cls ? ' ' + cls : ''}"><div class="mini-et">${esc(et)}</div><div class="mini-big puntos${String(big).length > 5 ? ' mini-l' : ''}">${esc(big)}</div><div class="mini-s">${esc(sub)}</div>${extra}</div>`;
+    const sin = (et, sub = 'Sin datos') => M(et, '—', sub), pg = n => `<progress class="mini-pg" max="100" value="${Math.round(n)}"></progress>`;
+    const sg = l.filter(e => !e.todoDia && e.f > now)[0], coma = n => String(Math.round(n * 10) / 10).replace('.', ',');
+    if (que === 'siguiente2') return !ok ? sin('SIGUIENTE') : !sg ? sin('SIGUIENTE', 'Sin eventos') : M(sg.i <= now ? 'AHORA' : 'SIGUIENTE', hhmm(sg.i), sg.titulo);
+    if (que === 'dias') { const e = ok && futuros(r, d.etiquetas, ahora)[0]; if (!e) return sin('PRÓXIMO IMPORTANTE', ok ? 'Sin eventos' : undefined); const n = diasHasta(e, ahora); return M('PRÓXIMO IMPORTANTE', n === 0 ? 'HOY' : n, (n ? 'días · ' : '') + e.titulo, urgencia(n)); }
+    if (que === 'min') {
+      if (!ok || !sg) return sin('SIGUIENTE', ok ? 'Nada' : undefined);
+      if (sg.i <= now) return M('SIGUIENTE', 'AHORA', 'hasta las ' + hhmm(sg.f), 'mini-rojo');
+      const m = Math.ceil((sg.i - now) / 6e4);
+      return M('SIGUIENTE', m < 60 ? m + "'" : diasHasta(sg, ahora) < 1 ? Math.floor(m / 60) + 'H' + (m % 60 ? p2(m % 60) : '') : abrev(sg.i), hhmm(sg.i) + ' · ' + sg.titulo, m <= 10 ? 'mini-rojo' : '');
+    }
+    if (que === 'hoy') { if (!ok) return sin('HOY'); const ev = delDia(l, D).filter(e => !e.todoDia), q = ev.filter(e => e.f > now).length; return M('HOY', q, q ? 'quedan de ' + ev.length : ev.length ? 'libre el resto del día' : 'sin eventos'); }
+    if (que === 'libre') { if (!ok) return sin('AHORA'); const { en, hasta, lim } = libreDe(r, ahora); return M('AHORA', en ? 'OCUPADO' : 'LIBRE', en ? 'hasta las ' + hhmm(hasta) : lim ? 'hasta las ' + hhmm(lim) : 'resto del día', en ? 'mini-rojo' : 'mini-verde'); }
+    if (que === 'dia') { const f = FESTIVOS[clave(now)], pc = (now - D) / (sigDia(D) - D) * 100; return M(abrev(now) + ' · ' + ahora.toLocaleDateString('es-ES', { month: 'long' }).toUpperCase(), ahora.getDate(), f || Math.floor(pc) + '% del día', ahora.getDay() === 0 || f ? 'mini-rojo' : '', pg(pc)); }
+    if (que === 'carga') return !ok ? sin('CARGA DE HOY') : M('CARGA DE HOY', coma(horasOcupadas(delDia(l, D), D)), 'horas ocupadas');
+    if (que === 'festivo') { const f = proxFestivo(ahora); return f ? M('PRÓXIMO FESTIVO', f.d === 0 ? 'HOY' : f.d, (f.d ? 'días · ' : '') + f.nombre) : sin('PRÓXIMO FESTIVO'); }
+    if (que === 'semana') { const a = ahora.getFullYear(), n = Math.round((+new Date(a + 1, 0, 1) - +new Date(a, 0, 1)) / 864e5), h = Math.round((D - +new Date(a, 0, 1)) / 864e5) + 1; return M('SEMANA', semanaISO(ahora), Math.floor(h / n * 100) + '% del año ' + a, '', pg(h / n * 100)); }
+    if (que === 'sync') {
+      if (!Number.isFinite(d.leido)) return sin('SINCRONIZAR', 'clic: actualizar');
+      const m = Math.max(0, Math.floor((now - d.leido) / 6e4)), hace = m < 60 ? m + ' min' : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d';
+      return M('SINCRONIZADO', m < 1 ? 'AHORA' : m < 60 ? m + "'" : m < 1440 ? Math.floor(m / 60) + 'H' : Math.floor(m / 1440) + 'D', (m < 1 ? '' : 'hace ' + hace + ' · ') + 'clic: actualizar', 'mini-clic');
+    }
+    const pend = Array.isArray(d.tareas) ? d.tareas.filter(t => !t.hecha).sort((a, b) => String(a.creada).localeCompare(String(b.creada))) : null;
+    if (que === 'tareas') return !pend ? sin('TAREAS') : M('TAREAS', pend.length, 'pendientes', '', d.abre ? '<input id="mini-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '<button class="mini-mas" aria-label="Añadir tarea">+</button>');
+    if (que === 'tarea') return !pend ? sin('TAREA') : !pend.length ? sin('TAREA', 'Sin pendientes') : `<div class="mini mini-tarea"><div class="mini-et">TAREA${pend.length > 1 ? ' · +' + (pend.length - 1) : ''}</div><div class="wt-f mini-tf" data-id="${esc(pend[0].id)}"><button class="wt-c" aria-pressed="false" aria-label="Marcar como hecha"></button><span class="mini-tx">${esc(pend[0].texto)}</span></div></div>`;
+    const m = ciudadMeteo(d);
+    if (que === 'temp') { if (!m) return sin('TEMPERATURA'); const h = (m.horas || []).find(x => parseInt(x.hora, 10) === ahora.getHours()); return M((m.lugar && m.lugar.nombre || 'TEMPERATURA').toUpperCase(), Math.round(m.actual.temp) + '°', 'lluvia ' + Math.round(h ? h.lluvia : (m.dias[0] && m.dias[0].lluvia) || 0) + '%'); }
+    if (que === 'paraguas') {
+      const u = infoParaguas(l, m, ahora); if (u.s === 'x') return sin('¿PARAGUAS?');
+      const cuando = u.e ? (u.e.i <= now ? 'ahora' : 'a las ' + hhmm(u.e.i)) : u.al <= now ? 'ahora' : 'a las ' + hhmm(u.al);
+      return M('¿PARAGUAS?', u.s === 'si' ? 'SÍ' : 'NO', u.s === 'si' ? u.pct + '% ' + cuando : 'máx ' + u.pct + '%' + (u.hoy ? ' hasta las 22' : ' en tus eventos'), u.s === 'si' ? 'mini-azul' : '');
+    }
+    return sin(String(que).toUpperCase());
+  }
   // Despacho común del widget y de la galería: los modos nuevos van aquí; 'eventos' y 'horas' siguen en graficos.js (htmlAgenda)
   function htmlAgendaModo(r, o = {}, etiquetas, ahora = new Date()) {
     const m = o.modo, n = o.n === 3 ? 3 : 5;
@@ -124,6 +182,6 @@
     if (m === 'semanah') return htmlSemanaHoras(r, o, ahora); if (m === 'dias') return htmlDias(r, o, ahora);
     return m === 'siguiente' ? htmlSiguiente(r, ahora) : m === 'cuenta' ? htmlCuentaAtras(r, etiquetas, ahora) : m === 'cuentas' ? htmlCuentasAtras(r, etiquetas, ahora, n) : m === 'proximos' ? htmlProximos(r, etiquetas, ahora, n) : htmlLibre(r, ahora);
   }
-  const API = { MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, FESTIVOS, htmlAgendaModo };
+  const API = { MINIS, htmlMini, semanaISO, proxFestivo, infoParaguas, MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, FESTIVOS, htmlAgendaModo };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.VistasAg = API;
 })(typeof window !== 'undefined' ? window : globalThis);
