@@ -46,7 +46,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
   background: conic-gradient(from 210deg, rgba(255,255,255,.95), rgba(255,120,120,.55) 18%, rgba(255,255,255,.12) 34%, rgba(110,160,255,.6) 52%, rgba(255,255,255,.9) 68%, rgba(255,210,120,.5) 84%, rgba(255,255,255,.95));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 #w[data-tema=oscuro][data-estilo=liquido] { --wfondo: rgba(255,255,255,.3); --vidrio: rgba(255,255,255,.28); --vidrio-h: rgba(255,255,255,.55); --b1: rgba(255,255,255,.9); --b2: rgba(255,255,255,.45); --brillo: rgba(255,255,255,.5); --sombra: rgba(30,40,70,.18); }
-#w[data-estilo=liquido] .wa-f, #w[data-estilo=liquido] .fila, #w[data-estilo=liquido] .evento, #w[data-estilo=liquido] .wev, #w[data-estilo=liquido] #wa-texto, #w[data-estilo=liquido] #wn-texto { box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255,255,255,.5), inset -1.5px -1.5px 0 -.5px rgba(255,255,255,.18), inset 0 0 10px rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.14); } /* las tarjetas internas también son lentes pequeñas */
+#w[data-estilo=liquido] .fila, #w[data-estilo=liquido] .evento, #w[data-estilo=liquido] .wev, #w[data-estilo=liquido] #wn-texto { box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255,255,255,.5), inset -1.5px -1.5px 0 -.5px rgba(255,255,255,.18), inset 0 0 10px rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.14); } /* las tarjetas internas también son lentes pequeñas */
 #w[data-estilo=solido] { --wfondo: rgba(20,24,34,.8); --vidrio: rgba(255,255,255,.07); --sombra: rgba(0,0,0,.4); --ts: rgba(0,0,0,0); }
 #w[data-tema=oscuro][data-estilo=solido] { --wfondo: rgba(250,252,255,.82); --vidrio: rgba(255,255,255,.55); }
 
@@ -82,8 +82,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo { height: calc(100vh - 20px); display: flex; flex-direction: column; overflow: hidden; } /* lo que no cabe se desplaza dentro del cuadro, sin pisar el borde */
 #w.fijo #w-c { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 #w.fijo #w-c::-webkit-scrollbar { display: none; }
-#wn-texto, #wa-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
-#w #wa-texto { background: var(--vidrio); border-color: var(--b1); border-radius: 17px; padding: 7px 36px 7px 12px; } /* el campo de Alarmas es una tarjeta más: claro como las filas, no un hueco oscuro */
+#wn-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
 /* nothing (por defecto): negro casi puro, borde 1 px #222, tarjetas planas #111 y acento rojo. Con el tema «oscuro» (texto oscuro) pasa a blanco para que se lea */
 #w[data-estilo=nothing] { border-radius: 24px; --wfondo: rgba(0,0,0,.88); --wborde: #222; --vidrio: #111; --vidrio-h: #1c1c1c; --b1: #333; --b2: #222; --brillo: transparent; --sombra: transparent; background: var(--wfondo); box-shadow: inset 0 0 0 1px var(--wborde); }
 #w[data-tema=oscuro][data-estilo=nothing] { --wfondo: rgba(255,255,255,.92); --wborde: #cfcfcf; --vidrio: #f0f0f0; --vidrio-h: #e2e2e2; --b1: #bdbdbd; --b2: #d6d6d6; }
@@ -94,7 +93,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo=nothing] { padding: 16px; }
 #w[data-estilo=nothing] .ahora { background: none; border: 0; padding: 4px 0 8px; }
 #w[data-estilo=nothing] .ahora .t { font-size: 64px; line-height: 1; letter-spacing: -2px; }
-#w[data-estilo=nothing] .ahora .x, #w[data-estilo=nothing] .det, #w[data-estilo=nothing] .wa-n small, #w[data-estilo=nothing] .wev .h { color: var(--sec); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; }
+#w[data-estilo=nothing] .ahora .x, #w[data-estilo=nothing] .det, #w[data-estilo=nothing] .wev .h { color: var(--sec); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; }
 #w[data-estilo=nothing] .ahora .x b { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; }
 #w[data-estilo=nothing] .barra { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; }
 #w[data-estilo=nothing] .wdia, #w[data-estilo=nothing] .dias div { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--sec); }
@@ -104,20 +103,14 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo=nothing] .barra progress { height: 4px; }
 #w[data-estilo=nothing] .barra progress, #w[data-estilo=nothing] .barra progress::-webkit-progress-bar { background: var(--b2); box-shadow: none; }
 #w[data-estilo=nothing] .barra progress::-webkit-progress-value { background: var(--txt); } #w[data-estilo=nothing] .barra progress.alto::-webkit-progress-value { background: var(--acento); }
-#w[data-estilo=nothing] .wa-lista > .wa-f:first-child .wa-t { font-size: 24px; font-weight: 700; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
 #w[data-estilo=nothing] .cifra { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -1px; padding: 2px 0 8px; }
 
 /* Alarmas, tono Nothing: filas negras con borde fino y cifra de puntos; eventos de Outlook como tarjetas «Cuentas atrás» del móvil (fondo = color de urgencia por días, texto = tinta) */
-#w .wa-f:not(.sonando):not(.perdida) { background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.16); color: #fff; text-shadow: none; }
-#w .wa-f small { color: rgba(255,255,255,.6); } #w .wa-f .wa-x { color: rgba(255,255,255,.75); }
-#w .wa-f .wa-t { font-size: 16px; font-weight: 700; letter-spacing: .5px; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
-#w .wa-f.perdida, #w .wa-f.sonando { border: 1px solid rgba(255,255,255,.16); }
+/* widget Alarmas: tarjetas «Cuentas atrás» de los eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js) */
 .wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-top: 4px; }
 .wa-rej:first-child { margin-top: 0; }
 #w .wa-c { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
 #w .wa-c * { color: var(--ink); }
-#w .wa-c .wa-x { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; font-size: 13px; background: transparent; border: 0; opacity: .45; cursor: pointer; }
-#w .wa-c .wa-x:hover { opacity: 1; background: rgba(0,0,0,.18); }
 .wa-cg { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
 .wa-cg.corto { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
 .wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }

@@ -138,7 +138,7 @@ async function leerCorreo() { // nunca dos lecturas de Outlook a la vez; si lleg
   if (leyendoCorreo) { pendienteCorreo = true; return; }
   leyendoCorreo = true;
   try {
-    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, [...widgets.keys()].some(pide45) ? 45 : 0) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar» conservar('correo', c);
+    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, diasWidgets()) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar» conservar('correo', c);
     if (c.ok && Array.isArray(c.agenda)) try { Alarmas.seguirOutlook(c.agenda); } catch (e) { log('seguir Outlook ' + (e && e.stack || e)); } // las alarmas ligadas a un evento siguen sus cambios en Outlook
   } // se leen ≥14 días (el overlay colorea alarmas lejanas); la pestaña pinta solo `dias`
   catch (e) { log('correo ' + e.message); conservar('correo', { ok: false, motivo: 'error' }); }
@@ -284,10 +284,11 @@ app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia &&
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
 const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, alarmas: { ancho: { p: 280, m: 340, g: 440 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], alarmas: ['crear', 'externas'], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
-const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'; }; // estos miran 45 días
+const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 60: agenda de eventos con etiqueta alarma/atención)
+const diasWidgets = () => { const k = [...widgets.keys()]; return k.some(id => tipoDe(id) === 'alarmas') ? 60 : k.some(pide45) ? 45 : 0; };
 const WMIN = { ancho: 160, alto: 80 }, WMAX = 1400; // límites del tamaño a mano
 const gw = id => (ajustes.widgets && ajustes.widgets[id]) || {};
 const ponGw = (id, v) => { ajustes.widgets = { ...ajustes.widgets, [id]: { ...gw(id), ...v } }; };
@@ -305,7 +306,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
-  if (tipo === 'alarmas') n.n = [3, 5, 8].includes(c.n) ? c.n : 5; // cuántas alarmas se enseñan
+  if (tipo === 'alarmas') n.n = [3, 5, 8].includes(c.n) ? c.n : 5; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); }
   { const d0 = tipo === 'agenda' ? 8 : 0, d1 = tipo === 'agenda' ? 20 : 24; if (tipo === 'tiempo' || tipo === 'agenda') { n.h0 = Number.isInteger(c.h0) ? Math.max(0, Math.min(22, c.h0)) : d0; n.h1 = Math.max(n.h0 + 2, Math.min(24, Number.isInteger(c.h1) ? c.h1 : d1)); } } // rango de horas editable: eje del gráfico del Tiempo / línea de tiempo de la Agenda
   return n;
@@ -970,7 +971,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 43 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 42 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   await js(win, `document.querySelectorAll('.wg')[0].click()`); await esp(1200);
   if (!widgets.has('tiempo') || cfgWidget('tiempo').dias !== false || cfgWidget('tiempo').tam !== 'p') fallos.push('galería: pulsar una variante no abre el widget con su configuración');
@@ -1171,24 +1172,22 @@ async function humo() {
     if (await n(wm, '.mini-' + q + ' .mini-big') !== 1 || !(await js(wm, `document.querySelector('.mini-big').textContent.trim().length > 0`))) fallos.push('widget Mini ' + q + ': no pinta nada');
     await captura('widget-mini-' + q, wm); ponerWidget('mini', false); await esp(200);
   }
-  // widget de Alarmas: pinta las alarmas de los datos de humo, y una escrita en su campo (Prueba 25m + Intro) llega al motor y a la lista del widget
-  ponerWidget('alarmas', true, { tam: 'm', n: 8, crear: true, externas: true }); await esp(900);
-  { const wa = widgets.get('alarmas');
+  // widget de Alarmas = eventos de Outlook con etiqueta alarma/atención (como el móvil): solo salen esos, en tarjetas, sin campo ni ×
+  { const previo = cache.correo, iso = ms => { const x = new Date(ms), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}:00`; }, t = Date.now(), dd = 864e5;
+    enviar('correo', { ok: true, dias: 14, correos: [], categorias: [], agenda: [
+      { titulo: 'Entrega etiquetada', inicio: iso(t + 3 * dd), fin: iso(t + 3 * dd + 36e5), todoDia: false, lugar: '', categoria: 'Alarma', color: '#d71921', id: 'a1' },
+      { titulo: 'Cita con atención', inicio: iso(t + 6 * dd), fin: iso(t + 6 * dd + 36e5), todoDia: false, lugar: '', categoria: 'Atención urgente', color: '#ffd21a', id: 'a2' },
+      { titulo: 'Clase sin etiqueta', inicio: iso(t + 2 * dd), fin: iso(t + 2 * dd + 36e5), todoDia: false, lugar: '', categoria: 'Clase', color: '#3d8bff', id: 'a3' }] });
+    ponerWidget('alarmas', true, { tam: 'm', n: 8 }); await esp(900);
+    const wa = widgets.get('alarmas');
     if (!wa) fallos.push('widget Alarmas: no se abre');
     else {
-      const filas = await n(wa, '.wa-f, .wa-c'); if (filas < 1) fallos.push('widget Alarmas: no pinta ninguna alarma (' + filas + ')');
-      if (!(await js(wa, `document.getElementById('w-c').textContent.includes('Reunión') && !!document.querySelector('.wa-x')`))) fallos.push('widget Alarmas: falta una alarma de los datos de humo o su ×');
+      if (await n(wa, '.wa-c') !== 2) fallos.push('widget Alarmas: deben salir 2 tarjetas (las de etiqueta), salen ' + await n(wa, '.wa-c'));
+      if (!(await js(wa, `(t => t.includes('Entrega etiquetada') && t.includes('Cita con atención') && !t.includes('Clase sin etiqueta') && !t.includes('Reunión'))(document.getElementById('w-c').textContent)`))) fallos.push('widget Alarmas: no filtra por etiqueta');
+      if (await n(wa, '.wa-x, #wa-texto, .wa-f') !== 0) fallos.push('widget Alarmas: no debe llevar ×, campo ni filas');
       await captura('widget-alarmas', wa);
-      await js(wa, `(t => { t.focus(); t.value = 'Prueba 25m'; t.dispatchEvent(new Event('input', { bubbles: true })); })(document.getElementById('wa-texto'))`); await esp(150);
-      if (!/cuenta atrás/.test(await js(wa, `document.getElementById('wa-vista').textContent`))) fallos.push('widget Alarmas: sin vista previa al escribir');
-      await js(wa, `document.getElementById('wa-texto').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`); await esp(600);
-      if (!(await js(win, `window.alarmas.lista().then(l => l.some(a => a.nombre === 'Prueba' && a.tipo === 'cuenta'))`))) fallos.push('widget Alarmas: la alarma escrita no llega al motor');
-      if (!(await js(wa, `[...document.querySelectorAll('.wa-n, .wa-cn')].some(e => e.textContent.startsWith('Prueba'))`))) fallos.push('widget Alarmas: no se actualiza tras crear');
-      if (await js(wa, `document.getElementById('wa-texto').value`) !== '' || !/Añadida/.test(await js(wa, `document.getElementById('wa-vista').textContent`))) fallos.push('widget Alarmas: no vacía el campo ni avisa «Añadida»');
-      await js(wa, `[...document.querySelectorAll('.wa-x')].find(b => b.closest('.wa-f, .wa-c').textContent.includes('Prueba')).click()`); await esp(500);
-      if (await js(wa, `[...document.querySelectorAll('.wa-n, .wa-cn')].some(e => e.textContent.startsWith('Prueba'))`) || await js(win, `window.alarmas.lista().then(l => l.some(a => a.nombre === 'Prueba'))`)) fallos.push('widget Alarmas: la × no borra la alarma');
     }
-    ponerWidget('alarmas', false); await esp(200); }
+    ponerWidget('alarmas', false); await esp(200); enviar('correo', previo); }
   console.log(fallos.length ? 'HUMO FALLA\n' + fallos.join('\n') : 'HUMO OK · capturas en ' + salida);
   app.exit(fallos.length ? 1 : 0);
 }

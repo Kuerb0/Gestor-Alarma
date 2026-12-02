@@ -110,8 +110,7 @@ const WVARIANTES = [
   { tipo: 'notas', nombre: 'Notas · Con añadir', cfg: { tam: 'm', fecha: false, nueva: true } },
   { tipo: 'tareas', nombre: 'Tareas · Lista', cfg: { tam: 'm', hechas: true, nueva: false } },
   { tipo: 'tareas', nombre: 'Tareas · Con añadir', cfg: { tam: 'm', hechas: false, nueva: true } },
-  { tipo: 'alarmas', nombre: 'Alarmas · Lista', cfg: { tam: 'm', n: 5, crear: false, externas: true } },
-  { tipo: 'alarmas', nombre: 'Alarmas · Con campo', cfg: { tam: 'm', n: 3, crear: true, externas: false } },
+  { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
   { tipo: 'mini', nombre: 'Mini · Días', cfg: { tam: 'm', que: 'dias' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (min)', cfg: { tam: 'm', que: 'min' } },
@@ -248,10 +247,7 @@ function htmlTareas(lista, o = {}) {
   return cab + nueva + `<div class="wt-lista wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 
-// Alarmas (widget y galería). `lista` = alarmas del motor (null = aún sin cargar), `ahora` en ms y `formato` 'adaptativo' | 'completo' (lo manda alarmas.js). Usa el global Tiempo (tiempo.js).
-// o.n = cuántas filas (3/5/8), o.externas = false quita las de Post-It y Outlook, o.crear = false quita el campo (en la galería, uid, sale desactivado). Cada fila lleva data-id: `ticAlarmas` solo
-// actualiza el tiempo, la fase y el color de las que ya están pintadas (sin rehacer el DOM cada segundo). Los colores van en data-col (colorea) o los pone ticAlarmas.
-const ETIQ_ORIGEN = { outlook: 'Outlook', postit: 'Post-It' };
+// Motor de alarmas para el panel (pestaña Inicio): `lista` = alarmas del motor, `ahora` en ms. El widget Alarmas ya no usa esto: pinta eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js).
 const normBusq = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function visiblesAlarmas(lista, o = {}, ahora = Date.now()) { // las que se enseñan, en orden (lo que suena primero) y cuántas quedan fuera. o.q = búsqueda por nombre (hasta 20 resultados)
   const q = normBusq(o.q), n = q ? 20 : [3, 5, 8].includes(o.n) ? o.n : 5;
@@ -259,52 +255,3 @@ function visiblesAlarmas(lista, o = {}, ahora = Date.now()) { // las que se ense
   return { vis: ord.slice(0, n), resto: Math.max(0, ord.length - n) };
 }
 const textoAl = (a, f, formato) => f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato);
-const colorAl = (a, f) => f.fase === 'activa' ? Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms) : ''; // sonando y perdida las colorea el CSS
-// Tarjeta «Cuentas atrás» (como Nothing Agenda en el móvil): todas las alarmas en fase activa (menos cronómetros). Color de urgencia por días; con menos de 24 h la cifra es la cuenta atrás en vivo.
-const DIAS_S = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], MESES_S = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-const fechaCortaAl = ms => { const d = new Date(ms); return `${DIAS_S[d.getDay()]} ${d.getDate()} ${MESES_S[d.getMonth()]}`; }; // «MIÉ 9 DIC»
-const esTarjetaAl = (a, f) => a.tipo !== 'crono' && f.fase === 'activa'; // propias, Post-It y Outlook; crono, sonando y perdida van en fila
-function tarjetaAl(a, f, ahora, formato) { // lo que enseña la tarjeta: color y tinta, cifra grande, etiqueta («DÍAS» o vacía) y fecha
-  const dias = Tiempo.diasHasta(a.objetivo, ahora), col = Tiempo.urgenciaDias(dias) || '#cfcfcf', vivo = f.ms < 864e5;
-  const grande = vivo ? Tiempo.formatear(f.ms, false, formato) : dias <= 1 ? 'MAÑANA' : String(dias);
-  return { col, ink: Tiempo.tinta(col), grande, etiq: vivo || dias <= 1 ? '' : 'DÍAS', corto: vivo || dias <= 1, fecha: fechaCortaAl(a.objetivo) };
-}
-function htmlFilasAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') {
-  if (!lista) return '<div class="vacio">Cargando…</div>';
-  const { vis, resto } = visiblesAlarmas(lista, o, ahora);
-  if (!vis.length) return `<div class="vacio">${normBusq(o.q) ? 'Sin resultados' : 'Sin alarmas'}</div>`;
-  const conF = vis.map(a => ({ a, f: Tiempo.fase(a, ahora) })), tarj = conF.filter(x => esTarjetaAl(x.a, x.f));
-  const fila = ({ a, f }) => {
-    const col = colorAl(a, f);
-    return `<div class="wa-f${f.fase === 'sonando' ? ' sonando' : f.fase === 'perdida' ? ' perdida' : ''}" data-id="${esc(a.id)}"><span class="wa-n">${esc(a.nombre)}${a.origen ? `<small>${ETIQ_ORIGEN[a.origen] || esc(a.origen)}</small>` : ''}</span>` +
-      `<span class="wa-t"${col ? ` data-col="${col}"` : ''}>${esc(textoAl(a, f, formato))}</span>${a.origen ? '<span></span>' : `<button class="wa-x" data-id="${esc(a.id)}" aria-label="Borrar ${esc(a.nombre)}" title="Borrar">×</button>`}</div>`;
-  };
-  const card = ({ a, f }) => {
-    const t = tarjetaAl(a, f, ahora, formato);
-    return `<div class="wa-c" data-id="${esc(a.id)}" style="--cu:${t.col};--ink:${t.ink}" title="${esc(a.nombre)}">${a.origen ? '' : `<button class="wa-x" data-id="${esc(a.id)}" aria-label="Borrar ${esc(a.nombre)}" title="Borrar">×</button>`}<span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span><span class="wa-cn">${esc(a.nombre)}</span><span class="wa-cf">${t.fecha}</span></div>`;
-  };
-  return conF.filter(x => !tarj.includes(x)).map(fila).join('') + (tarj.length ? `<div class="wa-rej">${tarj.map(card).join('')}</div>` : '') + (resto ? `<div class="wa-mas">+${resto} más</div>` : '');
-}
-function htmlAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') {
-  // o.buscar: el mismo campo sirve para buscar entre las alarmas (la lupa alterna); la vista previa solo sale al crear
-  const campo = o.crear === false ? '' : o.uid ? '<input disabled class="campo" autocomplete="off" maxlength="120" aria-label="Nueva alarma" placeholder="Pizza 25m · Dentista mañana 10:00">'
-    : `<div class="wa-campo"><input id="wa-texto" class="campo" autocomplete="off" maxlength="120" aria-label="${o.buscar ? 'Buscar alarma' : 'Nueva alarma'}" placeholder="${o.buscar ? 'Buscar alarma…' : 'Pizza 25m · Dentista mañana 10:00'}" value="${o.buscar ? esc(o.q || '') : ''}"><button id="wa-buscar" type="button" aria-pressed="${!!o.buscar}" aria-label="Buscar entre las alarmas" title="${o.buscar ? 'Volver a crear (Esc)' : 'Buscar entre las alarmas'}">${o.buscar ? '✕' : '🔍'}</button></div>${o.buscar ? '' : '<div id="wa-vista"></div>'}`;
-  return campo + `<div class="wa-lista">${htmlFilasAlarmas(lista, o, ahora, formato)}</div>`;
-}
-function ticAlarmas(raiz, lista, formato, ahora = Date.now()) { // actualiza en su sitio las filas ya pintadas
-  raiz.querySelectorAll('.wa-c').forEach(e => {
-    const a = (lista || []).find(x => x.id === e.dataset.id); if (!a) return;
-    const f = Tiempo.fase(a, ahora); if (!esTarjetaAl(a, f)) return; // si cambia de fase, widget.js repinta (firmaAlarmas)
-    const t = tarjetaAl(a, f, ahora, formato), g = e.querySelector('.wa-cg'), l = e.querySelector('.wa-cl');
-    if (g.textContent !== t.grande) g.textContent = t.grande; g.classList.toggle('corto', t.corto);
-    if (l.textContent !== t.etiq) l.textContent = t.etiq;
-    e.style.setProperty('--cu', t.col); e.style.setProperty('--ink', t.ink);
-  });
-  raiz.querySelectorAll('.wa-f').forEach(e => {
-    const a = (lista || []).find(x => x.id === e.dataset.id); if (!a) return;
-    const f = Tiempo.fase(a, ahora), t = e.querySelector('.wa-t'), txt = textoAl(a, f, formato), col = colorAl(a, f);
-    e.classList.toggle('sonando', f.fase === 'sonando'); e.classList.toggle('perdida', f.fase === 'perdida');
-    if (t.textContent !== txt) t.textContent = txt;
-    if (t.dataset.col !== col) { t.dataset.col = col; t.style.color = col; }
-  });
-}

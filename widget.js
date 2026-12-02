@@ -1,7 +1,7 @@
 // Widget del escritorio: la misma gráfica que una pestaña del panel (tipo = tiempo | sistema), en su propia ventana.
 const $ = id => document.getElementById(id);
 const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'alarmas', 'mini'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
-let etiq = null, ultH = '', tic = 0, buscaAl = false, qAl = '', notas = null, tareas = null, listaAl = null, formatoAl = 'adaptativo', firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
+let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('mini', tipo === 'mini'); document.getElementById('w').classList.add('t-' + tipo);
 document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'alarmas');
@@ -32,30 +32,18 @@ function pintaTareasW() { // como en Notas: con el campo en uso o una edición e
   }
   $('w-c').innerHTML = htmlTareas(tareas, cfg);
 }
-// Alarmas: el campo de crear conserva texto, foco y mensaje (solo se repinta la lista); cada segundo solo se actualizan los tiempos, salvo que cambien las filas visibles o su orden
-const optsAl = () => ({ ...cfg, buscar: buscaAl && cfg.crear !== false, q: buscaAl ? qAl : '' }); // buscaAl: el campo busca entre las alarmas en vez de crear (lupa)
+// Alarmas = eventos de Outlook con etiqueta alarma/atención (como el móvil): tarjetas «Cuentas atrás»; el reloj repinta solo si cambian los eventos visibles y, si no, actualiza cifra y color en su sitio
+const optsAl = () => ({ n: cfg.n });
 function pintaAlarmasW() {
-  const l = $('w-c').querySelector('.wa-lista'), ahora = Date.now(), lupa = $('wa-buscar');
-  firmaAl = firmaAlarmas(ahora);
-  if (l && !!$('wa-texto') === (cfg.crear !== false) && (!lupa || (lupa.getAttribute('aria-pressed') === 'true') === optsAl().buscar)) { const tmp = document.createElement('div'); tmp.innerHTML = htmlAlarmas(listaAl, optsAl(), ahora, formatoAl); l.replaceWith(tmp.querySelector('.wa-lista')); }
-  else $('w-c').innerHTML = htmlAlarmas(listaAl, optsAl(), ahora, formatoAl);
-  colorea($('w-c'));
+  const ahora = new Date(); firmaAl = VistasAg.firmaAlarmasEv(correo, optsAl(), ahora);
+  $('w-c').innerHTML = VistasAg.htmlAlarmasEv(correo, optsAl(), ahora);
 }
-const firmaAlarmas = ahora => { const { vis, resto } = visiblesAlarmas(listaAl, optsAl(), ahora); return vis.map(a => a.id + (esTarjetaAl(a, Tiempo.fase(a, ahora)) ? 'c' : '')).join() + '|' + resto + '|' + (listaAl === null); };
-function ticAl() { const ahora = Date.now(); if (firmaAlarmas(ahora) !== firmaAl) pintaAlarmasW(); else ticAlarmas($('w-c'), listaAl, formatoAl, ahora); }
-const ETIQ_AL = { cuenta: 'cuenta atrás', fecha: 'alarma', crono: 'cronómetro', recurrente: 'repetición' }, p2 = n => String(n).padStart(2, '0');
-function mensajeAl(txt, mal, negrita) { const v = $('wa-vista'); if (!v) return; v.className = mal ? 'mal' : ''; v.textContent = ''; if (negrita) { const b = document.createElement('b'); b.textContent = negrita; v.append(b, ' ' + txt); } else v.textContent = txt; }
-function vistaAl() { // vista previa como en la pestaña Alarmas (Tiempo.parsear)
-  const t = $('wa-texto').value; if (!t.trim()) return mensajeAl('');
-  const r = Tiempo.parsear(t, Date.now()); if (!r.ok) return mensajeAl(r.error, true);
-  const c = r.rec, rep = c.tipo === 'recurrente' ? ' ' + Tiempo.etiquetaDias(c.dias) + ' ' + p2(c.hh) + ':' + p2(c.mm) : '';
-  mensajeAl('· ' + ETIQ_AL[c.tipo] + rep + (c.tipo === 'crono' ? '' : ' · ' + (c.tipo === 'recurrente' ? 'próxima en ' : '') + Tiempo.formatear(c.objetivo - Date.now(), false, formatoAl) + ' (' + new Date(c.objetivo).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') + ')'), false, c.nombre);
-}
+function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola
-const SEC = tipo === 'alarmas' ? [['crear', 'Campo para crear'], ['externas', 'Post-It y Outlook']] : tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
+const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
   ? [['ciu', 'Ciudades'], ['graf', 'Gráfico'], ['ico', 'Iconos'], ['lluvia', 'Lluvia'], ['tmp', 'Temp. cada 3 h'], ['res', 'Resumen'], ['det', 'Detalles'], ['dias', 'Próx. días']]
   : [['cpu', 'CPU'], ['ram', 'RAM'], ['disco', 'Disco'], ['disp', 'Dispositivos'], ['bat', 'Batería']];
-const NIVELES = tipo === 'alarmas' ? { Mínimo: { crear: 0, externas: 0 }, Normal: { crear: 0, externas: 1 }, Completo: { crear: 1, externas: 1 } } : tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
+const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
   ? { Mínimo: { ciu: 0, graf: 1, ico: 0, lluvia: 0, tmp: 0, res: 0, det: 0, dias: 0 }, Normal: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 0, dias: 1 }, Completo: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 1, dias: 1 } }
   : { Mínimo: { cpu: 1, ram: 1, disco: 0, disp: 0, bat: 0 }, Normal: { cpu: 1, ram: 1, disco: 1, disp: 0, bat: 1 }, Completo: { cpu: 1, ram: 1, disco: 1, disp: 1, bat: 1 } };
 let cfg = { tam: 'm', que: 'hoy', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
@@ -76,11 +64,11 @@ function pintaCfg() {
   const tam = [['p', 'Pequeño'], ['m', 'Mediano'], ['g', 'Grande']].map(([k, n]) => `<button class="cfg-b" data-tam="${k}" aria-pressed="${cfg.tam === k}">${n}</button>`).join('');
   const niv = Object.keys(NIVELES).map(n => `<button class="cfg-b" data-niv="${n}">${n}</button>`).join('');
   const sw = SEC.map(([k, n]) => `<label class="cfg-c"><input type="checkbox" data-k="${k}"${cfg[k] !== false ? ' checked' : ''}> ${n}</label>`).join('');
-  const na = tipo === 'alarmas' ? `<div class="cfg-f"><span>Alarmas</span>${[3, 5, 8].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
+  const na = tipo === 'alarmas' ? `<div class="cfg-f"><span>Eventos</span>${[3, 5, 8].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
   const nd = tipo === 'tiempo' ? `<div class="cfg-f"><span>Próx. días</span>${[3, 5, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '';
   const hop = (de, a, v) => Array.from({ length: a - de + 1 }, (_, k) => de + k).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join(''); // rango de horas editable (mín. 2 h entre Desde y Hasta)
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
-  const clasico = tipo !== 'mini' && (tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'); // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
+  const clasico = tipo !== 'mini' && tipo !== 'alarmas' && (tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'); // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
   const nn = ['cuentas', 'proximos'].includes(cfg.modo) ? `<div class="cfg-f"><span>Cuántos</span>${[3, 5].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
   const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
   const mi = tipo !== 'mini' ? '' : `<div class="cfg-f"><span>Mini</span><select class="cfg-s" id="w-que" aria-label="Qué enseña el mini">${VistasAg.MINIS.map(([k, n]) => `<option value="${k}"${k === cfg.que ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
@@ -131,15 +119,6 @@ try { if (!localStorage.getItem('estilo-nothing-' + tipo)) { localStorage.setIte
 const aplicaEstilo = () => { $('w').dataset.estilo = estilo; $('w-e').title = 'Estilo: ' + estilo + ' (clic para cambiar)'; };
 aplicaEstilo();
 $('w-e').onclick = () => { estilo = ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length]; aplicaEstilo(); api.widgetEstilo(estilo); };
-$('w-c').addEventListener('input', e => { if (e.target.id !== 'wa-texto') return; if (buscaAl) { qAl = e.target.value; pintaAlarmasW(); } else vistaAl(); });
-$('w-c').addEventListener('keydown', async e => { // Alarmas: Intro crea, Esc vacía
-  if (e.target.id !== 'wa-texto') return;
-  if (e.key === 'Escape') { if (buscaAl) cambiaBusqueda(false); else { e.target.value = ''; mensajeAl(''); } return; }
-  if (e.key !== 'Enter') return;
-  e.preventDefault(); if (buscaAl) return; const r = Tiempo.parsear(e.target.value, Date.now()); if (!r.ok) return mensajeAl(r.error, true);
-  const g = await window.alarmas.crear(r.rec); if (!g.ok) return mensajeAl(g.error, true);
-  e.target.value = ''; mensajeAl('Añadida ✔');
-});
 $('w-c').addEventListener('keydown', e => { // Intro guarda la nota nueva; Mayús+Intro = salto de línea
   if (e.target.id !== 'wn-texto' || e.key !== 'Enter' || e.shiftKey) return;
   e.preventDefault(); const v = e.target.value.trim(); if (!v) return; e.target.value = ''; api.notasAnadir(v);
@@ -176,10 +155,7 @@ $('w').addEventListener('pointerdown', e => {
 });
 $('w-x').onclick = () => api.widgetCerrar();
 $('w-d').onclick = () => api.widgetDuplicar();
-function cambiaBusqueda(v) { buscaAl = v; qAl = ''; pintaAlarmasW(); const t = $('wa-texto'); if (t) t.focus(); }
 $('w-c').addEventListener('click', e => {
-  if (e.target.closest('#wa-buscar')) { cambiaBusqueda(!buscaAl); return; }
-  const x = e.target.closest('.wa-x'); if (x) { window.alarmas.borrar(x.dataset.id); return; } // Alarmas: × de las propias
   const b = e.target.closest('.fr-b'), c = e.target.closest('.ciu-n');
   if (b && !b.disabled) { diaSel += +b.dataset.d; pinta(); }
   else if (c) { ciudadSel = c.dataset.c; try { localStorage.setItem('wciudad', ciudadSel); } catch {} cfg.ciudad = ciudadSel; api.widgetCfg(cfg); pinta(); }
@@ -193,9 +169,8 @@ else if (tipo === 'mini') { // recibe agenda, tiempo, tareas y etiquetas «impor
   window.alarmas.syncEstado().then(x => { etiq = x.etiquetas; pinta(); }); window.alarmas.alSync(x => { etiq = x.etiquetas; pinta(); });
   setInterval(() => { if (cfg.que === 'min' || ++tic % 2 === 0) pinta(); }, 15000);
 }
-else if (tipo === 'alarmas') { // datos del motor (alarmas.js): lista y formato por los mismos canales que el panel
-  window.alarmas.lista().then(l => { listaAl = l; pinta(); }); window.alarmas.alCambiar(l => { listaAl = l; pinta(); });
-  window.alarmas.formato().then(f => { formatoAl = f; ticAl(); }); window.alarmas.alFormato(f => { formatoAl = f; ticAl(); });
+else if (tipo === 'alarmas') { // solo la agenda de Outlook (canal correo); cada segundo se actualizan las cuentas atrás
+  api.on('correo', r => { correo = r; pinta(); }); pinta();
   setInterval(ticAl, 1000);
 }
 else if (tipo === 'agenda') { // «importante» = etiquetas de la pestaña Alarmas (mismo canal que el panel; main.js manda 'sync' también a los widgets de Agenda)
