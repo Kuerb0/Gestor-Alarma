@@ -53,3 +53,8 @@ assert(V.htmlAlarmasEv(null, {}, ahora).includes('Cargando') && V.htmlAlarmasEv(
 const f1 = V.firmaAlarmasEv(rr, { n: 8 }, ahora), f2 = V.firmaAlarmasEv(rr, { n: 8 }, new Date(now + 6 * h));
 assert(f1 !== f2 && V.firmaAlarmasEv(rr, { n: 8 }, ahora) === f1, 'la firma cambia al entrar en curso y es estable');
 console.log('test_alarmas_widget (Outlook por etiqueta) OK');
+
+// «Importante» (modos Cuenta/Cuentas atrás) mira todas las etiquetas del evento, no solo la primera
+assert(V.importante({ categoria: 'Clase', categorias: ['Clase', 'Atención'] }, [{ nombre: 'Atención' }]), 'segunda etiqueta');
+assert(!V.importante({ categoria: 'Clase', categorias: ['Clase'] }, [{ nombre: 'Atención' }]), 'sin la etiqueta');
+assert(V.importante({ categoria: 'Atención' }, [{ nombre: 'atención' }]), 'sin lista de categorías');

@@ -6,7 +6,7 @@
   const MODOS = [['eventos', 'Eventos'], ['horas', 'Horas'], ['siguiente', 'Siguiente'], ['cuenta', 'Cuenta atrás'], ['cuentas', 'Cuentas atrás'], ['proximos', 'Próximos'], ['libre', 'Libre'], ['reloj', 'Reloj'], ['anio', 'Año'], ['semana', 'Semana'], ['mes', 'Mes'], ['carga', 'Carga'], ['etiquetas', 'Etiquetas'], ['semanah', 'Semana en horas'], ['dias', 'Días']];
   const norm = s => String(s || '').trim().toLowerCase();
   // «Importante» = su categoría está entre las etiquetas marcadas en Alarmas; sin lista (o vacía) cuentan todos
-  const importante = (ev, etiquetas) => !Array.isArray(etiquetas) || !etiquetas.length || etiquetas.some(t => norm(t && t.nombre !== undefined ? t.nombre : t) === norm(ev && ev.categoria));
+  const importante = (ev, etiquetas) => !Array.isArray(etiquetas) || !etiquetas.length || etiquetas.some(t => [].concat((ev && ev.categorias && ev.categorias.length ? ev.categorias : ev && ev.categoria) || []).some(c => norm(c) === norm(t && t.nombre !== undefined ? t.nombre : t))); // cualquiera de sus etiquetas
   const urgencia = dias => dias < 2 ? 'u-rojo' : dias < 5 ? 'u-naranja' : dias < 10 ? 'u-amarillo' : dias < 15 ? 'u-verde' : dias < 30 ? 'u-azul' : '';
   const lista = r => ((r && r.agenda) || []).map(e => ({ ...e, i: +new Date(e.inicio), f: +new Date(e.fin || e.inicio) })).filter(e => Number.isFinite(e.i)).map(e => ({ ...e, f: Math.max(e.f, e.i + 1) })).sort((a, b) => a.i - b.i);
   const dia0 = ms => { const d = new Date(ms); return +new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
