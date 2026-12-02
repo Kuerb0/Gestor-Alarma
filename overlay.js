@@ -32,7 +32,7 @@ if (window.api) window.api.on('tema', t => {
   if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { document.documentElement.style.setProperty('--acento', t.acento); pintar(); }
 });
 const urgencia = ms => ms < 36e5 ? '#d71921' : ms < 108e5 ? '#ff7a1a' : ms < 432e5 ? '#ffd21a' : ms < 864e5 ? '#2fbf71' : '#3d8bff'; // chip de color por lo que falta, como los días de «Próximos»
-const tinta = h => (.299 * parseInt(h.slice(1, 3), 16) + .587 * parseInt(h.slice(3, 5), 16) + .114 * parseInt(h.slice(5, 7), 16)) > 150 ? '#000' : '#fff'; // texto sobre el color de urgencia
+const tinta = Tiempo.tinta; // texto sobre el color de urgencia
 const hm = t => new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
 function pintar() {

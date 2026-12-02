@@ -41,7 +41,7 @@ function pintaAlarmasW() {
   else $('w-c').innerHTML = htmlAlarmas(listaAl, optsAl(), ahora, formatoAl);
   colorea($('w-c'));
 }
-const firmaAlarmas = ahora => { const { vis, resto } = visiblesAlarmas(listaAl, optsAl(), ahora); return vis.map(a => a.id).join() + '|' + resto + '|' + (listaAl === null); };
+const firmaAlarmas = ahora => { const { vis, resto } = visiblesAlarmas(listaAl, optsAl(), ahora); return vis.map(a => a.id + (esTarjetaAl(a, Tiempo.fase(a, ahora)) ? 'c' : '')).join() + '|' + resto + '|' + (listaAl === null); };
 function ticAl() { const ahora = Date.now(); if (firmaAlarmas(ahora) !== firmaAl) pintaAlarmasW(); else ticAlarmas($('w-c'), listaAl, formatoAl, ahora); }
 const ETIQ_AL = { cuenta: 'cuenta atrás', fecha: 'alarma', crono: 'cronómetro', recurrente: 'repetición' }, p2 = n => String(n).padStart(2, '0');
 function mensajeAl(txt, mal, negrita) { const v = $('wa-vista'); if (!v) return; v.className = mal ? 'mal' : ''; v.textContent = ''; if (negrita) { const b = document.createElement('b'); b.textContent = negrita; v.append(b, ' ' + txt); } else v.textContent = txt; }

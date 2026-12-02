@@ -67,6 +67,8 @@ La lista de la pestaña permite **Editar** y **Borrar**.
 - **Outlook:** eventos con hora que lleven la categoría **Alarma** (Outlook clásico abierto, o el ICS de Post-It, que no trae categorías: se recuerda título→categoría en `categorias.json`). Suenan 10 min antes y al empezar. Los de todo el día no salen.
 - Salen con su origen y sin Editar/Borrar; `Ctrl+Alt+D` las descarta igual.
 
+**Widget Alarmas (1.17.0):** las alarmas propias, cronómetros, sonando y perdidas siguen en filas, ahora negras con borde fino y cifra de puntos; los eventos de Outlook activos salen como tarjetas «Cuentas atrás» del móvil (Nothing Agenda) en una rejilla que se adapta al ancho (mín. 110 px): fondo entero del color de urgencia por días (<2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul, más lejos gris), cifra de puntos («7» + «DÍAS», «MAÑANA»; con menos de 24 h, la cuenta atrás en vivo), título y fecha («MIÉ 9 DIC»). El texto sobre el color lo decide `Tiempo.tinta`, así que se ve igual en todos los temas y estilos.
+
 **Alarmas → Outlook:** las alarmas **a fecha y hora** se crean también como evento (categoría `Alarma`, 15 min, recordatorio 10 min antes) con `outlook_salida.js` + `outlook_escribir.ps1`; si se editan o borran aquí, se actualizan o borran allí. Calendario de destino: `calendarioOutlook` en `ajustes.json` (vacío = el primero). Si Outlook falla, reintenta a los 5 min.
 
 **Datos:** `%APPDATA%\gestor-alarmas` (la carpeta del Gestor, para no perder nada): `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas` y `burbujas`), `categorias.json` y `outlook-pendiente.json`.

@@ -106,3 +106,18 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo=nothing] .barra progress::-webkit-progress-value { background: var(--txt); } #w[data-estilo=nothing] .barra progress.alto::-webkit-progress-value { background: var(--acento); }
 #w[data-estilo=nothing] .wa-lista > .wa-f:first-child .wa-t { font-size: 24px; font-weight: 700; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
 #w[data-estilo=nothing] .cifra { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -1px; padding: 2px 0 8px; }
+
+/* Alarmas, tono Nothing: filas negras con borde fino y cifra de puntos; eventos de Outlook como tarjetas «Cuentas atrás» del móvil (fondo = color de urgencia por días, texto = tinta) */
+#w .wa-f:not(.sonando):not(.perdida) { background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.16); color: #fff; text-shadow: none; }
+#w .wa-f small { color: rgba(255,255,255,.6); } #w .wa-f .wa-x { color: rgba(255,255,255,.75); }
+#w .wa-f .wa-t { font-size: 16px; font-weight: 700; letter-spacing: .5px; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
+#w .wa-f.perdida, #w .wa-f.sonando { border: 1px solid rgba(255,255,255,.16); }
+.wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-top: 4px; }
+.wa-rej:first-child { margin-top: 0; }
+#w .wa-c { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
+#w .wa-c * { color: var(--ink); }
+.wa-cg { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
+.wa-cg.corto { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
+.wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }
+.wa-cn { margin-top: 6px; font-size: 13px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wa-cf { margin-top: auto; padding-top: 6px; font-size: 10px; letter-spacing: 1px; opacity: .7; white-space: nowrap; }

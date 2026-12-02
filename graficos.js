@@ -258,15 +258,30 @@ function visiblesAlarmas(lista, o = {}, ahora = Date.now()) { // las que se ense
 }
 const textoAl = (a, f, formato) => f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato);
 const colorAl = (a, f) => f.fase === 'activa' ? Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms) : ''; // sonando y perdida las colorea el CSS
+// Tarjeta «Cuentas atrás» (como Nothing Agenda en el móvil): solo los eventos de Outlook en fase activa. Color de urgencia por días; con menos de 24 h la cifra es la cuenta atrás en vivo.
+const DIAS_S = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], MESES_S = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const fechaCorta = ms => { const d = new Date(ms); return `${DIAS_S[d.getDay()]} ${d.getDate()} ${MESES_S[d.getMonth()]}`; }; // «MIÉ 9 DIC»
+const esTarjetaAl = (a, f) => a.origen === 'outlook' && f.fase === 'activa';
+function tarjetaAl(a, f, ahora, formato) { // lo que enseña la tarjeta: color y tinta, cifra grande, etiqueta («DÍAS» o vacía) y fecha
+  const dias = Tiempo.diasHasta(a.objetivo, ahora), col = Tiempo.urgenciaDias(dias) || '#cfcfcf', vivo = f.ms < 864e5;
+  const grande = vivo ? Tiempo.formatear(f.ms, false, formato) : dias <= 1 ? 'MAÑANA' : String(dias);
+  return { col, ink: Tiempo.tinta(col), grande, etiq: vivo || dias <= 1 ? '' : 'DÍAS', corto: vivo || dias <= 1, fecha: fechaCorta(a.objetivo) };
+}
 function htmlFilasAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') {
   if (!lista) return '<div class="vacio">Cargando…</div>';
   const { vis, resto } = visiblesAlarmas(lista, o, ahora);
   if (!vis.length) return `<div class="vacio">${normBusq(o.q) ? 'Sin resultados' : 'Sin alarmas'}</div>`;
-  return vis.map(a => {
-    const f = Tiempo.fase(a, ahora), col = colorAl(a, f);
+  const conF = vis.map(a => ({ a, f: Tiempo.fase(a, ahora) })), tarj = conF.filter(x => esTarjetaAl(x.a, x.f));
+  const fila = ({ a, f }) => {
+    const col = colorAl(a, f);
     return `<div class="wa-f${f.fase === 'sonando' ? ' sonando' : f.fase === 'perdida' ? ' perdida' : ''}" data-id="${esc(a.id)}"><span class="wa-n">${esc(a.nombre)}${a.origen ? `<small>${ETIQ_ORIGEN[a.origen] || esc(a.origen)}</small>` : ''}</span>` +
       `<span class="wa-t"${col ? ` data-col="${col}"` : ''}>${esc(textoAl(a, f, formato))}</span>${a.origen ? '<span></span>' : `<button class="wa-x" data-id="${esc(a.id)}" aria-label="Borrar ${esc(a.nombre)}" title="Borrar">×</button>`}</div>`;
-  }).join('') + (resto ? `<div class="wa-mas">+${resto} más</div>` : '');
+  };
+  const card = ({ a, f }) => {
+    const t = tarjetaAl(a, f, ahora, formato);
+    return `<div class="wa-c" data-id="${esc(a.id)}" style="--cu:${t.col};--ink:${t.ink}" title="${esc(a.nombre)}"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span><span class="wa-cn">${esc(a.nombre)}</span><span class="wa-cf">${t.fecha}</span></div>`;
+  };
+  return conF.filter(x => !tarj.includes(x)).map(fila).join('') + (tarj.length ? `<div class="wa-rej">${tarj.map(card).join('')}</div>` : '') + (resto ? `<div class="wa-mas">+${resto} más</div>` : '');
 }
 function htmlAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') {
   // o.buscar: el mismo campo sirve para buscar entre las alarmas (la lupa alterna); la vista previa solo sale al crear
@@ -275,6 +290,14 @@ function htmlAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') 
   return campo + `<div class="wa-lista">${htmlFilasAlarmas(lista, o, ahora, formato)}</div>`;
 }
 function ticAlarmas(raiz, lista, formato, ahora = Date.now()) { // actualiza en su sitio las filas ya pintadas
+  raiz.querySelectorAll('.wa-c').forEach(e => {
+    const a = (lista || []).find(x => x.id === e.dataset.id); if (!a) return;
+    const f = Tiempo.fase(a, ahora); if (!esTarjetaAl(a, f)) return; // si cambia de fase, widget.js repinta (firmaAlarmas)
+    const t = tarjetaAl(a, f, ahora, formato), g = e.querySelector('.wa-cg'), l = e.querySelector('.wa-cl');
+    if (g.textContent !== t.grande) g.textContent = t.grande; g.classList.toggle('corto', t.corto);
+    if (l.textContent !== t.etiq) l.textContent = t.etiq;
+    e.style.setProperty('--cu', t.col); e.style.setProperty('--ink', t.ink);
+  });
   raiz.querySelectorAll('.wa-f').forEach(e => {
     const a = (lista || []).find(x => x.id === e.dataset.id); if (!a) return;
     const f = Tiempo.fase(a, ahora), t = e.querySelector('.wa-t'), txt = textoAl(a, f, formato), col = colorAl(a, f);
