@@ -138,7 +138,8 @@ async function leerCorreo() { // nunca dos lecturas de Outlook a la vez; si lleg
   if (leyendoCorreo) { pendienteCorreo = true; return; }
   leyendoCorreo = true;
   try {
-    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, diasWidgets()) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar» conservar('correo', c);
+    const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, diasWidgets()) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar»
+    conservar('correo', c);
     if (c.ok && Array.isArray(c.agenda)) try { Alarmas.seguirOutlook(c.agenda); } catch (e) { log('seguir Outlook ' + (e && e.stack || e)); } // las alarmas ligadas a un evento siguen sus cambios en Outlook
   } // se leen ≥14 días (el overlay colorea alarmas lejanas); la pestaña pinta solo `dias`
   catch (e) { log('correo ' + e.message); conservar('correo', { ok: false, motivo: 'error' }); }
