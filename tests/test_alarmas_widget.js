@@ -57,4 +57,5 @@ console.log('test_alarmas_widget (Outlook por etiqueta) OK');
 // «Importante» (modos Cuenta/Cuentas atrás) mira todas las etiquetas del evento, no solo la primera
 assert(V.importante({ categoria: 'Clase', categorias: ['Clase', 'Atención'] }, [{ nombre: 'Atención' }]), 'segunda etiqueta');
 assert(!V.importante({ categoria: 'Clase', categorias: ['Clase'] }, [{ nombre: 'Atención' }]), 'sin la etiqueta');
-assert(V.importante({ categoria: 'Atención' }, [{ nombre: 'atención' }]), 'sin lista de categorías');
+assert(V.importante({ categoria: 'ATENCIÓN', categorias: ['ATENCIÓN', 'Social'] }, [{ nombre: 'Trabajo' }]), 'atención sin añadir nombres');
+assert(!V.importante({ categoria: 'Personal' }, [{ nombre: 'Trabajo' }]), 'sin etiqueta importante');
