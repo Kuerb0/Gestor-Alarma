@@ -73,6 +73,24 @@ h = V.htmlDias(r, { ndias: 3, h0: 8, h1: 20 }, ahora); assert.strictEqual((h.mat
 assert.strictEqual((V.htmlDias(r, { ndias: 4 }, ahora).match(/ va-hc/g) || []).length, 4);
 assert.ok(V.htmlAgendaModo(r, { modo: 'dias', ndias: 2 }, [], ahora).includes('va-n2'));
 
+// Estilo del móvil: nº de días saneado (entero 1-7, por defecto 3), columnas con 1, 5 y 7 días, rango de la cabecera, duración y líneas por alto
+assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(V.nDias), [1, 2, 3, 4, 5, 6, 7]);
+assert.deepStrictEqual([0, 8, -1, 2.5, '5', null, undefined, NaN].map(V.nDias), [3, 3, 3, 3, 3, 3, 3, 3]);
+for (const n of [1, 5, 7]) { h = V.htmlDias(r, { ndias: n, h0: 8, h1: 20 }, ahora); assert.strictEqual((h.match(/ va-hc/g) || []).length, n, 'columnas ' + n); assert.ok(h.includes('va-n' + n) && h.includes('va-rg'), h); }
+assert.strictEqual((V.htmlDias(r, { ndias: 9 }, ahora).match(/ va-hc/g) || []).length, 3, 'valor raro = 3');
+assert.strictEqual(V.textoRango(+new Date(2026, 11, 2), 3), '2-4 DIC'); assert.strictEqual(V.textoRango(+new Date(2026, 10, 30), 3), '30 NOV-2 DIC');
+assert.strictEqual(V.textoRango(+new Date(2026, 11, 2), 1), 'MIÉ 2 DIC'); assert.strictEqual(V.textoRango(+new Date(2026, 11, 28), 7), '28 DIC-3 ENE');
+assert.strictEqual(V.rangoHorario(+new Date(2026, 11, 2, 7), +new Date(2026, 11, 2, 9)), '07:00-09:00');
+assert.deepStrictEqual([45, 60, 120, 90, 1, 0].map(m => V.duracion(m * 6e4)), ['45 MIN', '1 H', '2 H', '1 H 30', '1 MIN', '']);
+assert.deepStrictEqual([2, 4, 6, 9, 30].map(p => V.lineasBanda(p).join('')), ['t', 't', 'tr', 'trd', 'trd']); // con 576 px de columna: <34 px título, <48 px + rango, más + duración
+assert.strictEqual(V.lineasBanda(12, 288).join(''), 'tr', 'el alto de la columna cuenta');
+// bandas sólidas: color vivo + tinta, en curso con clase cur, pasado atenuado, sin color = gris; título, rango y duración
+h = V.htmlDias({ ok: true, agenda: [ev('Largo', loc(18, 9), loc(18, 12), { color: '#3a86ff' }), ev('Sin color', loc(18, 14), loc(18, 15)), ev('Corto', loc(18, 15), loc(18, 15, 15), { color: '#ffd21a' })] }, { ndias: 3, h0: 8, h1: 20 }, ahora);
+assert.ok(/class="wh-b cur" data-c="#[0-9a-f]{6}" data-k="#(fff|000)"/.test(h), h);
+assert.ok(h.includes('data-c="#3a3a3a"') && h.includes('>09:00-12:00<') && h.includes('>3 H<') && h.includes('corto'), h);
+h = V.htmlDias(r, { ndias: 3, dia: 99 }, ahora); assert.ok(h.includes('data-d="1" aria-label="Día siguiente" disabled'), 'flechas: tope'); assert.ok(h.includes('aria-label="Día anterior">'), 'flechas: hay día anterior');
+assert.ok(V.htmlDias(r, { ndias: 3 }, ahora).includes('aria-label="Día anterior" disabled'));
+
 // despacho
 assert.ok(V.htmlAgendaModo(r, { modo: 'reloj' }, [], ahora).includes('va-reloj'));
 assert.ok(V.htmlAgendaModo({ ok: false }, { modo: 'cuenta' }, [], ahora).includes('no disponible'));

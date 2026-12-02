@@ -195,6 +195,16 @@
   const urgenciaDias = d => d < 2 ? '#d71921' : d < 5 ? '#ff7a1a' : d < 10 ? '#ffd21a' : d < 15 ? '#2fbf71' : d < 30 ? '#3d8bff' : null;
   const diasHasta = (objetivo, ahora) => { const d0 = ms => { const d = new Date(ms); return +new Date(d.getFullYear(), d.getMonth(), d.getDate()); }; return Math.max(0, Math.round((d0(objetivo) - d0(ahora)) / 864e5)); };
   const tinta = h => (.299 * parseInt(h.slice(1, 3), 16) + .587 * parseInt(h.slice(3, 5), 16) + .114 * parseInt(h.slice(5, 7), 16)) > 150 ? '#000' : '#fff'; // texto sobre un color de fondo #rrggbb
-  const API = { tinta, urgenciaDias, diasHasta, parsear, extraerDuracion, formatear, color, fase, ordenar, validar, siguiente, etiquetaDias, SUENA_MS, VISIBLE_MS };
+  // Color «vivo» de las bandas de la agenda (igual que Look.vivid del móvil): conserva el tono, fuerza saturación .92 (HSL) y la luminosidad dada (.42 = fondo con texto blanco). Los grises salen como gris neutro.
+  const vivo = (h, l = .42) => {
+    const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(...c), mn = Math.min(...c), d = mx - mn, l0 = (mx + mn) / 2, s0 = d === 0 ? 0 : d / Math.max(1 - Math.abs(2 * l0 - 1), 1e-6);
+    const hex = v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
+    if (d < .05 || s0 < .08) return '#' + hex(l).repeat(3);
+    let t = (mx === c[0] ? ((c[1] - c[2]) / d) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) * 60; if (t < 0) t += 360;
+    const k = (1 - Math.abs(2 * l - 1)) * .92, x = k * (1 - Math.abs((t / 60) % 2 - 1)), m = l - k / 2, q = Math.floor(t / 60) % 6;
+    const [r, g, b] = [[k, x, 0], [x, k, 0], [0, k, x], [0, x, k], [x, 0, k], [k, 0, x]][q];
+    return '#' + hex(r + m) + hex(g + m) + hex(b + m);
+  };
+  const API = { vivo, tinta, urgenciaDias, diasHasta, parsear, extraerDuracion, formatear, color, fase, ordenar, validar, siguiente, etiquetaDias, SUENA_MS, VISIBLE_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Tiempo = API;
 })(typeof window !== 'undefined' ? window : globalThis);

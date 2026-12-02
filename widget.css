@@ -121,3 +121,44 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }
 .wa-cn { margin-top: 6px; font-size: 13px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .wa-cf { margin-top: auto; padding-top: 6px; font-size: 10px; letter-spacing: 1px; opacity: .7; white-space: nowrap; }
+
+/* Tipografías del móvil (Nothing Agenda): Doto (puntos) para cifras y cabeceras grandes y Space Mono para el resto del widget Agenda. Licencias OFL en assets/licenses.
+   Si un fichero no carga, el navegador cae a la letra de siempre (var(--font)). */
+@font-face { font-family: 'Doto'; src: url('assets/fonts/doto.ttf') format('truetype'); font-weight: 400; }
+@font-face { font-family: 'Space Mono'; src: url('assets/fonts/mono.ttf') format('truetype'); font-weight: 400; }
+@font-face { font-family: 'Space Mono'; src: url('assets/fonts/mono_bold.ttf') format('truetype'); font-weight: 700; }
+#w.t-agenda { font-family: 'Space Mono', var(--font, system-ui); }
+#w.t-agenda .puntos, #w.t-agenda .va-big, #w.t-agenda .va-rg, #w.t-agenda .cifra { font-family: 'Doto', 'Space Mono', var(--font, system-ui); font-weight: 400; font-synthesis: none; -webkit-mask: none; mask: none; }
+
+/* Agenda de varios días y por horas, como el móvil: cabecera con el rango en Doto y flechas, óvalo para HOY, columna de hoy en gris oscuro, rejilla de puntos y bandas de color SÓLIDO
+   (color vivo de la etiqueta + tinta negra/blanca en --ink; sin color, gris). Va con #w para ganar a los temas (contraste, velado…): en todos se ven igual. */
+#w .va-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; padding-right: 96px; }
+#w .va-rg { font-size: 22px; line-height: 1.1; letter-spacing: .5px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#w .va-nv { display: flex; gap: 6px; flex: none; }
+#w .va-nv .fr-b { width: 28px; height: 28px; border-radius: 50%; background: var(--vidrio-h); }
+#w .va-hg.va-hg { grid-template-columns: 22px repeat(var(--n, 3), minmax(0, 1fr)); text-align: left; color: inherit; font-size: inherit; }
+#w .va-hg.va-n1 { --n: 1; } #w .va-hg.va-n5 { --n: 5; } #w .va-hg.va-n6 { --n: 6; }
+#w .va-ch { font-size: 9.5px; color: var(--sec); letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 4px; }
+#w .va-ch b { font-weight: 700; color: inherit; }
+#w .va-ch.hoy { justify-self: center; align-self: start; margin-bottom: 3px; padding: 2px 9px; border-radius: 999px; background: var(--txt); color: #000; text-shadow: none; }
+#w[data-tema=oscuro] .va-ch.hoy { color: #fff; }
+#w .va-hl .wh-h { font-size: 9px; color: var(--sec); }
+#w .va-hc { background: none; box-shadow: none; --hoyf: rgba(255,255,255,.09); }
+#w[data-tema=oscuro] .va-hc { --hoyf: rgba(0,0,0,.08); }
+#w .va-hc.hoy { background: var(--hoyf); }
+#w .va-hc .wh-l { border-top: 1px dotted var(--rej, var(--b2)); opacity: .4; }
+#w[data-tema=contraste] .va-hc .wh-l { opacity: .9; }
+#w .va-hc .wh-ya::before { left: 0; }
+#w .wh-in { background: var(--c, #3a3a3a); color: var(--ink, #fff); border: 0; text-shadow: none; border-radius: 7px; padding: 4px 7px; gap: 0; font-size: 11px; line-height: 1.2; }
+#w .wh-b.cur .wh-in { border: 2px solid #fff; padding: 2px 5px; }
+#w .wh-b.pas { opacity: .55; }
+#w .wh-b .tt { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 1.2; }
+#w .wh-b .s { color: inherit; opacity: .72; font-size: 9px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#w .wh-b small { color: inherit; opacity: .72; font-size: 9px; }
+#w .wh-b.corto .wh-in { flex-direction: column; justify-content: center; padding-top: 0; padding-bottom: 0; } #w .wh-b.corto .s, #w .wh-b.corto small { display: none; }
+#w .va-hc .wh-in { padding: 3px 5px; font-size: 10px; } #w .va-hc .wh-b .tt { font-size: 10px; }
+#w .va-n1 .va-hc .wh-b .tt, #w .va-n2 .va-hc .wh-b .tt { font-size: 12px; } #w .va-n1 .va-hc .wh-b .s, #w .va-n2 .va-hc .wh-b .s { font-size: 10px; }
+#w .va-n5 .va-hc .wh-in, #w .va-n6 .va-hc .wh-in, #w .va-n7 .va-hc .wh-in { padding: 2px 3px; } #w .va-n5 .va-hc .wh-b .tt, #w .va-n6 .va-hc .wh-b .tt, #w .va-n7 .va-hc .wh-b .tt { font-size: 9px; }
+#w .va-n5 .va-hc .wh-b .s, #w .va-n6 .va-hc .wh-b .s, #w .va-n7 .va-hc .wh-b .s { font-size: 8px; }
+@container (max-height: 45px) { #w .wh-b .s.d { display: none; } } @container (max-height: 31px) { #w .wh-b .s { display: none; } }
+#w .va-rg.va-rg1 { font-size: 16px; letter-spacing: 0; }

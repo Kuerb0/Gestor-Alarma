@@ -182,6 +182,7 @@ function htmlSistema(sis, bateria, o = {}) { // `o` (opcional, solo el widget): 
 const HEX = /^#[0-9a-f]{6}$/i, hhmm2 = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const colorea = raiz => { // CSP sin style inline: los colores (data-c), el nº de horas (data-nh) y las posiciones en % de la agenda por horas (data-y/h/x/w) se ponen aquí
   raiz.querySelectorAll('[data-c]').forEach(e => e.style.setProperty('--c', e.dataset.c));
+  raiz.querySelectorAll('[data-k]').forEach(e => e.style.setProperty('--ink', e.dataset.k)); // tinta (negro/blanco) de las bandas de color sólido
   raiz.querySelectorAll('[data-col]').forEach(e => { e.style.color = e.dataset.col; }); // color de la cuenta atrás de Alarmas (Tiempo.color)
   raiz.querySelectorAll('[data-nh]').forEach(e => e.style.setProperty('--nh', e.dataset.nh));
   raiz.querySelectorAll('.wh [data-y]').forEach(e => { const d = e.dataset; e.style.top = d.y + '%'; if (d.h) e.style.height = d.h + '%'; if (d.x) { e.style.left = d.x + '%'; e.style.width = d.w + '%'; } });
@@ -206,14 +207,15 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
     const rej = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"><span class="wh-h">${String(h0 + k).padStart(2, '0')}:00</span></div>`).join('');
     const bloques = con.map(e => {
       const hora = hhmm2(new Date(e.i)) + '–' + hhmm2(new Date(e.f)), dur = e.t - e.s, lug = o.lugar !== false && e.lugar ? `<small>${esc(e.lugar)}</small>` : '';
-      return `<div class="wh-b${e.f < now ? ' pas' : ''}${dur < .75 ? ' corto' : ''}${HEX.test(e.color) ? '' : ' sc'}"${cdata(e)} data-y="${pc(e.s)}" data-h="${(dur / nh * 100).toFixed(3)}" data-x="${(e.c / e.n * 100).toFixed(3)}" data-w="${(100 / e.n).toFixed(3)}" title="${esc(hora + ' · ' + e.titulo + (e.lugar ? ' · ' + e.lugar : ''))}">` +
-        `<div class="wh-in"><span class="tt">${esc(e.titulo)}</span><span class="s">${hora}</span>${lug}</div></div>`;
+      const V = o.vivo && typeof VistasAg !== 'undefined' ? VistasAg.vivoDe(e) : null, hp = dur / nh * 100; // widget: banda sólida con el color vivo del móvil, título + rango + duración según el alto
+      return `<div class="wh-b${e.f < now ? ' pas' : ''}${e.i <= now && e.f > now ? ' cur' : ''}${dur < .75 ? ' corto' : ''}${V || HEX.test(e.color) ? '' : ' sc'}"${V ? ` data-c="${V.c}" data-k="${V.k}"` : cdata(e)} data-y="${pc(e.s)}" data-h="${hp.toFixed(3)}" data-x="${(e.c / e.n * 100).toFixed(3)}" data-w="${(100 / e.n).toFixed(3)}" title="${esc(hora + ' · ' + e.titulo + (e.lugar ? ' · ' + e.lugar : ''))}">` +
+        `<div class="wh-in">${V ? VistasAg.textoBanda(e, hp, nh * 48) : `<span class="tt">${esc(e.titulo)}</span><span class="s">${hora}</span>`}${lug}</div></div>`;
     }).join('');
     const ya = nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
     const chips = o.todo !== false && todos.length ? `<div class="wtodo">${todos.map(e => `<span class="wchip"${cdata(e)}>${esc(e.titulo)}</span>`).join('')}</div>` : '';
     return nav + cifra + chips + `<div class="wh" data-nh="${nh}" role="img" aria-label="Agenda de ${esc(nom(sel).toLowerCase())}, de ${h0} a ${h1} h">${rej}<div class="wh-ev">${bloques}</div>${ya}</div>`;
   }
-  const nd = [1, 3, 7].includes(o.ndias) ? o.ndias : 3;
+  const nd = Number.isInteger(o.ndias) && o.ndias >= 1 && o.ndias <= 7 ? o.ndias : 3;
   let h = '';
   for (let j = 0; j < nd; j++) { // desde el día elegido, `nd` días
     const k = sel + j, l = delDia(k).filter(e => k > 0 || e.todoDia || e.f > now);

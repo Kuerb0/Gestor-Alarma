@@ -96,26 +96,40 @@
     const v = [...g.values()].sort((a, b) => b.n - a.n), max = v[0].n;
     return `<div class="va"><div class="va-et">EVENTOS POR ETIQUETA · 30 DÍAS</div><div class="va-etq">${v.map(x => `<div class="va-er"><span class="va-en"><i class="va-pt"${HEX.test(x.color) ? ` data-c="${x.color}"` : ''}></i>${esc(x.nombre)}</span><span class="va-bar">${celdas(Math.max(1, Math.round(x.n / max * 10)), 10)}</span><span class="va-n">${x.n}</span></div>`).join('')}</div></div>`;
   }
-  // n columnas de día con las horas h0–h1: reutiliza .wh/.wh-b del modo «horas» (colorea() les pone las posiciones); los solapados se reparten en columnas dentro del día
+  // ---- Agenda por columnas (estilo «Nothing Agenda» del móvil). Funciones puras de texto:
+  const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  const nDias = n => Number.isInteger(n) && n >= 1 && n <= 7 ? n : 3; // nº de días de la agenda: entero 1-7 (por defecto 3); lo usan main.js (cfgWidget), el selector y las vistas
+  const textoRango = (D, n) => { const a = new Date(D), z = new Date(D + (n - 1) * 864e5 + 12 * 36e5); // «2-4 DIC», «30 NOV-2 DIC» y, de un solo día, «MIÉ 2 DIC» (+12 h: a salvo de los cambios de hora)
+    return n <= 1 ? abrev(D) + ' ' + a.getDate() + ' ' + MES[a.getMonth()] : a.getMonth() === z.getMonth() ? a.getDate() + '-' + z.getDate() + ' ' + MES[z.getMonth()] : a.getDate() + ' ' + MES[a.getMonth()] + '-' + z.getDate() + ' ' + MES[z.getMonth()]; };
+  const rangoHorario = (i, f) => hhmm(i) + '-' + hhmm(f);
+  const duracion = ms => { const m = Math.round(ms / 6e4); return m <= 0 ? '' : m < 60 ? m + ' MIN' : m % 60 ? Math.floor(m / 60) + ' H ' + m % 60 : m / 60 + ' H'; }; // «45 MIN», «2 H», «1 H 30»
+  // qué líneas lleva una banda según su alto en % de la columna (una hora mide 48 px por defecto): 't' título, 'r' rango horario, 'd' duración; menos de 20 px = solo título
+  const lineasBanda = (hPct, altoPx = 576) => { const px = hPct / 100 * altoPx; return px < 34 ? ['t'] : px < 48 ? ['t', 'r'] : ['t', 'r', 'd']; };
+  const textoBanda = (e, hPct, altoPx) => { const L = lineasBanda(hPct, altoPx); return `<span class="tt">${esc(e.titulo)}</span>` + (L.includes('r') ? `<span class="s r">${rangoHorario(e.i, e.f)}</span>` : '') + (L.includes('d') && duracion(e.f - e.i) ? `<span class="s d">${duracion(e.f - e.i)}</span>` : ''); };
+  const vivoDe = e => { const T = raiz.Tiempo || (typeof require !== 'undefined' ? require('./tiempo') : null); const c = HEX.test(e.color) ? T.vivo(e.color) : '#3a3a3a'; return { c, k: T.tinta(c) }; }; // color sólido de la banda (como el móvil; sin color, gris) y su tinta
+  // n columnas de día con las horas h0–h1, desde el día `o.dia` (flechas): reutiliza .wh/.wh-b del modo «horas» (colorea() les pone las posiciones); los solapados se reparten en columnas dentro del día
   function htmlColumnas(r, ahora, n, o) {
     const l = lista(r), [h0, h1] = rango(o), nh = h1 - h0, pc = h => ((h - h0) / nh * 100).toFixed(3), now = +ahora;
+    const tope = Math.max(0, ((r && r.dias) || 14) - n), sel = Math.min(Math.max(Number.isInteger(o.dia) ? o.dia : 0, 0), tope);
     const rej = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"></div>`).join('');
     const etiq = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"><span class="wh-h">${p2(h0 + k)}</span></div>`).join('');
     let cab = '<span></span>', cols = `<div class="wh va-hl" data-nh="${nh}">${etiq}</div>`;
     for (let k = 0; k < n; k++) {
-      const D = diaK(ahora, k), f = FESTIVOS[clave(D)], con = delDia(l, D).filter(e => !e.todoDia).map(e => ({ ...e, s: Math.max(h0, (e.i - D) / 36e5), t: Math.min(h1, (e.f - D) / 36e5) })).filter(e => e.t > e.s);
+      const D = diaK(ahora, sel + k), hoy = sel + k === 0, f = FESTIVOS[clave(D)], con = delDia(l, D).filter(e => !e.todoDia).map(e => ({ ...e, s: Math.max(h0, (e.i - D) / 36e5), t: Math.min(h1, (e.f - D) / 36e5) })).filter(e => e.t > e.s);
       let fin = -1, col = [], grupo = []; const grupos = [];
       con.forEach(e => { if (e.s >= fin) { grupos.push(grupo); grupo = []; col = []; fin = -1; } let c = col.findIndex(x => x <= e.s); if (c < 0) c = col.length; col[c] = e.t; e.c = c; grupo.push(e); fin = Math.max(fin, e.t); });
       grupos.push(grupo); grupos.forEach(g => { const m = Math.max(1, ...g.map(e => e.c + 1)); g.forEach(e => e.m = m); });
-      const bl = con.map(e => `<div class="wh-b${e.f < now ? ' pas' : ''}${HEX.test(e.color) ? '' : ' sc'}"${cd(e)} data-y="${pc(e.s)}" data-h="${((e.t - e.s) / nh * 100).toFixed(3)}" data-x="${(e.c / e.m * 100).toFixed(3)}" data-w="${(100 / e.m).toFixed(3)}" title="${esc(hhmm(e.i) + '–' + hhmm(e.f) + ' · ' + e.titulo)}"><div class="wh-in"><span class="tt">${esc(e.titulo)}</span></div></div>`).join('');
-      const nowH = (now - D) / 36e5, ya = !k && nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
-      cab += `<span class="va-ch${k ? '' : ' hoy'}${f ? ' fest' : ''}"${f ? ` title="${esc(f)}"` : ''}>${!k && n < 7 ? 'HOY' : abrev(D)} <b>${new Date(D).getDate()}</b></span>`;
-      cols += `<div class="wh va-hc${k ? '' : ' hoy'}" data-nh="${nh}" role="img" aria-label="${esc(fechaL(D))}, de ${h0} a ${h1} h">${rej}${bl}${ya}</div>`;
+      const bl = con.map(e => { const v = vivoDe(e), hp = (e.t - e.s) / nh * 100, enCurso = e.i <= now && e.f > now;
+        return `<div class="wh-b${e.f < now ? ' pas' : ''}${enCurso ? ' cur' : ''}${hp < 4.2 ? ' corto' : ''}" data-c="${v.c}" data-k="${v.k}" data-y="${pc(e.s)}" data-h="${hp.toFixed(3)}" data-x="${(e.c / e.m * 100).toFixed(3)}" data-w="${(100 / e.m).toFixed(3)}" title="${esc(rangoHorario(e.i, e.f) + ' · ' + e.titulo)}"><div class="wh-in">${textoBanda(e, hp, nh * 48)}</div></div>`; }).join('');
+      const nowH = (now - D) / 36e5, ya = hoy && nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
+      cab += `<span class="va-ch${hoy ? ' hoy' : ''}${f ? ' fest' : ''}"${f ? ` title="${esc(f)}"` : ''}>${hoy ? 'HOY' : abrev(D)} <b>${new Date(D).getDate()}</b></span>`;
+      cols += `<div class="wh va-hc${hoy ? ' hoy' : ''}" data-nh="${nh}" role="img" aria-label="${esc(fechaL(D))}, de ${h0} a ${h1} h">${rej}${bl}${ya}</div>`;
     }
-    return `<div class="va-hg va-n${n}">${cab}${cols}</div>`;
+    const nav = `<span class="va-nv"><button class="fr-b" data-d="-1" aria-label="Día anterior"${sel ? '' : ' disabled'}>‹</button><button class="fr-b" data-d="1" aria-label="Día siguiente"${sel < tope ? '' : ' disabled'}>›</button></span>`;
+    return `<div class="va-cab"><span class="va-rg${n < 2 ? ' va-rg1' : ''}" aria-live="polite">${textoRango(diaK(ahora, sel), n)}</span>${nav}</div><div class="va-hg va-n${n}">${cab}${cols}</div>`;
   }
   const htmlSemanaHoras = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, 7, o);
-  const htmlDias = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, [2, 3, 4].includes(o.ndias) ? o.ndias : 3, o);
+  const htmlDias = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, nDias(o.ndias), o);
   // ---- Widgets mini (cuadrados, una cifra protagonista) de «Nothing Agenda». datos = { correo, meteo, ciudad, tareas, etiquetas, leido (ms de la última lectura de agenda), abre (campo de «+» abierto) }
   const MINIS = [['siguiente2', 'Mini siguiente (2×1)'], ['dias', 'Mini días'], ['min', 'Siguiente (min)'], ['hoy', 'Eventos de hoy'], ['libre', 'Libre / Ocupado'], ['dia', 'Día de hoy'], ['carga', 'Carga de hoy'],
     ['festivo', 'Próximo festivo'], ['semana', 'Semana del año'], ['sync', 'Sincronizar'], ['tareas', 'Tareas pendientes'], ['tarea', 'Tarea suelta'], ['temp', 'Temperatura'], ['paraguas', '¿Paraguas?']];
@@ -182,6 +196,6 @@
     if (m === 'semanah') return htmlSemanaHoras(r, o, ahora); if (m === 'dias') return htmlDias(r, o, ahora);
     return m === 'siguiente' ? htmlSiguiente(r, ahora) : m === 'cuenta' ? htmlCuentaAtras(r, etiquetas, ahora) : m === 'cuentas' ? htmlCuentasAtras(r, etiquetas, ahora, n) : m === 'proximos' ? htmlProximos(r, etiquetas, ahora, n) : htmlLibre(r, ahora);
   }
-  const API = { MINIS, htmlMini, semanaISO, proxFestivo, infoParaguas, MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, FESTIVOS, htmlAgendaModo };
+  const API = { MINIS, htmlMini, semanaISO, proxFestivo, infoParaguas, MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, nDias, textoRango, rangoHorario, duracion, lineasBanda, textoBanda, vivoDe, FESTIVOS, htmlAgendaModo };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.VistasAg = API;
 })(typeof window !== 'undefined' ? window : globalThis);

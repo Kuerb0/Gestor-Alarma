@@ -97,4 +97,9 @@ assert.strictEqual(dd('2026-12-02T23:00', '2026-12-02T08:00'), 0); assert.strict
 assert.strictEqual(dd('2026-12-01T10:00', '2026-12-02T08:00'), 0, 'pasado = hoy');
 assert.deepStrictEqual([0, 1, 2, 4, 5, 9, 10, 14, 15, 29, 30].map(T.urgenciaDias), ['#d71921', '#d71921', '#ff7a1a', '#ff7a1a', '#ffd21a', '#ffd21a', '#2fbf71', '#2fbf71', '#3d8bff', '#3d8bff', null]);
 
+// vivo (colores de las bandas de la agenda, como Look.vivid del móvil): tono conservado, saturación .92 y luminosidad .42; los grises salen neutros
+assert.strictEqual(T.vivo('#3d7bff'), '#0948ce'); assert.strictEqual(T.vivo('#2fbf71'), '#09ce63'); assert.strictEqual(T.vivo('#9aa0a6'), '#6b6b6b');
+assert.strictEqual(T.vivo('#ffffff', .5), '#808080'); assert.strictEqual(T.tinta(T.vivo('#3d7bff')), '#fff'); assert.strictEqual(T.tinta(T.vivo('#a4d233')), '#000');
+assert.ok(/^#[0-9a-f]{6}$/.test(T.vivo('#e5533d')));
+
 console.log('TEST OK');
