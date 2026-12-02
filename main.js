@@ -644,7 +644,7 @@ const escribirJson = (f, d) => { fs.writeFileSync(f + '.tmp', JSON.stringify(d))
 const SMF = () => path.join(app.getPath('userData'), 'sync_movil.json');
 let smEstado = null, smTimer = null;
 const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [] }; } catch { return { tareas: [], notas: [] }; } })());
-const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || (process.env.OneDrive ? path.join(process.env.OneDrive, 'NothingSync') : null);
+const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || ((process.env.OneDriveConsumer || process.env.OneDrive) ? path.join(process.env.OneDriveConsumer || process.env.OneDrive, 'NothingSync') : null); // personal primero: OneDrive puede ser el de la universidad
 function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despues, smLeer()[tipo]); smLeer()[tipo] = r.borrados; try { escribirJson(SMF(), smLeer()); } catch (e) { log('sync_movil ' + e.message); } return r.lista; }
 const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
 function sincronizarMovil() {
