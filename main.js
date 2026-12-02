@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor, safeStorage } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn, execFile } = require('child_process');
 const Act = require('./actualizar'); // versiones nuevas en GitHub Releases
 const Salida = require('./outlook_salida'), limpiar = c => c && Array.isArray(c.agenda) ? { ...c, agenda: Salida.sinCopiasAlarma(c.agenda) } : c; // sin las copias «Alarma» que el Gestor exportó
@@ -531,9 +531,13 @@ const menu = () => Menu.buildFromTemplate([
   { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas || fichasNunca(), enabled: !fichasNunca(), click: i => ocultarFichas(i.checked) },
   { label: 'Alarmas arriba a la derecha', submenu: [['ver', 'Mostrar siempre'], ['ocultas', 'Ocultas al arrancar (salen al sonar)'], ['nunca', 'Desactivadas']].map(([m, l]) => ({ label: l, type: 'radio', checked: (ajustes.fichas || 'ver') === m, click: () => modoFichas(m) })) },
   { label: 'Tareas y notas con el móvil', submenu: [
-    { label: smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
-    { label: 'Sincronizar ahora', enabled: !!smCarpeta(), click: sincronizarMovil },
-    { label: 'Elegir carpeta…', click: elegirCarpetaSync },
+    { label: 'GitHub: ' + (ghToken() ? ghEstado + (ghUlt ? ' · ' + new Date(ghUlt).toLocaleTimeString() : '') : 'sin token'), enabled: false },
+    { label: 'Pegar token de GitHub (del portapapeles)', click: pegarTokenGitHub },
+    { label: 'Quitar token de GitHub', enabled: !!ghToken(), click: quitarTokenGitHub },
+    { type: 'separator' },
+    { label: ghToken() ? 'Carpeta: desactivada (usa GitHub)' : smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
+    { label: 'Sincronizar ahora', enabled: !!(ghToken() || smCarpeta()), click: sincronizarMovil },
+    { label: 'Elegir carpeta…', enabled: !ghToken(), click: elegirCarpetaSync },
     { label: 'Sincronización activa', type: 'checkbox', checked: ajustes.sincMovil !== false, click: i => { ajustes.sincMovil = i.checked ? undefined : false; guardarAjustes(); tray && tray.setContextMenu(menu()); if (i.checked) sincronizarMovil(); } },
   ] },
   { label: 'Esconder widgets (Ctrl+Alt+J)', type: 'checkbox', checked: widgetsOcultos, click: i => ponerOcultos(i.checked) },
@@ -647,19 +651,48 @@ const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse
 const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || ((process.env.OneDriveConsumer || process.env.OneDrive) ? path.join(process.env.OneDriveConsumer || process.env.OneDrive, 'NothingSync') : null); // personal primero: OneDrive puede ser el de la universidad
 function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despues, smLeer()[tipo]); smLeer()[tipo] = r.borrados; try { escribirJson(SMF(), smLeer()); } catch (e) { log('sync_movil ' + e.message); } return r.lista; }
 const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
-function sincronizarMovil() {
-  const dir = smCarpeta(); if (!dir || HUMO) return;
+// Fusiona lo remoto con lo local (tareas y notas) y devuelve lo que debe subir este equipo.
+function smFusionar(rem) {
+  const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, limpiaNota] }, mio = {};
+  for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
+    const l0 = leer(), r = SM.fusionar(l0, e[k], rem.map(x => ({ items: x[k].map(limpia).filter(Boolean), borrados: x[k + '_borradas'] })));
+    if (JSON.stringify(r.lista) !== JSON.stringify(l0)) { escribirJson(f, r.lista); cache[k] = r.lista; enviar(k, r.lista); }
+    e[k] = r.borrados; mio[k] = r.lista; mio[k + '_borradas'] = r.borrados;
+  }
+  escribirJson(SMF(), e); return mio;
+}
+// ---- transporte GitHub: token cifrado con safeStorage en userData\github.bin (nunca se registra ni se guarda en claro)
+const GHF = () => path.join(app.getPath('userData'), 'github.bin');
+let ghTok, ghEstado = 'pendiente', ghUlt = 0, smOcupado = false;
+function ghToken() { if (HUMO) return null; if (ghTok === undefined) { try { ghTok = safeStorage.decryptString(fs.readFileSync(GHF())) || null; } catch { ghTok = null; } } return ghTok; }
+const smMenu = () => tray && tray.setContextMenu(menu());
+function pegarTokenGitHub() {
+  const t = clipboard.readText().trim();
+  if (!/^(github_pat_|ghp_)\S{8,}$/.test(t) || t.length < 20 || t.length > 255) return dialog.showMessageBox({ type: 'warning', message: 'El portapapeles no contiene un token de GitHub (empieza por github_pat_ o ghp_).' });
+  if (!safeStorage.isEncryptionAvailable()) return dialog.showMessageBox({ type: 'warning', message: 'Este equipo no permite cifrar el token (safeStorage): no se guarda.' });
+  try { fs.writeFileSync(GHF(), safeStorage.encryptString(t)); } catch (e) { log('github.bin ' + e.message); return; }
+  ghTok = t; ghEstado = 'pendiente'; clipboard.clear(); smMenu(); sincronizarMovil();
+}
+function quitarTokenGitHub() { try { fs.rmSync(GHF(), { force: true }); } catch {} ghTok = null; ghEstado = 'pendiente'; smMenu(); sincronizarMovil(); }
+async function sincronizarMovil() {
+  if (HUMO || ajustes.sincMovil === false || smOcupado) return;
+  smOcupado = true;
   try {
+    const token = ghToken();
+    if (token) {
+      const c = { repo: ajustes.githubRepo || undefined, token }, ant = ghEstado;
+      const r = await SM.leerRemotosGitHub(c);
+      if (!r.ok) ghEstado = r.estado; // fallo total: no se toca nada local
+      else { const w = await SM.escribirGitHub({ ...c, d: smFusionar(r.remotos) }); ghEstado = w.ok ? 'OK' : w.estado; if (w.ok) ghUlt = Date.now(); }
+      if (ghEstado !== ant || ghEstado === 'OK') smMenu();
+      return;
+    }
+    const dir = smCarpeta(); if (!dir) return;
     if (!fs.existsSync(dir) && fs.existsSync(path.dirname(dir))) fs.mkdirSync(dir); // la crea solo si existe la carpeta de arriba (OneDrive montado)
     const rem = SM.leerRemotos(dir); if (!rem) return; // carpeta sin montar: no tocar nada
-    const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, limpiaNota] }, mio = {};
-    for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
-      const l0 = leer(), r = SM.fusionar(l0, e[k], rem.map(x => ({ items: x[k].map(limpia).filter(Boolean), borrados: x[k + '_borradas'] })));
-      if (JSON.stringify(r.lista) !== JSON.stringify(l0)) { escribirJson(f, r.lista); cache[k] = r.lista; enviar(k, r.lista); }
-      e[k] = r.borrados; mio[k] = r.lista; mio[k + '_borradas'] = r.borrados;
-    }
-    escribirJson(SMF(), e); SM.escribir(dir, mio);
+    SM.escribir(dir, smFusionar(rem));
   } catch (err) { log('sync_movil ' + err.message); }
+  finally { smOcupado = false; }
 }
 async function elegirCarpetaSync() {
   const r = await dialog.showOpenDialog({ title: 'Carpeta de sincronización con el móvil (OneDrive)', properties: ['openDirectory', 'createDirectory'], defaultPath: smCarpeta() || undefined });

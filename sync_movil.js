@@ -33,18 +33,21 @@ function fusionar(local, borrLocal, remotos) {
   return { lista: vivos.slice(0, MAX), borrados: borrados.slice(-2000) };
 }
 
+// JSON v1 de otro equipo → { tareas, tareas_borradas, notas, notas_borradas } saneado, o null si no es v1.
+function sanearRemoto(j) {
+  if (!j || j.v !== 1) return null;
+  const it = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && x.id && x.id.length <= 64);
+  return { tareas: it(j.tareas), tareas_borradas: it(j.tareas_borradas), notas: it(j.notas), notas_borradas: it(j.notas_borradas) };
+}
+
 // Lee los ficheros de los demás equipos de la carpeta → [{ tareas, tareas_borradas, notas, notas_borradas }] saneado (un fichero roto se ignora).
 function leerRemotos(carpeta, yo = equipo()) {
   let nombres; try { nombres = fs.readdirSync(carpeta); } catch { return null; } // null = no hay carpeta (OneDrive sin montar): no tocar nada
   const out = [];
   for (const n of nombres) {
     if (!n.startsWith(PREFIJO) || !n.endsWith('.json') || n === PREFIJO + yo + '.json') continue;
-    try {
-      const j = JSON.parse(fs.readFileSync(path.join(carpeta, n), 'utf8'));
-      if (!j || j.v !== 1) continue;
-      const it = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && x.id && x.id.length <= 64);
-      out.push({ tareas: it(j.tareas), tareas_borradas: it(j.tareas_borradas), notas: it(j.notas), notas_borradas: it(j.notas_borradas) });
-    } catch { /* fichero a medio sincronizar: se lee la próxima vez */ }
+    try { const r = sanearRemoto(JSON.parse(fs.readFileSync(path.join(carpeta, n), 'utf8'))); if (r) out.push(r); }
+    catch { /* fichero a medio sincronizar: se lee la próxima vez */ }
   }
   return out;
 }
@@ -56,4 +59,49 @@ function escribir(carpeta, d, yo = equipo()) { // escritura atómica: OneDrive n
   fs.writeFileSync(f + '.tmp', txt); fs.renameSync(f + '.tmp', f); return true;
 }
 
-module.exports = { equipo, registrar, fusionar, leerRemotos, escribir };
+// ---- transporte GitHub (repo privado, un fichero por equipo). Sin `electron`; `fetchFn` inyectable. Nunca registra el token.
+const API = 'https://api.github.com', REPO = 'Kuerb0/nothing-sync';
+const codigoEstado = e => { const c = typeof e === 'number' ? e : e && e.status;
+  return c === 401 || c === 403 ? 'Token no válido o sin permiso' : c === 404 ? 'Repo no encontrado' : c ? 'Error HTTP ' + c : 'Sin conexión'; };
+
+// → { status, texto }; lanza { status: 0 } si no hay red o se pasa el tiempo
+async function pet({ repo, token, api, fetchFn }, ruta, { metodo = 'GET', raw = false, cuerpo } = {}) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+  try {
+    const r = await (fetchFn || fetch)((api || process.env.NOTHING_SYNC_API || API) + '/repos/' + (repo || REPO) + '/contents/' + ruta, {
+      method: metodo, signal: ac.signal, body: cuerpo,
+      headers: { Authorization: 'Bearer ' + token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Gestor-Alarma', ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) } });
+    return { status: r.status, texto: await r.text() };
+  } catch { throw { status: 0 }; } finally { clearTimeout(t); }
+}
+
+// → { ok:true, remotos:[…] } | { ok:false, estado }. Un fallo en la lista o en una lectura = fallo total (no se toca nada local); un fichero ajeno roto se ignora.
+async function leerRemotosGitHub({ repo, token, yo = equipo(), api, fetchFn }) {
+  const c = { repo, token, api, fetchFn };
+  try {
+    const l = await pet(c, ''); if (l.status !== 200) return { ok: false, estado: codigoEstado(l.status) };
+    const lista = JSON.parse(l.texto), remotos = [];
+    for (const f of Array.isArray(lista) ? lista : []) {
+      if (!f || f.type !== 'file' || typeof f.name !== 'string' || !f.name.startsWith(PREFIJO) || !f.name.endsWith('.json') || f.name === PREFIJO + yo + '.json') continue;
+      const r = await pet(c, encodeURIComponent(f.name), { raw: true }); if (r.status !== 200) return { ok: false, estado: codigoEstado(r.status) };
+      try { const j = sanearRemoto(JSON.parse(r.texto)); if (j) remotos.push(j); } catch { /* roto: se ignora */ }
+    }
+    return { ok: true, remotos };
+  } catch (e) { return { ok: false, estado: codigoEstado(e) }; }
+}
+
+// → { ok, cambio, estado? }. Solo sube si el contenido (sin `t`) cambió; ante cualquier error no reintenta (lo hará el siguiente ciclo).
+async function escribirGitHub({ repo, token, d, yo = equipo(), api, fetchFn }) {
+  const c = { repo, token, api, fetchFn }, ruta = encodeURIComponent(PREFIJO + yo + '.json'), obj = { v: 1, equipo: yo, t: Date.now(), ...d };
+  try {
+    const g = await pet(c, ruta); let sha;
+    if (g.status === 200) {
+      const j = JSON.parse(g.texto); sha = j.sha;
+      try { if (JSON.stringify({ ...JSON.parse(Buffer.from(j.content || '', 'base64').toString('utf8')), t: 0 }) === JSON.stringify({ ...obj, t: 0 })) return { ok: true, cambio: false }; } catch { /* ilegible: se escribe */ }
+    } else if (g.status !== 404) return { ok: false, cambio: false, estado: codigoEstado(g.status) };
+    const p = await pet(c, ruta, { metodo: 'PUT', cuerpo: JSON.stringify({ message: 'sync ' + yo, content: Buffer.from(JSON.stringify(obj)).toString('base64'), ...(sha ? { sha } : {}) }) });
+    return p.status === 200 || p.status === 201 ? { ok: true, cambio: true } : { ok: false, cambio: false, estado: codigoEstado(p.status) };
+  } catch (e) { return { ok: false, cambio: false, estado: codigoEstado(e) }; }
+}
+
+module.exports = { equipo, registrar, fusionar, sanearRemoto, leerRemotos, escribir, codigoEstado, leerRemotosGitHub, escribirGitHub };
