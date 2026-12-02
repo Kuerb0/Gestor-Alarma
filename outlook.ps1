@@ -159,7 +159,7 @@ try {
       $rs = [int]$a.RecurrenceState
       $evId = ''
       try { $evId = if ($rs -eq 0) { [string]$a.EntryID } else { [string]$a.GetRecurrencePattern().Parent.EntryID } } catch { }
-      $agenda.Add([ordered]@{ titulo = [string]$a.Subject; inicio = $ini.ToString('s'); fin = $a.End.ToString('s'); todoDia = [bool]$a.AllDayEvent; lugar = [string]$a.Location; categoria = $cat; color = $color; id = $evId; recurrente = ($rs -ne 0) })
+      $agenda.Add([ordered]@{ titulo = [string]$a.Subject; inicio = $ini.ToString('s'); fin = $a.End.ToString('s'); todoDia = [bool]$a.AllDayEvent; lugar = [string]$a.Location; categoria = $cat; categorias = @($cats); color = $color; id = $evId; recurrente = ($rs -ne 0) })
     }
   }
   [ordered]@{ ok = $true; noLeidos = [int]$bandeja.UnReadItemCount; correos = $correos.ToArray(); agenda = $agenda.ToArray(); categorias = $categorias.ToArray() } | ConvertTo-Json -Depth 5 -Compress  # ToArray: @(List) falla en PS 5.1 («Los tipos de argumentos no coinciden»)

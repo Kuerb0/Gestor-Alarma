@@ -24,7 +24,7 @@ function normalizar(crudo) {
       ok: true,
       noLeidos: Number(j.noLeidos) || 0,
       correos: arr(j.correos).map(c => ({ id: String(c.id || ''), de: String(c.de || ''), asunto: String(c.asunto || ''), fecha: String(c.fecha || ''), leido: !!c.leido })),
-      agenda: arr(j.agenda).map(a => ({ titulo: String(a.titulo || ''), inicio: String(a.inicio || ''), fin: String(a.fin || ''), todoDia: !!a.todoDia, lugar: String(a.lugar || ''), categoria: String(a.categoria || ''), color: /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : null, id: String(a.id || ''), recurrente: !!a.recurrente })),
+      agenda: arr(j.agenda).map(a => ({ titulo: String(a.titulo || ''), inicio: String(a.inicio || ''), fin: String(a.fin || ''), todoDia: !!a.todoDia, lugar: String(a.lugar || ''), categoria: String(a.categoria || ''), categorias: arr(a.categorias).map(String), color: /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : null, id: String(a.id || ''), recurrente: !!a.recurrente })),
       categorias: arr(j.categorias).filter(c => c && c.nombre).map(c => ({ nombre: String(c.nombre), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : null })),
     };
   } catch (e) { return { ok: false, motivo: 'error', detalle: e.message }; }
