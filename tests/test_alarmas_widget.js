@@ -1,7 +1,7 @@
 // htmlAlarmas (graficos.js no es un módulo: se evalúa en un contexto aparte, con el global Tiempo)
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const Tiempo = require('../tiempo');
-const { htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda, tarjetaAl, fechaCorta, esTarjetaAl } = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'graficos.js'), 'utf8') + '\n({ htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda, tarjetaAl, fechaCorta, esTarjetaAl })', { Tiempo });
+const { htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda, tarjetaAl, fechaCortaAl, esTarjetaAl } = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'graficos.js'), 'utf8') + '\n({ htmlAlarmas, htmlFilasAlarmas, visiblesAlarmas, htmlSistema, htmlAgenda, tarjetaAl, fechaCortaAl, esTarjetaAl })', { Tiempo });
 const ah = 1e12, m = 6e4;
 const l = [
   { id: 'a', tipo: 'cuenta', nombre: 'Pizza <b>', objetivo: ah + 25 * m },
@@ -43,7 +43,7 @@ assert.deepStrictEqual([T(ev('x', dia(7))).grande, T(ev('x', dia(7))).etiq], ['7
 assert.deepStrictEqual([T(ev('x', dia(1))).grande, T(ev('x', dia(1))).etiq], ['MAÑANA', ''], '«MAÑANA»');
 assert(T(ev('x', ah + 3 * 36e5)).etiq === '' && /[0-9]/.test(T(ev('x', ah + 3 * 36e5)).grande) && T(ev('x', ah + 3 * 36e5)).grande !== 'MAÑANA', 'con menos de 24 h, la cuenta atrás');
 assert.strictEqual(T(ev('x', dia(7))).ink, '#000', 'negro sobre amarillo'); assert.strictEqual(T(ev('x', dia(1))).ink, '#fff', 'blanco sobre rojo');
-assert.strictEqual(fechaCorta(new Date(2026, 11, 9, 10).getTime()), 'MIÉ 9 DIC', 'fecha «MIÉ 9 DIC»');
+assert.strictEqual(fechaCortaAl(new Date(2026, 11, 9, 10).getTime()), 'MIÉ 9 DIC', 'fecha «MIÉ 9 DIC»');
 assert(esTarjetaAl(ev('x', dia(3)), { fase: 'activa' }) && !esTarjetaAl(ev('x', dia(3)), { fase: 'sonando' }) && !esTarjetaAl({ origen: 'postit' }, { fase: 'activa' }), 'solo Outlook activo');
 const hc = htmlAlarmas([ev('lejos', dia(9)), ev('cerca', dia(2)), { id: 'p', tipo: 'cuenta', nombre: 'Propia', objetivo: ah + 5 * m }], {}, ah);
 assert(hc.includes('class="wa-rej"') && hc.indexOf('>Evento cerca<') < hc.indexOf('>Evento lejos<') && hc.indexOf('>Propia<') < hc.indexOf('wa-rej'), 'rejilla ordenada por lo que falta, filas propias antes');

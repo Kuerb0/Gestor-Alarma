@@ -262,12 +262,12 @@ const textoAl = (a, f, formato) => f.fase === 'perdida' ? 'PERDIDA' : f.fase ===
 const colorAl = (a, f) => f.fase === 'activa' ? Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms) : ''; // sonando y perdida las colorea el CSS
 // Tarjeta «Cuentas atrás» (como Nothing Agenda en el móvil): solo los eventos de Outlook en fase activa. Color de urgencia por días; con menos de 24 h la cifra es la cuenta atrás en vivo.
 const DIAS_S = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], MESES_S = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-const fechaCorta = ms => { const d = new Date(ms); return `${DIAS_S[d.getDay()]} ${d.getDate()} ${MESES_S[d.getMonth()]}`; }; // «MIÉ 9 DIC»
+const fechaCortaAl = ms => { const d = new Date(ms); return `${DIAS_S[d.getDay()]} ${d.getDate()} ${MESES_S[d.getMonth()]}`; }; // «MIÉ 9 DIC»
 const esTarjetaAl = (a, f) => a.origen === 'outlook' && f.fase === 'activa';
 function tarjetaAl(a, f, ahora, formato) { // lo que enseña la tarjeta: color y tinta, cifra grande, etiqueta («DÍAS» o vacía) y fecha
   const dias = Tiempo.diasHasta(a.objetivo, ahora), col = Tiempo.urgenciaDias(dias) || '#cfcfcf', vivo = f.ms < 864e5;
   const grande = vivo ? Tiempo.formatear(f.ms, false, formato) : dias <= 1 ? 'MAÑANA' : String(dias);
-  return { col, ink: Tiempo.tinta(col), grande, etiq: vivo || dias <= 1 ? '' : 'DÍAS', corto: vivo || dias <= 1, fecha: fechaCorta(a.objetivo) };
+  return { col, ink: Tiempo.tinta(col), grande, etiq: vivo || dias <= 1 ? '' : 'DÍAS', corto: vivo || dias <= 1, fecha: fechaCortaAl(a.objetivo) };
 }
 function htmlFilasAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptativo') {
   if (!lista) return '<div class="vacio">Cargando…</div>';
