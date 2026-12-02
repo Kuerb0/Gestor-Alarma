@@ -521,6 +521,7 @@ function aplicarInicio() { // acceso directo en la carpeta Inicio (la entrada de
 }
 const menu = () => Menu.buildFromTemplate([
   { label: 'Abrir panel', click: abrir },
+  { label: ghToken() ? 'Pegar otro token de GitHub (portapapeles)' : 'Pegar token de GitHub (portapapeles)', click: pegarTokenGitHub },
   { label: 'Fijar abierto', type: 'checkbox', checked: !!ajustes.fijado, click: i => fijar(i.checked) },
   { label: 'Actualizar ahora', click: actualizar },
   ...(nueva ? [{ label: `Actualizar a la ${nueva.version}…`, click: instalarAct }] : []),
@@ -671,7 +672,9 @@ function pegarTokenGitHub() {
   if (!/^(github_pat_|ghp_)\S{8,}$/.test(t) || t.length < 20 || t.length > 255) return dialog.showMessageBox({ type: 'warning', message: 'El portapapeles no contiene un token de GitHub (empieza por github_pat_ o ghp_).' });
   if (!safeStorage.isEncryptionAvailable()) return dialog.showMessageBox({ type: 'warning', message: 'Este equipo no permite cifrar el token (safeStorage): no se guarda.' });
   try { fs.writeFileSync(GHF(), safeStorage.encryptString(t)); } catch (e) { log('github.bin ' + e.message); return; }
-  ghTok = t; ghEstado = 'pendiente'; clipboard.clear(); smMenu(); sincronizarMovil();
+  ghTok = t; ghEstado = 'pendiente'; clipboard.clear(); smMenu();
+  new Notification({ title: 'Gestor-Alarma', body: 'Token de GitHub guardado; sincronizando…' }).show();
+  sincronizarMovil().then(() => new Notification({ title: 'Gestor-Alarma', body: 'GitHub: ' + ghEstado }).show());
 }
 function quitarTokenGitHub() { try { fs.rmSync(GHF(), { force: true }); } catch {} ghTok = null; ghEstado = 'pendiente'; smMenu(); sincronizarMovil(); }
 async function sincronizarMovil() {
