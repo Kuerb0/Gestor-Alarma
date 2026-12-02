@@ -114,8 +114,10 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w .wa-f.perdida, #w .wa-f.sonando { border: 1px solid rgba(255,255,255,.16); }
 .wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-top: 4px; }
 .wa-rej:first-child { margin-top: 0; }
-#w .wa-c { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
+#w .wa-c { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
 #w .wa-c * { color: var(--ink); }
+#w .wa-c .wa-x { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; font-size: 13px; background: transparent; border: 0; opacity: .45; cursor: pointer; }
+#w .wa-c .wa-x:hover { opacity: 1; background: rgba(0,0,0,.18); }
 .wa-cg { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
 .wa-cg.corto { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
 .wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }

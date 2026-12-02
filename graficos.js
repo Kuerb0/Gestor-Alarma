@@ -260,10 +260,10 @@ function visiblesAlarmas(lista, o = {}, ahora = Date.now()) { // las que se ense
 }
 const textoAl = (a, f, formato) => f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato);
 const colorAl = (a, f) => f.fase === 'activa' ? Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms) : ''; // sonando y perdida las colorea el CSS
-// Tarjeta «Cuentas atrás» (como Nothing Agenda en el móvil): solo los eventos de Outlook en fase activa. Color de urgencia por días; con menos de 24 h la cifra es la cuenta atrás en vivo.
+// Tarjeta «Cuentas atrás» (como Nothing Agenda en el móvil): todas las alarmas en fase activa (menos cronómetros). Color de urgencia por días; con menos de 24 h la cifra es la cuenta atrás en vivo.
 const DIAS_S = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], MESES_S = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 const fechaCortaAl = ms => { const d = new Date(ms); return `${DIAS_S[d.getDay()]} ${d.getDate()} ${MESES_S[d.getMonth()]}`; }; // «MIÉ 9 DIC»
-const esTarjetaAl = (a, f) => a.origen === 'outlook' && f.fase === 'activa';
+const esTarjetaAl = (a, f) => a.tipo !== 'crono' && f.fase === 'activa'; // propias, Post-It y Outlook; crono, sonando y perdida van en fila
 function tarjetaAl(a, f, ahora, formato) { // lo que enseña la tarjeta: color y tinta, cifra grande, etiqueta («DÍAS» o vacía) y fecha
   const dias = Tiempo.diasHasta(a.objetivo, ahora), col = Tiempo.urgenciaDias(dias) || '#cfcfcf', vivo = f.ms < 864e5;
   const grande = vivo ? Tiempo.formatear(f.ms, false, formato) : dias <= 1 ? 'MAÑANA' : String(dias);
@@ -281,7 +281,7 @@ function htmlFilasAlarmas(lista, o = {}, ahora = Date.now(), formato = 'adaptati
   };
   const card = ({ a, f }) => {
     const t = tarjetaAl(a, f, ahora, formato);
-    return `<div class="wa-c" data-id="${esc(a.id)}" style="--cu:${t.col};--ink:${t.ink}" title="${esc(a.nombre)}"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span><span class="wa-cn">${esc(a.nombre)}</span><span class="wa-cf">${t.fecha}</span></div>`;
+    return `<div class="wa-c" data-id="${esc(a.id)}" style="--cu:${t.col};--ink:${t.ink}" title="${esc(a.nombre)}">${a.origen ? '' : `<button class="wa-x" data-id="${esc(a.id)}" aria-label="Borrar ${esc(a.nombre)}" title="Borrar">×</button>`}<span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span><span class="wa-cn">${esc(a.nombre)}</span><span class="wa-cf">${t.fecha}</span></div>`;
   };
   return conF.filter(x => !tarj.includes(x)).map(fila).join('') + (tarj.length ? `<div class="wa-rej">${tarj.map(card).join('')}</div>` : '') + (resto ? `<div class="wa-mas">+${resto} más</div>` : '');
 }

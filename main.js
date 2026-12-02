@@ -1176,17 +1176,17 @@ async function humo() {
   { const wa = widgets.get('alarmas');
     if (!wa) fallos.push('widget Alarmas: no se abre');
     else {
-      const filas = await n(wa, '.wa-f'); if (filas < 1) fallos.push('widget Alarmas: no pinta ninguna alarma (' + filas + ')');
+      const filas = await n(wa, '.wa-f, .wa-c'); if (filas < 1) fallos.push('widget Alarmas: no pinta ninguna alarma (' + filas + ')');
       if (!(await js(wa, `document.getElementById('w-c').textContent.includes('Reunión') && !!document.querySelector('.wa-x')`))) fallos.push('widget Alarmas: falta una alarma de los datos de humo o su ×');
       await captura('widget-alarmas', wa);
       await js(wa, `(t => { t.focus(); t.value = 'Prueba 25m'; t.dispatchEvent(new Event('input', { bubbles: true })); })(document.getElementById('wa-texto'))`); await esp(150);
       if (!/cuenta atrás/.test(await js(wa, `document.getElementById('wa-vista').textContent`))) fallos.push('widget Alarmas: sin vista previa al escribir');
       await js(wa, `document.getElementById('wa-texto').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`); await esp(600);
       if (!(await js(win, `window.alarmas.lista().then(l => l.some(a => a.nombre === 'Prueba' && a.tipo === 'cuenta'))`))) fallos.push('widget Alarmas: la alarma escrita no llega al motor');
-      if (!(await js(wa, `[...document.querySelectorAll('.wa-n')].some(e => e.textContent.startsWith('Prueba'))`))) fallos.push('widget Alarmas: no se actualiza tras crear');
+      if (!(await js(wa, `[...document.querySelectorAll('.wa-n, .wa-cn')].some(e => e.textContent.startsWith('Prueba'))`))) fallos.push('widget Alarmas: no se actualiza tras crear');
       if (await js(wa, `document.getElementById('wa-texto').value`) !== '' || !/Añadida/.test(await js(wa, `document.getElementById('wa-vista').textContent`))) fallos.push('widget Alarmas: no vacía el campo ni avisa «Añadida»');
-      await js(wa, `[...document.querySelectorAll('.wa-x')].find(b => b.closest('.wa-f').textContent.startsWith('Prueba')).click()`); await esp(500);
-      if (await js(wa, `[...document.querySelectorAll('.wa-n')].some(e => e.textContent.startsWith('Prueba'))`) || await js(win, `window.alarmas.lista().then(l => l.some(a => a.nombre === 'Prueba'))`)) fallos.push('widget Alarmas: la × no borra la alarma');
+      await js(wa, `[...document.querySelectorAll('.wa-x')].find(b => b.closest('.wa-f, .wa-c').textContent.includes('Prueba')).click()`); await esp(500);
+      if (await js(wa, `[...document.querySelectorAll('.wa-n, .wa-cn')].some(e => e.textContent.startsWith('Prueba'))`) || await js(win, `window.alarmas.lista().then(l => l.some(a => a.nombre === 'Prueba'))`)) fallos.push('widget Alarmas: la × no borra la alarma');
     }
     ponerWidget('alarmas', false); await esp(200); }
   console.log(fallos.length ? 'HUMO FALLA\n' + fallos.join('\n') : 'HUMO OK · capturas en ' + salida);
