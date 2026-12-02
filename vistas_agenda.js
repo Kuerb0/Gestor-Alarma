@@ -131,12 +131,12 @@
   const htmlSemanaHoras = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, 7, o);
   const htmlDias = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, nDias(o.ndias), o);
   // ---- Widget Alarmas: copia de «Nothing Agenda» (Store.kt isImportant). Su ÚNICA fuente es la agenda de Outlook: cuenta todo evento cuya etiqueta (minúsculas, sin tildes) CONTIENE «alarma» o «atencion».
-  const ETIQUETAS_IMPORTANTES = ['alarma', 'atencion'];
+  const ETIQUETAS_IMPORTANTES = ['alarma', 'atencion'], NUM_EVENTOS = [3, 5, 8], numEventos = n => NUM_EVENTOS.includes(n) ? n : 5; // cuántos eventos enseña el widget Alarmas
   const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const esImportanteEtiqueta = ev => [].concat((ev && ev.categorias) || (ev && ev.categoria) || []).some(c => ETIQUETAS_IMPORTANTES.some(k => sinTildes(c).includes(k)));
   // próximos eventos con etiqueta: sin terminar (los de hoy y los en curso entran), por inicio, hasta o.dias días (60) y como mucho o.n (3/5/8)
   function eventosAlarmas(r, ahora = new Date(), o = {}) {
-    const now = +ahora, n = [3, 5, 8].includes(o.n) ? o.n : 5, lim = now + (o.dias > 0 ? o.dias : 60) * 864e5;
+    const now = +ahora, n = numEventos(o.n), lim = now + (o.dias > 0 ? o.dias : 60) * 864e5;
     return lista(r).filter(e => e.f > now && e.i < lim && esImportanteEtiqueta(e)).slice(0, n);
   }
   // tarjeta «Cuentas atrás»: color por días, cifra («7» + DÍAS, MAÑANA, HOY), cuenta atrás en vivo con menos de 24 h y AHORA si está en curso; el de todo el día no cuenta horas
@@ -225,6 +225,6 @@
     if (m === 'semanah') return htmlSemanaHoras(r, o, ahora); if (m === 'dias') return htmlDias(r, o, ahora);
     return m === 'siguiente' ? htmlSiguiente(r, ahora) : m === 'cuenta' ? htmlCuentaAtras(r, etiquetas, ahora) : m === 'cuentas' ? htmlCuentasAtras(r, etiquetas, ahora, n) : m === 'proximos' ? htmlProximos(r, etiquetas, ahora, n) : htmlLibre(r, ahora);
   }
-  const API = { ETIQUETAS_IMPORTANTES, esImportanteEtiqueta, eventosAlarmas, tarjetaAlarma, firmaAlarmasEv, htmlAlarmasEv, ticAlarmasEv, MINIS, htmlMini, semanaISO, proxFestivo, infoParaguas, MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, nDias, textoRango, rangoHorario, duracion, lineasBanda, textoBanda, vivoDe, FESTIVOS, htmlAgendaModo };
+  const API = { ETIQUETAS_IMPORTANTES, NUM_EVENTOS, numEventos, esImportanteEtiqueta, eventosAlarmas, tarjetaAlarma, firmaAlarmasEv, htmlAlarmasEv, ticAlarmasEv, MINIS, htmlMini, semanaISO, proxFestivo, infoParaguas, MODOS, importante, urgencia, htmlSiguiente, htmlCuentaAtras, htmlCuentasAtras, htmlProximos, htmlLibre, htmlReloj, htmlAnio, htmlSemana, htmlMes, htmlCarga, htmlEtiquetas, htmlSemanaHoras, htmlDias, nDias, textoRango, rangoHorario, duracion, lineasBanda, textoBanda, vivoDe, FESTIVOS, htmlAgendaModo };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.VistasAg = API;
 })(typeof window !== 'undefined' ? window : globalThis);

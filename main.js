@@ -307,7 +307,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
-  if (tipo === 'alarmas') n.n = [3, 5, 8].includes(c.n) ? c.n : 5; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
+  if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n); // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); }
   { const d0 = tipo === 'agenda' ? 8 : 0, d1 = tipo === 'agenda' ? 20 : 24; if (tipo === 'tiempo' || tipo === 'agenda') { n.h0 = Number.isInteger(c.h0) ? Math.max(0, Math.min(22, c.h0)) : d0; n.h1 = Math.max(n.h0 + 2, Math.min(24, Number.isInteger(c.h1) ? c.h1 : d1)); } } // rango de horas editable: eje del gráfico del Tiempo / línea de tiempo de la Agenda
   return n;

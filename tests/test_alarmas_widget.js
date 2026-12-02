@@ -59,3 +59,8 @@ assert(V.importante({ categoria: 'Clase', categorias: ['Clase', 'Atención'] }, 
 assert(!V.importante({ categoria: 'Clase', categorias: ['Clase'] }, [{ nombre: 'Atención' }]), 'sin la etiqueta');
 assert(V.importante({ categoria: 'ATENCIÓN', categorias: ['ATENCIÓN', 'Social'] }, [{ nombre: 'Trabajo' }]), 'atención sin añadir nombres');
 assert(!V.importante({ categoria: 'Personal' }, [{ nombre: 'Trabajo' }]), 'sin etiqueta importante');
+
+// numEventos: única fuente de «cuántos eventos» (3/5/8; lo demás, 5)
+assert.deepStrictEqual(V.NUM_EVENTOS, [3, 5, 8]);
+assert([3, 5, 8].every(n => V.numEventos(n) === n) && [undefined, 4, 99, '3'].every(n => V.numEventos(n) === 5), 'numEventos');
+assert.strictEqual(V.eventosAlarmas({ agenda: Array.from({ length: 10 }, (_, k) => ({ titulo: 'e' + k, inicio: new Date(Date.now() + (k + 1) * 36e5).toISOString(), categoria: 'Alarma' })) }, new Date(), { n: 4 }).length, 5, 'n inválido = 5');
