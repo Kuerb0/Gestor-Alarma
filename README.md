@@ -30,6 +30,11 @@ Gestor-Alarma: panel lateral para Windows (Electron), fijo al **borde derecho** 
 
 Datos del panel en `%APPDATA%\panel`: `ajustes.json` y `panel.log`.
 
+## Tareas y notas con el móvil (Nothing Agenda)
+`sync_movil.js`: cada dispositivo escribe SOLO su fichero `nothing-<equipo>.json` en una carpeta de OneDrive (por defecto `%OneDrive%\NothingSync`, se crea sola si OneDrive está montado; bandeja → *Tareas y notas con el móvil* → *Elegir carpeta…* / desactivar) y lee los de los demás, así OneDrive nunca crea copias en conflicto. Cada 30 s y 2 s después de un cambio local. Formato v1: `{ v:1, equipo, t, tareas:[{id,texto,hecha,creada,mod}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }`, con `mod` en ms; por id gana el `mod` más reciente (un borrado también tiene `mod`). La app del móvil debe escribir `nothing-movil.json` con ese formato. Los borrados del PC se guardan en `%APPDATA%\panel\sync_movil.json`.
+
+**Fichas de Outlook (ATENCIÓN…)** arriba a la derecha: como «Cuentas atrás» de Nothing Agenda, tarjeta entera del color de urgencia por días de calendario (`Tiempo.urgenciaDias`: <2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul), cifra de puntos («N DÍAS», «MAÑANA»; hoy, la cuenta atrás en vivo), título y fecha.
+
 ## Crear eventos de Outlook (pestaña Agenda)
 Botón «＋ Evento» (o clic en la cabecera de un día, que lo deja elegido): escribe `Dentista mañana 10:00`, `viernes 20:00` o `20/11 09:30` y la vista previa muestra título y tramo. Elige duración (30 min · 1 h · 2 h · Todo el día; sin hora = todo el día), una etiqueta (las categorías de Outlook, con su color) y, si quieres, «+ lugar». Intro o «Añadir a Outlook» lo crea en el calendario predeterminado con aviso 15 min antes (sin aviso si es de todo el día); Esc cancela. Necesita Outlook clásico abierto (`outlook.ps1 -Crear`; con `-Ensayo` lo monta sin guardar nada).
 

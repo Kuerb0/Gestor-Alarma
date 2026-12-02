@@ -31,6 +31,8 @@ function dibujar(cont, texto) {
 if (window.api) window.api.on('tema', t => {
   if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { document.documentElement.style.setProperty('--acento', t.acento); pintar(); }
 });
+const urgencia = ms => ms < 36e5 ? '#d71921' : ms < 108e5 ? '#ff7a1a' : ms < 432e5 ? '#ffd21a' : ms < 864e5 ? '#2fbf71' : '#3d8bff'; // chip de color por lo que falta, como los días de «Próximos»
+const tinta = h => (.299 * parseInt(h.slice(1, 3), 16) + .587 * parseInt(h.slice(3, 5), 16) + .114 * parseInt(h.slice(5, 7), 16)) > 150 ? '#000' : '#fff'; // texto sobre el color de urgencia
 const hm = t => new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
 function pintar() {
@@ -42,19 +44,24 @@ function pintar() {
     let e = els.get(a.id);
     if (!e) {
       e = document.createElement('div');
-      e.innerHTML = '<div class="nom"></div><div class="hora"></div>';
+      e.innerHTML = '<div class="nom"></div><div class="hora"></div><div class="fec"></div>';
       els.set(a.id, e);
     }
     const f = Tiempo.fase(a, ahora);
     const col = a.color || colorAgenda(a), hayCol = COL.test(col);
-    const cls = 'tarjeta ' + (f.fase === 'sonando' ? 'sonando' : f.fase === 'perdida' ? 'perdida' : '') + (hayCol ? ' c' : '');
+    // eventos de Outlook (ATENCIÓN…): tarjeta como «Cuentas atrás» de Nothing Agenda: rellena con el color de urgencia por días, cifra, título y fecha
+    const cu = a.origen === 'outlook' && f.fase === 'activa', dias = cu ? Tiempo.diasHasta(a.objetivo, ahora) : 0, uc = cu ? Tiempo.urgenciaDias(dias) || '#cfcfcf' : null;
+    const cls = 'tarjeta ' + (f.fase === 'sonando' ? 'sonando' : f.fase === 'perdida' ? 'perdida' : '') + (cu ? ' cu' : hayCol ? ' c' : '');
+    if (cu) { e.style.setProperty('--cu', uc); e.style.setProperty('--ink', tinta(uc)); } else { e.style.removeProperty('--cu'); e.style.removeProperty('--ink'); }
+    e.querySelector('.fec').textContent = cu ? new Date(a.objetivo).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') + ' · ' + new Date(a.objetivo).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
     if (hayCol && e.style.getPropertyValue('--nc') !== col) e.style.setProperty('--nc', col); // borde y nombre con el color de su etiqueta
     if (e.className !== cls) e.className = cls;
-    dibujar(e.querySelector('.nom'), a.nombre.toUpperCase().slice(0, NOMBRE_MAX));
-    dibujar(e.querySelector('.hora'), f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato));
+    dibujar(e.querySelector('.nom'), a.nombre.toUpperCase().slice(0, cu ? NOMBRE_MAX * 2 : NOMBRE_MAX));
+    dibujar(e.querySelector('.hora'), cu && dias >= 1 ? (dias === 1 ? 'MAÑANA' : dias + ' DÍAS') : f.fase === 'perdida' ? 'PERDIDA' : f.fase === 'sonando' && f.ms === undefined ? '00:00' : Tiempo.formatear(f.ms, a.tipo === 'crono', formato)); // hoy: la cuenta atrás en vivo
     // cifras: blanco > 1 h → rojo a 0 (el cronómetro, blanco); sonando y perdida las colorea el CSS
     if (f.fase === 'activa') { const c = Tiempo.color(a.tipo === 'crono' ? Infinity : f.ms); if (e.style.getPropertyValue('--th') !== c) e.style.setProperty('--th', c); }
     else e.style.removeProperty('--th');
+    if (cu) { e.style.removeProperty('--th'); e.style.removeProperty('--u'); } else if (f.fase === 'activa' && a.tipo !== 'crono') e.style.setProperty('--u', urgencia(f.ms)); else e.style.removeProperty('--u');
     e.title = a.nombre + (a.tipo === 'crono' ? '' : ' · ' + hm(a.objetivo));
     if (f.suena && !a.silencioso) suena = true; // las de Post-It solo se ven: ya suenan en Post-It
     todos.push({ e, p: f.fase === 'sonando' ? 0 : f.fase === 'perdida' ? 1 : a.tipo === 'crono' ? 3 : 2, v: f.fase === 'activa' ? (a.tipo === 'crono' ? -a.inicio : f.ms) : a.objetivo });
@@ -94,7 +101,7 @@ function pintarAgenda(ahora) {
 function aplicarBurbujas(b) { // forma, tamaño y esquina como clases del body; cuántas fichas, cuántos cuadros y letras del nombre como variables
   if (!b) return;
   MAX = b.maxFichas; MAXQ = b.maxCuadros; NOMBRE_MAX = b.nombre;
-  document.body.className = ['f-' + b.forma, 't-' + b.tamano, b.esquina.startsWith('abajo') ? 'ab' : '', b.esquina.endsWith('izq') ? 'iz' : ''].filter(Boolean).join(' ');
+  document.body.className = ['f-' + b.forma, 't-' + b.tamano, b.esquina.startsWith('abajo') ? 'ab' : '', b.esquina.endsWith('izq') ? 'iz' : '', b.orientacion === 'horizontal' ? 'h' : ''].filter(Boolean).join(' ');
   pintar();
 }
 alarmas.burbujas().then(aplicarBurbujas);

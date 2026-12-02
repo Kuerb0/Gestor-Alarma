@@ -191,6 +191,9 @@
     min = Math.round(min); if (!(min > 0)) return { min: null, resto: t };
     return { min, resto: limpiar(quitar(t, x)) };
   }
-  const API = { parsear, extraerDuracion, formatear, color, fase, ordenar, validar, siguiente, etiquetaDias, SUENA_MS, VISIBLE_MS };
+  // Color de urgencia por días de calendario que faltan (0 = hoy), como «Nothing Agenda»: <2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul, más: null (gris)
+  const urgenciaDias = d => d < 2 ? '#d71921' : d < 5 ? '#ff7a1a' : d < 10 ? '#ffd21a' : d < 15 ? '#2fbf71' : d < 30 ? '#3d8bff' : null;
+  const diasHasta = (objetivo, ahora) => { const d0 = ms => { const d = new Date(ms); return +new Date(d.getFullYear(), d.getMonth(), d.getDate()); }; return Math.max(0, Math.round((d0(objetivo) - d0(ahora)) / 864e5)); };
+  const API = { urgenciaDias, diasHasta, parsear, extraerDuracion, formatear, color, fase, ordenar, validar, siguiente, etiquetaDias, SUENA_MS, VISIBLE_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Tiempo = API;
 })(typeof window !== 'undefined' ? window : globalThis);

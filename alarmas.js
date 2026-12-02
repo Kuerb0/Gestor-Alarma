@@ -129,7 +129,7 @@ async function exportarOutlook() {
 const burbujas = () => Burbujas.limpiar(ajustes.burbujas);
 function colocarOverlay() {
   const a = (HUMO ? screen.getAllDisplays().find(d => d.bounds.x < 0) || screen.getPrimaryDisplay() : screen.getPrimaryDisplay()).workArea; // en la prueba de humo: pantalla de la izquierda
-  const b = burbujas(), w = ANCHO[b.tamano] || W, h = Math.min(H, a.height - 24);
+  const b = burbujas(), hor = b.orientacion === 'horizontal', w = hor ? a.width - 24 : ANCHO[b.tamano] || W, h = hor ? Math.min(150, a.height - 24) : Math.min(H, a.height - 24); // horizontal: franja a lo ancho
   overlay.setBounds({ x: b.esquina.endsWith('izq') ? a.x + 12 : a.x + a.width - w - 12, y: b.esquina.startsWith('abajo') ? a.y + a.height - h - 12 : a.y + 12, width: w, height: h });
 }
 function crearOverlay() {

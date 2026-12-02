@@ -10,7 +10,9 @@
 html,body{margin:0;background:transparent;overflow:hidden;font-family:var(--font)}
 body{padding:6px 10px 8px}
 #lista{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
-.tarjeta{--th:var(--txt);position:relative;width:fit-content;box-sizing:border-box;padding:4px 17px 5px;border-radius:var(--r);text-align:center;background:var(--vidrio);border:1px solid var(--borde)}
+.tarjeta{--th:var(--txt);position:relative;width:fit-content;box-sizing:border-box;padding:7px 14px;border-radius:var(--r);text-align:left;display:flex;align-items:center;gap:10px;background:var(--vidrio);border:1px solid var(--borde)}
+.tarjeta::before{content:"";flex:none;width:4px;height:26px;border-radius:2px;background:var(--u,var(--txt2));order:-1} /* chip de urgencia, como el de «Próximos» */
+.tarjeta .hora{order:0}.tarjeta .nom{order:1}
 .nom{font-size:var(--nf);font-weight:600;letter-spacing:.14em;text-transform:uppercase;line-height:var(--nl);white-space:nowrap;color:var(--txt2)}
 .tarjeta.c .nom{color:var(--nc)} /* antes de .sonando y .perdida, que mandan */
 .hora{font-size:var(--hf);font-weight:700;line-height:var(--hl);white-space:nowrap;color:var(--th);font-variant-numeric:tabular-nums}
@@ -32,6 +34,16 @@ body{padding:6px 10px 8px}
 .cuadro .nom{font-size:var(--qnf);line-height:var(--qnl);max-width:100%;overflow:hidden;white-space:nowrap;color:var(--txt2)}
 .cuadro .hora{font-size:var(--qhf);line-height:var(--qhl);color:var(--bc)}
 #mas{display:none;margin-top:6px;float:right;color:var(--txt2);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:0 6px}
+/* horizontal: fichas en fila (como «Cuentas atrás»), cada una apilada y centrada; la más urgente junto a la esquina */
+.h #lista{flex-direction:row-reverse;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap}.h.iz #lista{flex-direction:row}
+.h .tarjeta{flex-direction:column;gap:2px;text-align:center;padding:7px 14px 8px}.h .tarjeta::before{width:24px;height:4px;order:-1}.h .tarjeta .nom{order:-1}.h .tarjeta::before{order:-2}
+.h #mas{float:none;margin:4px 0 0;text-align:right}.h.iz #mas{text-align:left}
+.h.ab #lista{flex-direction:row-reverse;align-items:flex-end;margin-top:auto}.h.ab.iz #lista{flex-direction:row}
+/* eventos de Outlook como «Cuentas atrás» de Nothing Agenda: tarjeta entera del color de urgencia (por días), cifra grande, título y fecha */
+.fec{display:none}
+.tarjeta.cu{flex-direction:column;align-items:flex-start;gap:2px;border-radius:16px;background:var(--cu);border-color:var(--cu);padding:8px 14px 9px}
+.tarjeta.cu::before{display:none}
+.tarjeta.cu .hora{order:0;color:var(--ink)}.tarjeta.cu .nom{order:1;color:var(--ink)}.tarjeta.cu .fec{order:2;display:block;font-size:var(--nf);line-height:var(--nl);color:var(--ink);opacity:.7;white-space:nowrap}
 /* aspecto de las burbujas (ajustes.burbujas): forma, tamaño y esquina como clases del body */
 .f-redondeada{--r:16px;--rq:14px}.f-cuadrada{--r:4px;--rq:3px}
 .t-pequeno{--pt:2px;--nf:9px;--nl:11px;--hf:20px;--hl:24px;--qw:100px;--qh:44px;--qnf:8px;--qnl:10px;--qhf:12px;--qhl:14px}

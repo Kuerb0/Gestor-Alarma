@@ -92,4 +92,9 @@ assert.strictEqual(ed('Taller viernes 17:00 1h30m').min, 90); assert.strictEqual
 assert.deepStrictEqual(ed('Examen 10:45'), { min: null, resto: 'Examen 10:45' }); assert.deepStrictEqual(ed('Cita 20/11 9:30'), { min: null, resto: 'Cita 20/11 9:30' });
 assert.strictEqual(ed('Sala3m').min, null); assert.strictEqual(ed('Reunión 0min').min, null); assert.strictEqual(ed('Clase 2h 10:00 30min').min, 30);
 
+const dd = (a, b) => T.diasHasta(+new Date(a), +new Date(b));
+assert.strictEqual(dd('2026-12-02T23:00', '2026-12-02T08:00'), 0); assert.strictEqual(dd('2026-12-03T00:30', '2026-12-02T23:00'), 1, 'días de calendario, no 24 h');
+assert.strictEqual(dd('2026-12-01T10:00', '2026-12-02T08:00'), 0, 'pasado = hoy');
+assert.deepStrictEqual([0, 1, 2, 4, 5, 9, 10, 14, 15, 29, 30].map(T.urgenciaDias), ['#d71921', '#d71921', '#ff7a1a', '#ff7a1a', '#ffd21a', '#ffd21a', '#2fbf71', '#2fbf71', '#3d8bff', '#3d8bff', null]);
+
 console.log('TEST OK');

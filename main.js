@@ -1,10 +1,11 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn, execFile } = require('child_process');
 const Act = require('./actualizar'); // versiones nuevas en GitHub Releases
 const Salida = require('./outlook_salida'), limpiar = c => c && Array.isArray(c.agenda) ? { ...c, agenda: Salida.sinCopiasAlarma(c.agenda) } : c; // sin las copias «Alarma» que el Gestor exportó
 const PosW = require('./posicion_widgets'); // posición/tamaño guardados de los widgets: la función pura que decide a dónde devolverlos
 const Ocultos = require('./ocultos'); // estado compartido «widgets escondidos» (Ctrl+Alt+J) con Consumo y Bancos: fichero %LOCALAPPDATA%\Kuerb0\widgets-ocultos.json
 const TemaFondo = require('./tema_fondo'); // tema de contraste automático de los widgets (mide el fondo del escritorio)
+const SM = require('./sync_movil'); // tareas y notas con la app del móvil por una carpeta de OneDrive
 const Alarmas = require('./alarmas'); // motor del antiguo Gestor-Alarmas (overlay, datos, Post-It/Outlook)
 
 const HUMO = process.argv.includes('--humo'); // prueba: userData temporal, datos inventados, captura y salir
@@ -529,6 +530,12 @@ const menu = () => Menu.buildFromTemplate([
   ...Alarmas.menuItems(),
   { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas || fichasNunca(), enabled: !fichasNunca(), click: i => ocultarFichas(i.checked) },
   { label: 'Alarmas arriba a la derecha', submenu: [['ver', 'Mostrar siempre'], ['ocultas', 'Ocultas al arrancar (salen al sonar)'], ['nunca', 'Desactivadas']].map(([m, l]) => ({ label: l, type: 'radio', checked: (ajustes.fichas || 'ver') === m, click: () => modoFichas(m) })) },
+  { label: 'Tareas y notas con el móvil', submenu: [
+    { label: smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
+    { label: 'Sincronizar ahora', enabled: !!smCarpeta(), click: sincronizarMovil },
+    { label: 'Elegir carpeta…', click: elegirCarpetaSync },
+    { label: 'Sincronización activa', type: 'checkbox', checked: ajustes.sincMovil !== false, click: i => { ajustes.sincMovil = i.checked ? undefined : false; guardarAjustes(); tray && tray.setContextMenu(menu()); if (i.checked) sincronizarMovil(); } },
+  ] },
   { label: 'Esconder widgets (Ctrl+Alt+J)', type: 'checkbox', checked: widgetsOcultos, click: i => ponerOcultos(i.checked) },
   { type: 'separator' },
   { label: silenciando() ? `No molestar · hasta las ${horaSilencio()}` : 'No molestar', submenu: [
@@ -632,15 +639,42 @@ ipcMain.handle('lugares:quitar', (_, clave) => {
 
 // ---- notas rápidas: una lista en %APPDATA%\panel\notas.json; cada cambio manda la lista entera
 const NOTAS = () => path.join(app.getPath('userData'), 'notas.json');
+const escribirJson = (f, d) => { fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f); };
+// ---- sincronización con el móvil: ver sync_movil.js. Los borrados (con su hora) se guardan en sync_movil.json; cada cambio local pone `mod` a lo tocado
+const SMF = () => path.join(app.getPath('userData'), 'sync_movil.json');
+let smEstado = null, smTimer = null;
+const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [] }; } catch { return { tareas: [], notas: [] }; } })());
+const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || (process.env.OneDrive ? path.join(process.env.OneDrive, 'NothingSync') : null);
+function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despues, smLeer()[tipo]); smLeer()[tipo] = r.borrados; try { escribirJson(SMF(), smLeer()); } catch (e) { log('sync_movil ' + e.message); } return r.lista; }
+const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
+function sincronizarMovil() {
+  const dir = smCarpeta(); if (!dir || HUMO) return;
+  try {
+    if (!fs.existsSync(dir) && fs.existsSync(path.dirname(dir))) fs.mkdirSync(dir); // la crea solo si existe la carpeta de arriba (OneDrive montado)
+    const rem = SM.leerRemotos(dir); if (!rem) return; // carpeta sin montar: no tocar nada
+    const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, limpiaNota] }, mio = {};
+    for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
+      const l0 = leer(), r = SM.fusionar(l0, e[k], rem.map(x => ({ items: x[k].map(limpia).filter(Boolean), borrados: x[k + '_borradas'] })));
+      if (JSON.stringify(r.lista) !== JSON.stringify(l0)) { escribirJson(f, r.lista); cache[k] = r.lista; enviar(k, r.lista); }
+      e[k] = r.borrados; mio[k] = r.lista; mio[k + '_borradas'] = r.borrados;
+    }
+    escribirJson(SMF(), e); SM.escribir(dir, mio);
+  } catch (err) { log('sync_movil ' + err.message); }
+}
+async function elegirCarpetaSync() {
+  const r = await dialog.showOpenDialog({ title: 'Carpeta de sincronización con el móvil (OneDrive)', properties: ['openDirectory', 'createDirectory'], defaultPath: smCarpeta() || undefined });
+  if (r.canceled || !r.filePaths[0]) return; ajustes.sincMovil = r.filePaths[0]; guardarAjustes(); sincronizarMovil(); tray && tray.setContextMenu(menu());
+}
+const limpiaNota = n => n && typeof n.id === 'string' && n.id && n.id.length <= 64 && typeof n.texto === 'string' ? { id: n.id, texto: n.texto.slice(0, 5000), creada: String(n.creada || '').slice(0, 40), ...(Number.isFinite(n.mod) ? { mod: n.mod } : {}) } : null;
 function leerNotas() {
-  try { const j = JSON.parse(fs.readFileSync(NOTAS(), 'utf8')); return Array.isArray(j) ? j.filter(n => n && typeof n.id === 'string' && typeof n.texto === 'string') : []; }
+  try { const j = JSON.parse(fs.readFileSync(NOTAS(), 'utf8')); return Array.isArray(j) ? j.map(limpiaNota).filter(Boolean) : []; }
   catch { return []; }
 }
 function guardarNotas(lista) {
   if (!Array.isArray(lista) || lista.length > 500) return { ok: false, motivo: 'lista no válida' };
   const limpias = lista.map(n => ({ id: String(n && n.id || '').slice(0, 64), texto: String(n && n.texto || '').slice(0, 5000), creada: String(n && n.creada || '').slice(0, 40) }));
   if (limpias.some(n => !n.id)) return { ok: false, motivo: 'nota no válida' };
-  try { fs.writeFileSync(NOTAS() + '.tmp', JSON.stringify(limpias)); fs.renameSync(NOTAS() + '.tmp', NOTAS()); return { ok: true }; }
+  try { escribirJson(NOTAS(), smRegistrar('notas', leerNotas(), limpias)); smPronto(); return { ok: true }; }
   catch (e) { log('notas ' + e.message); return { ok: false, motivo: 'error' }; }
 }
 ipcMain.handle('notas:leer', leerNotas);
@@ -651,18 +685,18 @@ ipcMain.handle('notas:anadir', (_, texto) => { // desde el widget de Notas: la n
   const l = leerNotas(); l.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString() });
   const r = guardarNotas(l); if (r.ok) enviar('notas', leerNotas()); return r;
 });
-// ---- tareas del widget Tareas: %APPDATA%\panel\tareas.json [{ id, texto, hecha, creada }] (solo del PC, no se sincronizan con el móvil)
+// ---- tareas del widget Tareas: %APPDATA%\panel\tareas.json [{ id, texto, hecha, creada }] (con `mod` para sincronizar con el móvil)
 const TAREAS = () => path.join(app.getPath('userData'), 'tareas.json');
-const limpiaTarea = t => t && typeof t.id === 'string' && t.id && typeof t.texto === 'string' && t.texto.trim() ? { id: t.id.slice(0, 64), texto: t.texto.trim().slice(0, 200), hecha: t.hecha === true, creada: String(t.creada || '').slice(0, 40) } : null;
+const limpiaTarea = t => t && typeof t.id === 'string' && t.id && typeof t.texto === 'string' && t.texto.trim() ? { id: t.id.slice(0, 64), texto: t.texto.trim().slice(0, 200), hecha: t.hecha === true, creada: String(t.creada || '').slice(0, 40), ...(Number.isFinite(t.mod) ? { mod: t.mod } : {}) } : null;
 function leerTareas() {
   try { const j = JSON.parse(fs.readFileSync(TAREAS(), 'utf8')); return Array.isArray(j) ? j.map(limpiaTarea).filter(Boolean).slice(0, 500) : []; }
   catch { return []; }
 }
 function cambiarTareas(f) { // f recibe la lista y devuelve la nueva (o un motivo de error en texto)
-  const n = f(leerTareas()); if (typeof n === 'string') return { ok: false, motivo: n };
-  try { fs.writeFileSync(TAREAS() + '.tmp', JSON.stringify(n)); fs.renameSync(TAREAS() + '.tmp', TAREAS()); }
+  const antes = leerTareas(), r = f(antes); if (typeof r === 'string') return { ok: false, motivo: r };
+  let n; try { n = smRegistrar('tareas', antes, r); escribirJson(TAREAS(), n); }
   catch (e) { log('tareas ' + e.message); return { ok: false, motivo: 'error' }; }
-  cache.tareas = n; enviar('tareas', n); return { ok: true };
+  cache.tareas = n; enviar('tareas', n); smPronto(); return { ok: true };
 }
 const textoTarea = t => typeof t === 'string' && t.trim() && t.trim().length <= 200 ? t.trim() : null;
 const idTarea = id => typeof id === 'string' && id.length <= 64;
@@ -740,6 +774,7 @@ app.whenReady().then(async () => {
   actualizar();
   setTimeout(() => buscar(false), 20e3); setInterval(() => buscar(false), 6 * 36e5);
   setInterval(leerCorreo, 6e4); setInterval(leerMeteo, 18e5);
+  sincronizarMovil(); setInterval(sincronizarMovil, 3e4);
 });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
