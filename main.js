@@ -667,12 +667,12 @@ const GHF = () => path.join(app.getPath('userData'), 'github.bin');
 let ghTok, ghEstado = 'pendiente', ghUlt = 0, smOcupado = false;
 function ghToken() { if (HUMO) return null; if (ghTok === undefined) { try { ghTok = safeStorage.decryptString(fs.readFileSync(GHF())) || null; } catch { ghTok = null; } } return ghTok; }
 const smMenu = () => tray && tray.setContextMenu(menu());
-function pegarTokenGitHub() {
-  const t = clipboard.readText().trim();
+async function pegarTokenGitHub() {
+  const t = String(await clipboard.readText() || '').trim(); // en Electron 45 readText puede devolver una promesa
   if (!/^(github_pat_|ghp_)\S{8,}$/.test(t) || t.length < 20 || t.length > 255) return dialog.showMessageBox({ type: 'warning', message: 'El portapapeles no contiene un token de GitHub (empieza por github_pat_ o ghp_).' });
   if (!safeStorage.isEncryptionAvailable()) return dialog.showMessageBox({ type: 'warning', message: 'Este equipo no permite cifrar el token (safeStorage): no se guarda.' });
   try { fs.writeFileSync(GHF(), safeStorage.encryptString(t)); } catch (e) { log('github.bin ' + e.message); return; }
-  ghTok = t; ghEstado = 'pendiente'; clipboard.clear(); smMenu();
+  ghTok = t; ghEstado = 'pendiente'; try { await clipboard.clear(); } catch {} smMenu();
   new Notification({ title: 'Gestor-Alarma', body: 'Token de GitHub guardado; sincronizando…' }).show();
   sincronizarMovil().then(() => new Notification({ title: 'Gestor-Alarma', body: 'GitHub: ' + ghEstado }).show());
 }
