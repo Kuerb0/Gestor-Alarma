@@ -294,7 +294,7 @@ const WMIN = { ancho: 160, alto: 80 }, WMAX = 1400; // límites del tamaño a ma
 const gw = id => (ajustes.widgets && ajustes.widgets[id]) || {};
 const ponGw = (id, v) => { ajustes.widgets = { ...ajustes.widgets, [id]: { ...gw(id), ...v } }; };
 // Tema de contraste (ajustes.widgets.<id>.tema): auto | claro | oscuro | claroscuro | velado | contraste. En 'auto', medirFondo() mide el escritorio detrás del widget y decide (temaEf: id -> último tema efectivo).
-const TEMAS = ['auto', 'claro', 'oscuro', 'claroscuro', 'velado', 'contraste'], temaEf = new Map(), medirT = new Map();
+const TEMAS = ['auto', 'claro', 'oscuro', 'claroscuro', 'velado', 'contraste'], temaEf = new Map(), medirT = new Map(), medido = new Map(); // medido: id -> bounds donde se midió el fondo por última vez
 const temaDe = id => TEMAS.includes(gw(id).tema) ? gw(id).tema : 'auto';
 const efectivoDe = id => { const t = temaDe(id); return t === 'auto' ? temaEf.get(id) || 'claroscuro' : t; }; // sin medir todavía: claroscuro, el más seguro
 const enviarTemaW = id => { const w = widgets.get(id); w && !w.isDestroyed() && w.webContents.send('widget:tema', { tema: temaDe(id), efectivo: efectivoDe(id) }); };
@@ -372,7 +372,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   if (!v) {
     if (!w0) return; ponGw(id, { abierto: false }); guardarAjustes(); widgets.delete(id); if (!w0.isDestroyed()) w0.destroy();
     if (id !== tipoDe(id)) { const { [id]: _, ...resto } = ajustes.widgets; ajustes.widgets = resto; guardarAjustes(); } // las copias no dejan rastro; el primero de cada tipo recuerda posición y ajustes
-    clearTimeout(medirT.get(id)); medirT.delete(id); temaEf.delete(id);
+    clearTimeout(medirT.get(id)); medirT.delete(id); temaEf.delete(id); medido.delete(id);
     pintarWidgets(); vigilarSistema(); return;
   }
   if (w0 && !w0.isDestroyed()) return;
@@ -406,7 +406,7 @@ ipcMain.on('widget:estilo', (e, est) => { const id = idWidget(e.sender); if (!id
 ipcMain.on('widget:tema', (e, t) => {
   const id = idWidget(e.sender); if (!id || !TEMAS.includes(t)) return;
   ponGw(id, { tema: t }); guardarAjustes(); enviarTemaW(id); pintarWidgets();
-  if (t === 'auto') medirLuego(id, 150); // al volver a automático, se mide ya
+  if (t === 'auto') medirLuego(id, 150, true); // al volver a automático, se mide ya
 });
 ipcMain.on('widget:cfg', (e, c) => {
   const id = idWidget(e.sender); if (!id || !c || typeof c !== 'object') return;
@@ -451,10 +451,11 @@ ipcMain.on('widget:alto', (e, h) => { // el widget mide su contenido; la ventana
 // el tamaño (600 ms de calma), y cada 5 min (escalonados). No en pantalla completa ni en la prueba de humo. Si algo falla: claroscuro, el tema que se lee sobre cualquier fondo.
 const pausaMs = ms => new Promise(r => setTimeout(r, ms));
 let midiendo = Promise.resolve(); // las mediciones van de una en una (comparten la captura de pantalla y la opacidad de las ventanas)
-function medirLuego(id, ms = 600) { // debounce por widget; solo los que están en automático
+const cercano = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 8);
+function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo los que están en automático. Medir apaga el widget un instante (parpadeo): si no se movió respecto a la última medida, se salta (salvo `forzar`)
   clearTimeout(medirT.get(id));
   if (HUMO || widgetsOcultos || temaDe(id) !== 'auto') { medirT.delete(id); return; } // escondidos no se miden (medir los enseñaría un instante)
-  medirT.set(id, setTimeout(() => { medirT.delete(id); midiendo = midiendo.then(() => medirFondo(id)).catch(e => log('tema: ' + (e && e.message || e))); }, ms));
+  medirT.set(id, setTimeout(() => { medirT.delete(id); const w = widgets.get(id), m = medido.get(id); if (!forzar && m && w && !w.isDestroyed() && cercano(m, w.getBounds())) return; midiendo = midiendo.then(() => medirFondo(id)).catch(e => log('tema: ' + (e && e.message || e))); }, ms));
 }
 async function medirFondo(id) {
   const w = widgets.get(id);
@@ -462,7 +463,7 @@ async function medirFondo(id) {
   let tema = 'claroscuro', opacidad = w.getOpacity();
   try {
     w.setOpacity(0); await pausaMs(120); // da tiempo a que el escritorio se repinte sin el widget
-    const b = w.getBounds(), d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
+    const b = w.getBounds(); medido.set(id, b); const d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
     const fuentes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
     const f = fuentes.find(s => s.display_id === String(d.id)) || (fuentes.length === pantallas.length ? fuentes[pantallas.findIndex(x => x.id === d.id)] : null) || (fuentes.length === 1 ? fuentes[0] : null);
     if (!f || f.thumbnail.isEmpty()) throw new Error('sin captura de la pantalla ' + d.id);
@@ -478,8 +479,8 @@ async function medirFondo(id) {
   const antes = temaEf.get(id); temaEf.set(id, tema); enviarTemaW(id);
   if (antes !== tema) { log('tema de «' + id + '»: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
 }
-function medirTodos() { [...widgets.keys()].filter(id => temaDe(id) === 'auto').forEach((id, i) => medirLuego(id, 1000 + i * 8000)); } // cada 5 min, uno cada 8 s
-setInterval(medirTodos, 3e5);
+function medirTodos() { [...widgets.keys()].filter(id => temaDe(id) === 'auto').forEach((id, i) => medirLuego(id, 1000 + i * 8000, true)); } // cada 30 min (por si cambia el fondo de pantalla), uno cada 8 s
+setInterval(medirTodos, 18e5);
 
 // ---- actualización: pastilla en el panel y entradas en la bandeja; en pantalla completa no se enseña nada nuevo
 let nueva = null, estAct = 'disponible', msgAct = '', ocupado = false;

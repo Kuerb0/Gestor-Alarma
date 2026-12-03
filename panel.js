@@ -522,7 +522,7 @@ $('pp-lista').addEventListener('click', e => {
 api.on('portapapeles', l => { porta = l; pintaPorta(); }); // llega lo que trae la sincronización con el móvil
 
 // ---- sistema
-const pintaSistema = () => { $('sistema').innerHTML = htmlSistema(sis, bateria); pintaWidgets(); };
+const pintaSistema = () => { morph($('sistema'), htmlSistema(sis, bateria)); pintaWidgets(); };
 // ---- pestaña Widgets: galería con vista previa en vivo; la estructura se crea una vez y solo se refrescan las vistas y los «en el escritorio»
 let wCfgs = []; // [{ tipo, cfg }] de cada widget abierto
 setInterval(() => { const g = $('widgets-g'); if (g && !$('p-widgets').hidden) g.querySelectorAll('.wa-lista').forEach(l => VistasAg.ticAlarmasEv(l, correo, { n: 5 }, new Date())); }, 1000); // las cuentas atrás de la vista previa de Alarmas avanzan
@@ -539,7 +539,7 @@ function pintaWidgets() {
     const v = WVARIANTES[i], ancho = WANCHO[v.tipo][v.cfg.tam] * (v.cfg.que === 'siguiente2' ? 2 : 1), el = b.firstElementChild, n = wN(v), cfg = { ...v.cfg, uid: 'v' + i };
     const abierto = wCfgs.find(w => w.tipo === v.tipo && Object.keys(v.cfg).every(k => w.cfg[k] === v.cfg[k])); el.dataset.tema = abierto && abierto.tema || 'claroscuro'; // vista previa con el tema del widget si está abierto; si no, claroscuro (se lee sobre cualquier fondo)
     el.style.setProperty('width', ancho + 'px'); el.style.setProperty('zoom', Math.min(1, dispo / ancho));
-    el.innerHTML = v.tipo === 'alarmas' ? VistasAg.htmlAlarmasEv(correo, cfg, new Date()) : v.tipo === 'mini' ? VistasAg.htmlMini(v.cfg.que, { correo, meteo, ciudad: ciudadSel, tareas, etiquetas: etiqAg, leido: correo && correo.leido }, new Date()) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tareas' ? htmlTareas(tareas, cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
+    morph(el, v.tipo === 'alarmas' ? VistasAg.htmlAlarmasEv(correo, cfg, new Date()) : v.tipo === 'mini' ? VistasAg.htmlMini(v.cfg.que, { correo, meteo, ciudad: ciudadSel, tareas, etiquetas: etiqAg, leido: correo && correo.leido }, new Date()) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tareas' ? htmlTareas(tareas, cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>');
     colorea(el); b.setAttribute('aria-pressed', n > 0); b.lastElementChild.textContent = n ? (n > 1 ? n + ' en el escritorio' : 'En el escritorio') + ' · pulsa para añadir otro' : 'Pulsa para añadirlo al escritorio';
   });
 }

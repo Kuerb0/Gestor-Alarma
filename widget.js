@@ -6,22 +6,22 @@ try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('mini', tipo === 'mini'); document.getElementById('w').classList.add('t-' + tipo);
 document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'alarmas');
 function pinta() {
-  if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; $('w-c').innerHTML = o.html; }
-  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, Math.max(0, maxDiaAg(correo) - (cfg.modo === 'semanah' ? 6 : cfg.modo === 'dias' ? VistasAg.nDias(cfg.ndias) - 1 : 0))); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel, vivo: true }, etiq, new Date()); if (h !== ultH) { ultH = h; $('w-c').innerHTML = h; colorea($('w-c')); } } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
+  if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; morph($('w-c'), o.html); }
+  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, Math.max(0, maxDiaAg(correo) - (cfg.modo === 'semanah' ? 6 : cfg.modo === 'dias' ? VistasAg.nDias(cfg.ndias) - 1 : 0))); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel, vivo: true }, etiq, new Date()); if (h !== ultH) { ultH = h; morph($('w-c'), h); colorea($('w-c')); } } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
   else if (tipo === 'mini') { // cuadrado de una cifra; con el campo del «+» en uso no se repinta (conserva texto y foco)
     if ($('mini-texto')) return;
     const h = VistasAg.htmlMini(cfg.que, { correo, meteo, ciudad: cfg.ciudad || ciudadSel, tareas, etiquetas: etiq, leido: correo && correo.leido, abre: miniAbre }, new Date());
-    if (h !== ultH) { ultH = h; $('w-c').innerHTML = h; if (miniAbre) { const t = $('mini-texto'); t && t.focus(); } }
+    if (h !== ultH) { ultH = h; morph($('w-c'), h); if (miniAbre) { const t = $('mini-texto'); t && t.focus(); } }
   }
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'tareas') pintaTareasW();
   else if (tipo === 'alarmas') pintaAlarmasW();
-  else $('w-c').innerHTML = sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>';
+  else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>');
 }
 function pintaNotasW() { // si se está escribiendo una nota, solo se repinta la lista (el cuadro conserva texto y foco)
   const t = $('wn-texto'), l = $('w-c').querySelector('.wn-lista');
   if (t && l && cfg.nueva !== false && (t.value || document.activeElement === t)) { const tmp = document.createElement('div'); tmp.innerHTML = htmlNotas(notas, cfg); l.replaceWith(tmp.querySelector('.wn-lista')); return; }
-  $('w-c').innerHTML = htmlNotas(notas, cfg);
+  morph($('w-c'), htmlNotas(notas, cfg));
 }
 function pintaTareasW() { // como en Notas: con el campo en uso o una edición en línea, el campo no se toca (la lista tampoco mientras se edita)
   const t = $('wt-texto'), l = $('w-c').querySelector('.wt-lista'), ed = $('wt-edit');
@@ -30,13 +30,13 @@ function pintaTareasW() { // como en Notas: con el campo en uso o una edición e
     $('w-c').querySelector('.wt-cab').replaceWith(tmp.querySelector('.wt-cab'));
     if (!ed) l.replaceWith(tmp.querySelector('.wt-lista')); return;
   }
-  $('w-c').innerHTML = htmlTareas(tareas, cfg);
+  morph($('w-c'), htmlTareas(tareas, cfg));
 }
 // Alarmas = eventos de Outlook con etiqueta alarma/atención (como el móvil): tarjetas «Cuentas atrás»; el reloj repinta solo si cambian los eventos visibles y, si no, actualiza cifra y color en su sitio
 const optsAl = () => ({ n: cfg.n });
 function pintaAlarmasW() {
   const ahora = new Date(); firmaAl = VistasAg.firmaAlarmasEv(correo, optsAl(), ahora);
-  $('w-c').innerHTML = VistasAg.htmlAlarmasEv(correo, optsAl(), ahora);
+  morph($('w-c'), VistasAg.htmlAlarmasEv(correo, optsAl(), ahora));
 }
 function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola

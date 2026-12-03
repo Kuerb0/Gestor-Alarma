@@ -39,6 +39,8 @@ Datos del panel en `%APPDATA%\panel`: `ajustes.json` y `panel.log`.
 
 **Transporte carpeta (OneDrive):** solo se usa SIN token de GitHub (por defecto `%OneDrive%\NothingSync`, se crea sola si OneDrive está montado; bandeja → *Elegir carpeta…* / desactivar). Con token guardado queda desactivada para no sincronizar dos veces.
 
+**Repintado sin parpadeo (1.20):** los widgets y la galería repintan con `morph()` (`graficos.js`), que solo toca los nodos que cambian (conserva hover, foco, scroll y las transiciones). La medida del tema automático apaga el widget un instante, así que se salta si no se movió respecto a la última medida (más de 8 px) y la medida periódica es cada 30 min (antes 5).
+
 **Fichas de Outlook (ATENCIÓN…)** arriba a la derecha: como «Cuentas atrás» de Nothing Agenda, tarjeta entera del color de urgencia por días de calendario (`Tiempo.urgenciaDias`: <2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul), cifra de puntos («N DÍAS», «MAÑANA»; hoy, la cuenta atrás en vivo), título y fecha.
 
 ## Crear eventos de Outlook (pestaña Agenda)

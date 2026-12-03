@@ -1,6 +1,22 @@
 // Gráficos compartidos: los usan el panel (pestañas Tiempo y Sistema) y los widgets del escritorio (widget.js). Solo devuelven HTML.
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const W = 340, PX = 16, IY = 17, GT = 58, GB = 112, BY = 126, GH = 150; // ancho del gráfico (viewBox; se escala al ancho útil), margen lateral, y de iconos / máx / mín / base de la lluvia, alto
+// Pone `html` dentro de `el` tocando solo los nodos que cambian (no se pierde hover, foco ni scroll, las transiciones CSS continúan y no hay parpadeo al repintar).
+function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphHijos(el, t.content); }
+function morphHijos(a, b) {
+  const A = [...a.childNodes], B = [...b.childNodes];
+  B.forEach((nb, i) => {
+    const na = A[i];
+    if (!na) a.appendChild(nb);
+    else if (na.nodeName !== nb.nodeName) a.replaceChild(nb, na);
+    else if (nb.nodeType === 1) {
+      for (const at of [...na.attributes]) if (!nb.hasAttribute(at.name)) na.removeAttribute(at.name);
+      for (const at of nb.attributes) if (na.getAttribute(at.name) !== at.value) na.setAttribute(at.name, at.value);
+      morphHijos(na, nb);
+    } else if (na.nodeValue !== nb.nodeValue) na.nodeValue = nb.nodeValue;
+  });
+  A.slice(B.length).forEach(n => n.remove());
+}
 const clamp = (y, a, b) => Math.max(a, Math.min(b, y));
 // Rango de horas editable (`o.h0`–`o.h1`, enteros 0–24, al menos 2 h): por defecto (a, b). El gráfico del Tiempo y la Agenda por horas lo usan.
 const rangoH = (o, a, b) => { const h0 = Number.isInteger(o.h0) ? clamp(o.h0, 0, 22) : a; return [h0, clamp(Number.isInteger(o.h1) ? o.h1 : b, h0 + 2, 24)]; };
