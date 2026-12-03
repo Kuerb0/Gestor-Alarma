@@ -76,11 +76,3 @@ const http = require('http');
   r = await S.leerRemotosGitHub({ ...base, yo: 'PC' }); assert.deepStrictEqual(r, { ok: false, estado: 'Sin conexión' });
   console.log('test_sync_movil OK');
 })().catch(e => { console.error(e); process.exit(1); });
-
-// ---- portapapeles viaja en el mismo fichero: se sanea y se fusiona igual que las notas
-{
-  const r = S.sanearRemoto({ v: 1, portapapeles: [{ id: 'p', texto: 'https://x.es', mod: 5 }, { texto: 'sin id' }], portapapeles_borradas: [{ id: 'q', mod: 6 }] });
-  assert.strictEqual(r.portapapeles.length, 1); assert.strictEqual(r.portapapeles_borradas.length, 1);
-  const f = S.fusionar([{ id: 'q', texto: 'viejo', mod: 1 }], [], [{ items: r.portapapeles, borrados: r.portapapeles_borradas }]);
-  assert.deepStrictEqual(f.lista.map(x => x.id), ['p']); // el borrado del móvil (mod 6) gana al elemento local (mod 1)
-}

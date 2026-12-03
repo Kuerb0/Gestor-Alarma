@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'portapapeles', 'tareas', 'widget:tema'];
+const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'widget:tema'];
 contextBridge.exposeInMainWorld('api', {
   on: (canal, fn) => { if (CANALES.includes(canal)) ipcRenderer.on(canal, (_, d) => fn(d)); },
   abrirCorreo: id => ipcRenderer.send('abrir-correo', id),
@@ -14,11 +14,6 @@ contextBridge.exposeInMainWorld('api', {
   notasLeer: () => ipcRenderer.invoke('notas:leer'),
   notasAnadir: t => ipcRenderer.invoke('notas:anadir', t),
   notasGuardar: lista => ipcRenderer.invoke('notas:guardar', lista),
-  portaLeer: () => ipcRenderer.invoke('portapapeles:leer'),
-  portaGuardar: l => ipcRenderer.invoke('portapapeles:guardar', l),
-  portaCopiar: t => ipcRenderer.invoke('portapapeles:copiar', t),
-  portaPegar: () => ipcRenderer.invoke('portapapeles:pegar'),
-  portaAbrir: u => ipcRenderer.invoke('portapapeles:abrir', u),
   tareasLeer: () => ipcRenderer.invoke('tareas:leer'),
   tareasAnadir: t => ipcRenderer.invoke('tareas:anadir', t),
   tareasAlternar: id => ipcRenderer.invoke('tareas:alternar', id),

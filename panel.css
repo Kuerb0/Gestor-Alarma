@@ -412,4 +412,3 @@ select.campo option { background: #111; color: #fff; }
 #mini-texto { position: absolute; left: 5cqmin; right: 5cqmin; bottom: 5cqmin; width: auto; font-size: 11px; padding: 4px 8px; }
 .mini-tarea .wt-f.mini-tf { border: 0; padding: 0 6px; gap: 6px; align-items: flex-start; max-width: 100%; }
 .mini-tx { font-size: max(10px, 11cqmin); font-weight: 600; line-height: 1.25; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.nota a { color: var(--ac, #6cb4ff); text-decoration: underline; }
