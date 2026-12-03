@@ -53,6 +53,7 @@ function ir(n, foco = true) {
   if (n === 'alarmas' && foco) $('al-rapido').focus();
   if (n === 'widgets') queueMicrotask(pintaWidgets); else $('widgets-g').replaceChildren(); // fuera de la pestaña no queda nada (evita ids y gráficos duplicados)
   if (n === 'uso') queueMicrotask(() => usoCargar(false));
+  if (n === 'porta') queueMicrotask(portaCargar);
   if (n === 'notas') queueMicrotask(notasCargar); // tras cargar el script: `notas` ya existe
 }
 // ---- pestaña Uso: reglas y categorías (el gráfico va en #uso-graficos)
@@ -494,6 +495,31 @@ $('nt-lista').addEventListener('click', e => {
   }
   pintaNotas();
 });
+
+// ---- portapapeles: textos, enlaces y listas para copiar; sincroniza con el móvil como las notas (main los guarda en portapapeles.json)
+let porta = null, portaBorrar = null, portaT = 0, portaCopiado = null;
+const urlsEn = t => t.split(/(https?:\/\/[^\s<>"]+)/g).map((p, i) => i % 2 ? `<a href="#" data-url="${esc(p)}">${esc(p)}</a>` : esc(p)).join(''); // enlaces pulsables; el resto, escapado
+async function portaCargar() { if (!porta) { try { porta = await api.portaLeer(); } catch { porta = []; } } pintaPorta(); }
+function portaGuardar() { const fallo = () => evAviso('No se pudo guardar el portapapeles'); api.portaGuardar(porta).then(r => { if (!r || !r.ok) fallo(); }).catch(fallo); }
+function pintaPorta() {
+  if (!porta) return;
+  $('pp-n').textContent = porta.length ? '· ' + porta.length : '';
+  $('pp-lista').innerHTML = porta.length ? porta.map(n => `<article class="nota" data-id="${esc(n.id)}"><p>${urlsEn(n.texto)}</p><footer><time>${esc(fechaNota(n.creada))}</time><span class="acciones"><button class="btn-sec" data-act="copiar">${portaCopiado === n.id ? '¡Copiado!' : 'Copiar'}</button><button class="btn-sec${portaBorrar === n.id ? ' peligro' : ''}" data-act="borrar">${portaBorrar === n.id ? '¿Borrar?' : 'Borrar'}</button></span></footer></article>`).join('') : '<div class="vacio">Nada guardado todavía</div>';
+}
+function portaAnadir(texto) { texto = String(texto || '').trim(); if (!texto || !porta) return false; porta.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString() }); portaGuardar(); pintaPorta(); return true; }
+$('pp-form').addEventListener('submit', e => { e.preventDefault(); if (portaAnadir($('pp-texto').value)) $('pp-texto').value = ''; });
+$('pp-texto').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('pp-form').requestSubmit(); } });
+$('pp-pegar').onclick = async () => { if (!portaAnadir(await api.portaPegar())) evAviso('El portapapeles está vacío'); };
+$('pp-lista').addEventListener('click', e => {
+  const a = e.target.closest('a[data-url]'); if (a) { e.preventDefault(); api.portaAbrir(a.dataset.url); return; }
+  const art = e.target.closest('.nota'), b = e.target.closest('button[data-act]'); if (!art || !b || !porta) return;
+  const n = porta.find(x => x.id === art.dataset.id); if (!n) return;
+  if (b.dataset.act === 'copiar') { api.portaCopiar(n.texto); portaCopiado = n.id; setTimeout(() => { portaCopiado = null; pintaPorta(); }, 1500); }
+  else if (portaBorrar !== n.id) { portaBorrar = n.id; clearTimeout(portaT); portaT = setTimeout(() => { portaBorrar = null; pintaPorta(); }, 3000); } // borrar: dos pulsaciones
+  else { clearTimeout(portaT); portaBorrar = null; porta = porta.filter(x => x.id !== n.id); portaGuardar(); }
+  pintaPorta();
+});
+api.on('portapapeles', l => { porta = l; pintaPorta(); }); // llega lo que trae la sincronización con el móvil
 
 // ---- sistema
 const pintaSistema = () => { $('sistema').innerHTML = htmlSistema(sis, bateria); pintaWidgets(); };
