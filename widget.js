@@ -33,7 +33,7 @@ function pintaTareasW() { // como en Notas: con el campo en uso o una edición e
   morph($('w-c'), htmlTareas(tareas, cfg));
 }
 // Alarmas = eventos de Outlook con etiqueta alarma/atención (como el móvil): tarjetas «Cuentas atrás»; el reloj repinta solo si cambian los eventos visibles y, si no, actualiza cifra y color en su sitio
-const optsAl = () => ({ n: cfg.n });
+const optsAl = () => ({ n: cfg.n, todos: $('w').classList.contains('fijo') }); // con alto a mano se pintan hasta 30 y se desplaza (rueda); en automático, solo n
 function pintaAlarmasW() {
   const ahora = new Date(); firmaAl = VistasAg.firmaAlarmasEv(correo, optsAl(), ahora);
   morph($('w-c'), VistasAg.htmlAlarmasEv(correo, optsAl(), ahora));

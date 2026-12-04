@@ -82,6 +82,11 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo { height: calc(100vh - 20px); display: flex; flex-direction: column; overflow: hidden; } /* lo que no cabe se desplaza dentro del cuadro, sin pisar el borde */
 #w.fijo #w-c { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 #w.fijo #w-c::-webkit-scrollbar { display: none; }
+/* Notas y Tareas con alto a mano: cabecera y campo «Añadir» quietos y solo la lista se desplaza (sin tope de alto propio ni doble scroll) */
+#w.fijo.t-notas #w-c, #w.fijo.t-tareas #w-c { display: flex; flex-direction: column; overflow: hidden; }
+#w.fijo.t-notas #w-c > :not(.wn-lista), #w.fijo.t-tareas #w-c > :not(.wt-lista) { flex: none; }
+#w.fijo .wn-lista, #w.fijo .wt-lista { flex: 1; min-height: 0; max-height: none; scrollbar-width: none; }
+#w.fijo .wn-lista::-webkit-scrollbar, #w.fijo .wt-lista::-webkit-scrollbar { display: none; }
 #wn-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
 /* nothing (por defecto): negro casi puro, borde 1 px #222, tarjetas planas #111 y acento rojo. Con el tema «oscuro» (texto oscuro) pasa a blanco para que se lea */
 #w[data-estilo=nothing] { border-radius: 24px; --wfondo: rgba(0,0,0,.88); --wborde: #222; --vidrio: #111; --vidrio-h: #1c1c1c; --b1: #333; --b2: #222; --brillo: transparent; --sombra: transparent; background: var(--wfondo); box-shadow: inset 0 0 0 1px var(--wborde); }
@@ -107,10 +112,12 @@ body { padding: 10px; height: auto; overflow: hidden; }
 
 /* Alarmas, tono Nothing: filas negras con borde fino y cifra de puntos; eventos de Outlook como tarjetas «Cuentas atrás» del móvil (fondo = color de urgencia por días, texto = tinta) */
 /* widget Alarmas: tarjetas «Cuentas atrás» de los eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js) */
-.wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin-top: 4px; }
+.wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: 1fr; gap: 6px; margin-top: 4px; }
 .wa-rej:first-child { margin-top: 0; }
 #w .wa-c { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
 #w .wa-c * { color: var(--ink); }
+#w .wa-o { border-radius: 50%; align-items: center; justify-content: center; text-align: center; padding: 12px 22px; } /* social de todo el día (cumpleaños): óvalo que ocupa la misma celda que un rectángulo */
+#w .wa-o .wa-cf { margin-top: 0; padding-top: 4px; }
 .wa-cg { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
 .wa-cg.corto { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
 .wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }

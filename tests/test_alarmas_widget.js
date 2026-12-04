@@ -60,7 +60,15 @@ assert(!V.importante({ categoria: 'Clase', categorias: ['Clase'] }, [{ nombre: '
 assert(V.importante({ categoria: 'ATENCIÓN', categorias: ['ATENCIÓN', 'Social'] }, [{ nombre: 'Trabajo' }]), 'atención sin añadir nombres');
 assert(!V.importante({ categoria: 'Personal' }, [{ nombre: 'Trabajo' }]), 'sin etiqueta importante');
 
+assert.strictEqual(V.eventosAlarmas({ agenda: Array.from({ length: 12 }, (_, k) => ({ titulo: 'e' + k, inicio: new Date(Date.now() + (k + 1) * 36e5).toISOString(), categoria: 'Alarma' })) }, new Date(), { n: 3, todos: true }).length, 12, 'todos: sin límite de n (scroll)');
 // numEventos: única fuente de «cuántos eventos» (3/5/8; lo demás, 5)
 assert.deepStrictEqual(V.NUM_EVENTOS, [3, 5, 8]);
 assert([3, 5, 8].every(n => V.numEventos(n) === n) && [undefined, 4, 99, '3'].every(n => V.numEventos(n) === 5), 'numEventos');
 assert.strictEqual(V.eventosAlarmas({ agenda: Array.from({ length: 10 }, (_, k) => ({ titulo: 'e' + k, inicio: new Date(Date.now() + (k + 1) * 36e5).toISOString(), categoria: 'Alarma' })) }, new Date(), { n: 4 }).length, 5, 'n inválido = 5');
+
+// social + todo el día (cumpleaños): entra al widget y se dibuja redondo (wa-o); social con hora o todo el día de otra etiqueta, no
+const cumple = E('Cumple <i>', new Date(2026, 11, 10).getTime(), new Date(2026, 11, 11).getTime(), 'Social', { todoDia: true });
+assert(V.esSocialTodoDia(cumple) && !V.esSocialTodoDia(E('Cena', now + d, null, 'Social')) && !V.esSocialTodoDia({ ...cumple, categoria: 'Clase' }), 'esSocialTodoDia');
+const hs = V.htmlAlarmasEv({ ok: true, agenda: [cumple, E('Cena', now + d, null, 'Social'), E('Cita', now + 2 * d, null, 'Alarma')] }, {}, ahora);
+assert.strictEqual((hs.match(/class="wa-c wa-o"/g) || []).length, 1, 'un círculo'); assert.strictEqual((hs.match(/class="wa-c"/g) || []).length, 1, 'una tarjeta normal'); assert(hs.includes('Cumple &lt;i&gt;') && !hs.includes('Cena'), 'título escapado; social con hora fuera');
+console.log('test_alarmas_widget (social todo el día) OK');
