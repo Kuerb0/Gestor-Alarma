@@ -113,7 +113,7 @@
     const tope = Math.max(0, ((r && r.dias) || 14) - n), sel = Math.min(Math.max(Number.isInteger(o.dia) ? o.dia : 0, 0), tope);
     const rej = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"></div>`).join('');
     const etiq = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"><span class="wh-h">${p2(h0 + k)}</span></div>`).join('');
-    let cab = '<span></span>', cols = `<div class="wh va-hl" data-nh="${nh}">${etiq}</div>`;
+    let cab = '<span></span>', td = '<span></span>', hayTd = false, cols = `<div class="wh va-hl" data-nh="${nh}">${etiq}</div>`;
     for (let k = 0; k < n; k++) {
       const D = diaK(ahora, sel + k), hoy = sel + k === 0, f = FESTIVOS[clave(D)], con = delDia(l, D).filter(e => !e.todoDia).map(e => ({ ...e, s: Math.max(h0, (e.i - D) / 36e5), t: Math.min(h1, (e.f - D) / 36e5) })).filter(e => e.t > e.s);
       let fin = -1, col = [], grupo = []; const grupos = [];
@@ -121,12 +121,13 @@
       grupos.push(grupo); grupos.forEach(g => { const m = Math.max(1, ...g.map(e => e.c + 1)); g.forEach(e => e.m = m); });
       const bl = con.map(e => { const v = vivoDe(e), hp = (e.t - e.s) / nh * 100, enCurso = e.i <= now && e.f > now;
         return `<div class="wh-b${e.f < now ? ' pas' : ''}${enCurso ? ' cur' : ''}${hp < 4.2 ? ' corto' : ''}" data-c="${v.c}" data-k="${v.k}" data-y="${pc(e.s)}" data-h="${hp.toFixed(3)}" data-x="${(e.c / e.m * 100).toFixed(3)}" data-w="${(100 / e.m).toFixed(3)}" title="${esc(rangoHorario(e.i, e.f) + ' · ' + e.titulo)}"><div class="wh-in">${textoBanda(e, hp, nh * 48)}</div></div>`; }).join('');
+      const dia = delDia(l, D).filter(e => e.todoDia).map(e => { const v = vivoDe(e); return `<div class="va-td" data-c="${v.c}" data-k="${v.k}" title="${esc(e.titulo)}">${esc(e.titulo)}</div>`; }).join(''); hayTd = hayTd || !!dia; td += `<div class="va-tdc">${dia}</div>`; // eventos de todo el día: fila de chips entre la cabecera y las horas
       const nowH = (now - D) / 36e5, ya = hoy && nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
       cab += `<span class="va-ch${hoy ? ' hoy' : ''}${f ? ' fest' : ''}"${f ? ` title="${esc(f)}"` : ''}>${hoy ? 'HOY' : abrev(D)} <b>${new Date(D).getDate()}</b></span>`;
       cols += `<div class="wh va-hc${hoy ? ' hoy' : ''}" data-nh="${nh}" role="img" aria-label="${esc(fechaL(D))}, de ${h0} a ${h1} h">${rej}${bl}${ya}</div>`;
     }
     const nav = `<span class="va-nv"><button class="fr-b" data-d="-1" aria-label="Día anterior"${sel ? '' : ' disabled'}>‹</button><button class="fr-b" data-d="1" aria-label="Día siguiente"${sel < tope ? '' : ' disabled'}>›</button></span>`;
-    return `<div class="va-cab"><span class="va-rg${n < 2 ? ' va-rg1' : ''}" aria-live="polite">${textoRango(diaK(ahora, sel), n)}</span>${nav}</div><div class="va-hg va-n${n}">${cab}${cols}</div>`;
+    return `<div class="va-cab"><span class="va-rg${n < 2 ? ' va-rg1' : ''}" aria-live="polite">${textoRango(diaK(ahora, sel), n)}</span>${nav}</div><div class="va-hg va-n${n}">${cab}${hayTd ? td : ''}${cols}</div>`;
   }
   const htmlSemanaHoras = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, 7, o);
   const htmlDias = (r, o, ahora = new Date()) => htmlColumnas(r, ahora, nDias(o.ndias), o);

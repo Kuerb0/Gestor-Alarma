@@ -96,3 +96,7 @@ assert.ok(V.htmlAgendaModo(r, { modo: 'reloj' }, [], ahora).includes('va-reloj')
 assert.ok(V.htmlAgendaModo({ ok: false }, { modo: 'cuenta' }, [], ahora).includes('no disponible'));
 global.htmlAgenda = () => 'CLASICO'; assert.strictEqual(V.htmlAgendaModo(r, { modo: 'horas' }, [], ahora), 'CLASICO');
 console.log('TEST OK');
+// Columnas por horas: los eventos de todo el día salen como chips sobre las horas; sin ninguno no hay fila
+{ const rt = { ok: true, agenda: [ev('Cumple <b>', loc(18, 0), loc(19, 0), { todoDia: true })] }, d18 = new Date(2026, 10, 18, 9);
+  const a = V.htmlDias(rt, { ndias: 3, h0: 8, h1: 20 }, d18), b = V.htmlDias({ ok: true, agenda: [] }, { ndias: 3, h0: 8, h1: 20 }, d18);
+  assert.ok(a.includes('va-td') && a.includes('Cumple &lt;b&gt;') && (a.match(/va-tdc/g) || []).length === 3 && !b.includes('va-td'), 'todo el día en columnas'); }
