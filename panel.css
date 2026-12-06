@@ -148,6 +148,19 @@ h2 { font-size: 11px; font-weight: 600; color: var(--sec); text-transform: upper
 .nota .peligro { color: #ff6b5b; box-shadow: inset 0 0 0 1px #ff6b5b; }
 .nota textarea { width: 100%; resize: vertical; }
 #nt-form textarea { resize: vertical; }
+/* árbol de notas: sangría por clases (la CSP no admite style en línea) */
+.nt-fila { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 12px; cursor: pointer; }
+.nt-fila:hover, .nt-fila.sobre { background: var(--vidrio); }
+.nt-fila.abierta { background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--b2); }
+.nt-fila.sobre { box-shadow: inset 0 0 0 1px var(--txt); }
+.nt-tg { width: 18px; flex: none; background: none; border: 0; color: var(--sec); cursor: pointer; padding: 0; }
+.nt-tit { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--txt); font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; }
+.nt-barra { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 11px; color: var(--sec); }
+.nt-barra select { flex: 1; min-width: 0; }
+.nt-titulo { width: 100%; margin-bottom: 6px; }
+#nt-titulo { width: 100%; margin-bottom: 6px; }
+.nt-fila.n1, .nota.n1 { margin-left: 14px; } .nt-fila.n2, .nota.n2 { margin-left: 28px; } .nt-fila.n3, .nota.n3 { margin-left: 42px; } .nt-fila.n4, .nota.n4 { margin-left: 56px; }
+.nt-fila.n5, .nota.n5 { margin-left: 70px; } .nt-fila.n6, .nota.n6 { margin-left: 84px; } .nt-fila.n7, .nota.n7 { margin-left: 98px; } .nt-fila.n8, .nota.n8 { margin-left: 112px; }
 #nt-lista .vacio { padding: 12px 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* sistema */

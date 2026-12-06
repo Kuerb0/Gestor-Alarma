@@ -246,7 +246,7 @@ const fechaNotaW = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.to
 function htmlNotas(lista, o = {}) {
   const nueva = o.nueva !== false && !o.uid ? '<textarea id="wn-texto" class="campo" rows="2" maxlength="5000" aria-label="Nueva nota" placeholder="Nueva nota… (Intro para guardar)"></textarea>' : '';
   const cuerpo = !lista ? '<div class="vacio">Cargando…</div>' : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
-    : lista.map(n => `<article class="wn-nota"><div class="wn-t">${esc(n.texto)}</div>${o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : ''}</article>`).join('');
+    : lista.filter(n => !n.padre || !lista.some(m => m.id === n.padre)).map(n => `<article class="wn-nota"><div class="wn-t">${esc(n.titulo ? n.titulo + (n.texto ? '\n' + n.texto : '') : n.texto)}</div>${o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : ''}</article>`).join('');
   return nueva + `<div class="wn-lista wn-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 

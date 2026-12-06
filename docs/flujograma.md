@@ -26,6 +26,7 @@ flowchart TD
         CU[categorias_uso.js]
         US[uso.js]
         SY[sync_movil.js]
+        NA[notas_arbol.js]
         OS[outlook_salida.js]
         OC[ocultos.js]
     end
@@ -37,6 +38,7 @@ flowchart TD
     PL --> PA[panel.js<br/>pestana_alarmas.js]
     PL --> WI[widget.js]
     PL --> OV[overlay.js]
+    NA --> PA
     GR --> PA
     GR --> WI
     VA --> WI

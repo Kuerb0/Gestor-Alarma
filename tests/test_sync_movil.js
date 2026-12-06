@@ -29,6 +29,14 @@ fs.rmSync(d, { recursive: true });
 
 // ---- GitHub contra un servidor HTTP local falso (nada de red real)
 const http = require('http');
+// notas anidadas (campos opcionales padre/titulo/orden): viajan intactos y gana el mod más reciente (un movimiento remoto posterior se impone)
+{
+  const loc = [{ id: 'h', texto: 'x', creada: 'c', mod: 5, padre: 'a' }];
+  const f = S.fusionar(loc, [], [{ items: [{ id: 'h', texto: 'x', creada: 'c', mod: 9, padre: 'b', titulo: 'T', orden: 'alfa-asc' }], borrados: [] }]);
+  assert.deepStrictEqual(f.lista, [{ id: 'h', texto: 'x', creada: 'c', mod: 9, padre: 'b', titulo: 'T', orden: 'alfa-asc' }]);
+  const g = S.registrar([{ id: 'h', texto: 'x', creada: 'c', mod: 5, padre: 'a' }], [{ id: 'h', texto: 'x', creada: 'c', padre: 'b' }], []);
+  assert(g.lista[0].mod > 5 && g.lista[0].padre === 'b', 'mover cambia el mod');
+}
 (async () => {
   const files = new Map(), peticiones = []; let forzar = 0; // forzar: código de error a devolver
   const srv = http.createServer((req, res) => {

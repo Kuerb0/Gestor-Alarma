@@ -657,7 +657,7 @@ function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despu
 const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
 // Fusiona lo remoto con lo local (tareas y notas) y devuelve lo que debe subir este equipo.
 function smFusionar(rem) {
-  const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, limpiaNota] }, mio = {};
+  const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, n => limpiaNota(n)] }, mio = {};
   for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
     const l0 = leer(), r = SM.fusionar(l0, e[k], rem.map(x => ({ items: x[k].map(limpia).filter(Boolean), borrados: x[k + '_borradas'] })));
     if (JSON.stringify(r.lista) !== JSON.stringify(l0)) { escribirJson(f, r.lista); cache[k] = r.lista; enviar(k, r.lista); }
@@ -704,15 +704,21 @@ async function elegirCarpetaSync() {
   const r = await dialog.showOpenDialog({ title: 'Carpeta de sincronización con el móvil (OneDrive)', properties: ['openDirectory', 'createDirectory'], defaultPath: smCarpeta() || undefined });
   if (r.canceled || !r.filePaths[0]) return; ajustes.sincMovil = r.filePaths[0]; guardarAjustes(); sincronizarMovil(); tray && tray.setContextMenu(menu());
 }
-const limpiaNota = n => n && typeof n.id === 'string' && n.id && n.id.length <= 64 && typeof n.texto === 'string' ? { id: n.id, texto: n.texto.slice(0, 5000), creada: String(n.creada || '').slice(0, 40), ...(Number.isFinite(n.mod) ? { mod: n.mod } : {}) } : null;
+// Campos opcionales de notas anidadas (`titulo`, `padre`, `orden`): una app móvil antigua los ignora; aquí se conservan siempre (ver notas_arbol.js)
+const limpiaNota = (n, conMod = true) => n && typeof n.id === 'string' && n.id && n.id.length <= 64 && typeof n.texto === 'string' ? {
+  id: n.id, texto: n.texto.slice(0, 5000), creada: String(n.creada || '').slice(0, 40),
+  ...(typeof n.titulo === 'string' && n.titulo.trim() ? { titulo: n.titulo.trim().slice(0, 200) } : {}),
+  ...(typeof n.padre === 'string' && n.padre && n.padre.length <= 64 ? { padre: n.padre } : {}),
+  ...(typeof n.orden === 'string' && /^(crea|mod|visto|alfa)-(asc|desc)$/.test(n.orden) ? { orden: n.orden } : {}),
+  ...(conMod && Number.isFinite(n.mod) ? { mod: n.mod } : {}) } : null;
 function leerNotas() {
-  try { const j = JSON.parse(fs.readFileSync(NOTAS(), 'utf8')); return Array.isArray(j) ? j.map(limpiaNota).filter(Boolean) : []; }
+  try { const j = JSON.parse(fs.readFileSync(NOTAS(), 'utf8')); return Array.isArray(j) ? j.map(n => limpiaNota(n)).filter(Boolean) : []; }
   catch { return []; }
 }
 function guardarNotas(lista) {
   if (!Array.isArray(lista) || lista.length > 500) return { ok: false, motivo: 'lista no válida' };
-  const limpias = lista.map(n => ({ id: String(n && n.id || '').slice(0, 64), texto: String(n && n.texto || '').slice(0, 5000), creada: String(n && n.creada || '').slice(0, 40) }));
-  if (limpias.some(n => !n.id)) return { ok: false, motivo: 'nota no válida' };
+  const limpias = lista.map(n => limpiaNota(n, false));
+  if (limpias.some(n => !n)) return { ok: false, motivo: 'nota no válida' };
   try { escribirJson(NOTAS(), smRegistrar('notas', leerNotas(), limpias)); smPronto(); return { ok: true }; }
   catch (e) { log('notas ' + e.message); return { ok: false, motivo: 'error' }; }
 }
@@ -1140,7 +1146,7 @@ async function humo() {
   if (await n(win, '.fila-correo.nl') !== 0) fallos.push('buzón: quedan correos sin leer');
   await js(win, `document.querySelector('button[data-tab="notas"]').click()`); await esp(300);
   await js(win, `(t => { t.value = 'Nota de prueba'; t.dispatchEvent(new Event('input')); document.getElementById('nt-form').requestSubmit(); })(document.getElementById('nt-texto'))`); await esp(300);
-  if (await n(win, '.nota') !== 1) fallos.push('notas: no se añade la nota');
+  if (await n(win, '.nt-fila') !== 1) fallos.push('notas: no se añade la nota');
   await captura('panel-notas-nueva', win);
   // widget de Notas: pinta la lista, y una nota escrita en él (Intro) llega al panel
   ponerWidget('notas', true, { tam: 'm', fecha: true, nueva: true }); await esp(900);
@@ -1150,7 +1156,7 @@ async function humo() {
       if (!(await js(wn, `document.getElementById('w-c').textContent.includes('Nota de prueba')`))) fallos.push('widget Notas: no enseña la nota');
       await captura('widget-notas', wn);
       await js(wn, `(t => { t.value = 'Nota desde el widget'; t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })(document.getElementById('wn-texto'))`); await esp(500);
-      if (await n(win, '.nota') !== 2) fallos.push('widget Notas: la nota escrita no llega al panel');
+      if (await n(win, '.nt-fila') !== 2) fallos.push('widget Notas: la nota escrita no llega al panel');
       if (await n(wn, '.wn-nota') !== 2) fallos.push('widget Notas: no se actualiza tras añadir');
     }
     ponerWidget('notas', false); await esp(200); }

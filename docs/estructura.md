@@ -17,6 +17,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `tema_fondo.js` | decide el tema de contraste a partir de una captura del fondo. |
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
+| `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
 | `sync_movil.js` | fusión de tareas y notas con el móvil (formato v1). |
 | `outlook_salida.js` | planifica y reconcilia alarmas ↔ eventos de Outlook (`aplicar()` llama al `.ps1`). |
 | `ocultos.js` | estado «widgets escondidos» compartido con Consumo y Bancos. |

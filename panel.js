@@ -466,34 +466,74 @@ function notasGuardar() {
   api.notasGuardar(notas).then(r => { if (!r || !r.ok) fallo(); }).catch(fallo);
 }
 const fechaNota = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+// Árbol de notas (notas_arbol.js): lo que solo importa en este equipo (plegadas, última vez abierta, orden de la raíz) va en localStorage, no en la nota, para no generar cambios de sync.
+const ntLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const ntGuardaLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let ntPlegadas = new Set(ntLS('nt-plegadas', [])), ntVisto = ntLS('nt-visto', {}), ntOrdenRaiz = ntLS('nt-orden', NotasArbol.ORDEN_DEF);
+const ntOrdenOpc = (sel, cls) => `<select class="campo ${cls}" aria-label="Orden">${[['crea', 'Creación'], ['mod', 'Modificación'], ['visto', 'Última vez abierta'], ['alfa', 'Alfabético']].map(([c, t]) => ['desc', 'asc'].map(d => `<option value="${c}-${d}"${NotasArbol.parseOrden(sel).c === c && NotasArbol.parseOrden(sel).d === d ? ' selected' : ''}>${t} ${d === 'asc' ? '↑' : '↓'}</option>`).join('')).join('')}</select>`;
 function pintaNotas() {
   if (!notas) return;
   $('nt-n').textContent = notas.length ? '· ' + notas.length : '';
   if (!notas.length) { $('nt-lista').innerHTML = '<div class="vacio">Sin notas todavía</div>'; return; }
-  $('nt-lista').innerHTML = notas.map(n => n.id === notaEdit
-    ? `<article class="nota" data-id="${esc(n.id)}"><textarea class="campo" rows="4" maxlength="5000" aria-label="Editar nota">${esc(n.texto)}</textarea><div class="ev-fila"><button class="btn-txt" data-act="guardar">Guardar</button><button class="btn-sec" data-act="cancelar">Cancelar</button></div></article>`
-    : `<article class="nota" data-id="${esc(n.id)}"><p>${esc(n.texto)}</p><footer><time>${esc(fechaNota(n.creada))}</time><span class="acciones"><button class="btn-sec" data-act="editar">Editar</button><button class="btn-sec${notaBorrar === n.id ? ' peligro' : ''}" data-act="borrar">${notaBorrar === n.id ? '¿Borrar?' : 'Borrar'}</button></span></footer></article>`).join('');
+  const filas = NotasArbol.filas(notas, { plegadas: ntPlegadas, ordenRaiz: ntOrdenRaiz, visto: ntVisto });
+  const barra = `<div class="nt-barra"><span>Orden</span>${ntOrdenOpc(ntOrdenRaiz, 'nt-orden-raiz')}</div>`;
+  $('nt-lista').innerHTML = barra + filas.map(({ nota: n, nivel, hijos, plegada }) => {
+    const tg = hijos ? `<button class="nt-tg" data-act="plegar" aria-label="${plegada ? 'Desplegar' : 'Plegar'}" aria-expanded="${!plegada}">${plegada ? '▸' : '▾'}</button>` : '<span class="nt-tg"></span>';
+    const fila = `<div class="nt-fila n${Math.min(nivel, 8)}${n.id === notaEdit ? ' abierta' : ''}" data-id="${esc(n.id)}" draggable="true">${tg}<button class="nt-tit" data-act="abrir">${esc(NotasArbol.titulo(n))}</button>${hijos ? `<span class="aviso">${hijos}</span>` : ''}</div>`;
+    if (n.id !== notaEdit) return fila;
+    const desc = new Set(NotasArbol.descendientes(notas, n.id)), ef = NotasArbol.padres(notas);
+    const opciones = `<option value="">(Raíz)</option>` + NotasArbol.filas(notas, { ordenRaiz: ntOrdenRaiz, visto: ntVisto }).filter(f => f.nota.id !== n.id && !desc.has(f.nota.id)).map(f => `<option value="${esc(f.nota.id)}"${ef.get(n.id) === f.nota.id ? ' selected' : ''}>${'· '.repeat(f.nivel)}${esc(NotasArbol.titulo(f.nota))}</option>`).join('');
+    const total = desc.size + 1, borrando = notaBorrar === n.id;
+    return fila + `<article class="nota n${Math.min(nivel, 8)}" data-id="${esc(n.id)}"><input class="campo nt-titulo" maxlength="200" placeholder="Título (si lo dejas vacío, la primera línea)" value="${esc(n.titulo || '')}" aria-label="Título"><textarea class="campo" rows="5" maxlength="5000" aria-label="Texto de la nota">${esc(n.texto)}</textarea>
+<div class="nt-barra"><span>Sus notas</span>${ntOrdenOpc(n.orden, 'nt-orden-hijos')}</div>
+<div class="nt-barra"><span>Mover a</span><select class="campo nt-mover" aria-label="Mover a">${opciones}</select></div>
+<footer><time>${esc(fechaNota(n.creada))}</time></footer>
+<div class="ev-fila"><button class="btn-txt" data-act="guardar">Guardar</button><button class="btn-sec" data-act="cancelar">Cerrar</button><button class="btn-sec" data-act="sub">+ Nota dentro</button><button class="btn-sec${borrando ? ' peligro' : ''}" data-act="borrar">${borrando ? (total > 1 ? `¿Borrar ${total} notas?` : '¿Borrar?') : 'Borrar'}</button></div></article>`;
+  }).join('');
 }
+function ntAbrir(id) { notaEdit = id; notaBorrar = null; if (id) { ntVisto[id] = Date.now(); ntGuardaLS('nt-visto', ntVisto); } }
+function ntMover(id, destino) { const l = NotasArbol.mover(notas, id, destino); if (l === notas) return false; notas = l; if (destino) ntPlegadas.delete(destino); ntGuardaLS('nt-plegadas', [...ntPlegadas]); notasGuardar(); return true; }
 $('nt-form').addEventListener('submit', e => {
   e.preventDefault();
-  const t = $('nt-texto'), texto = t.value.trim(); if (!texto || !notas) return;
-  notas.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString() });
-  t.value = ''; notasGuardar(); pintaNotas();
+  const t = $('nt-texto'), ti = $('nt-titulo'), texto = t.value.trim(), titulo = ti.value.trim(); if ((!texto && !titulo) || !notas) return;
+  notas.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString(), ...(titulo ? { titulo } : {}) });
+  t.value = ''; ti.value = ''; notasGuardar(); pintaNotas();
 });
 $('nt-texto').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('nt-form').requestSubmit(); } });
 $('nt-lista').addEventListener('click', e => {
-  const art = e.target.closest('.nota'), b = e.target.closest('button[data-act]'); if (!art || !b || !notas) return;
-  const n = notas.find(x => x.id === art.dataset.id); if (!n) return;
+  const b = e.target.closest('button[data-act]'); if (!b || !notas) return;
+  const el = b.closest('[data-id]'), n = el && notas.find(x => x.id === el.dataset.id); if (!n) return;
   const act = b.dataset.act;
-  if (act === 'editar') { notaEdit = n.id; notaBorrar = null; }
+  if (act === 'plegar') { ntPlegadas.has(n.id) ? ntPlegadas.delete(n.id) : ntPlegadas.add(n.id); ntGuardaLS('nt-plegadas', [...ntPlegadas]); }
+  else if (act === 'abrir') ntAbrir(notaEdit === n.id ? null : n.id);
   else if (act === 'cancelar') notaEdit = null;
-  else if (act === 'guardar') { const v = art.querySelector('textarea').value.trim(); if (v) n.texto = v; notaEdit = null; notasGuardar(); }
-  else if (act === 'borrar') { // dos pulsaciones: la primera pide confirmación durante 3 s
+  else if (act === 'guardar') { // título y texto: algo de los dos
+    const art = b.closest('.nota'), v = art.querySelector('textarea').value.trim(), ti = art.querySelector('.nt-titulo').value.trim();
+    if (v || ti) { n.texto = v; if (ti) n.titulo = ti; else delete n.titulo; }
+    notaEdit = null; notasGuardar();
+  } else if (act === 'sub') {
+    const h = { id: crypto.randomUUID(), texto: '', creada: new Date().toISOString(), padre: n.id }; notas.unshift(h);
+    ntPlegadas.delete(n.id); ntGuardaLS('nt-plegadas', [...ntPlegadas]); ntAbrir(h.id); notasGuardar();
+  } else if (act === 'borrar') { // dos pulsaciones: la primera pide confirmación durante 3 s y dice cuántas notas caen
     if (notaBorrar !== n.id) { notaBorrar = n.id; clearTimeout(notaT); notaT = setTimeout(() => { notaBorrar = null; pintaNotas(); }, 3000); }
-    else { clearTimeout(notaT); notaBorrar = null; notas = notas.filter(x => x.id !== n.id); notasGuardar(); }
+    else { clearTimeout(notaT); notaBorrar = null; notaEdit = null; notas = NotasArbol.borrar(notas, n.id).lista; notasGuardar(); }
   }
   pintaNotas();
 });
+$('nt-lista').addEventListener('change', e => {
+  const t = e.target; if (!notas) return;
+  if (t.classList.contains('nt-orden-raiz')) { ntOrdenRaiz = t.value; ntGuardaLS('nt-orden', ntOrdenRaiz); }
+  else { const art = t.closest('.nota'), n = art && notas.find(x => x.id === art.dataset.id); if (!n) return;
+    if (t.classList.contains('nt-orden-hijos')) { n.orden = t.value; notasGuardar(); }
+    else if (t.classList.contains('nt-mover')) { ntMover(n.id, t.value || null); } }
+  pintaNotas();
+});
+// arrastrar: soltar sobre una nota la mete dentro; soltar en el hueco de la lista la lleva a la raíz
+let ntArrastre = null;
+$('nt-lista').addEventListener('dragstart', e => { const f = e.target.closest('.nt-fila'); if (!f) return; ntArrastre = f.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ntArrastre); });
+$('nt-lista').addEventListener('dragover', e => { if (!ntArrastre) return; const f = e.target.closest('.nt-fila'); if (!notas || NotasArbol.puedeMover(notas, ntArrastre, f ? f.dataset.id : null)) { e.preventDefault(); document.querySelectorAll('.nt-fila.sobre').forEach(x => x.classList.remove('sobre')); if (f) f.classList.add('sobre'); } });
+$('nt-lista').addEventListener('drop', e => { if (!ntArrastre) return; e.preventDefault(); const f = e.target.closest('.nt-fila'); ntMover(ntArrastre, f ? f.dataset.id : null); ntArrastre = null; pintaNotas(); });
+$('nt-lista').addEventListener('dragend', () => { ntArrastre = null; document.querySelectorAll('.nt-fila.sobre').forEach(x => x.classList.remove('sobre')); });
 
 // ---- sistema
 const pintaSistema = () => { morph($('sistema'), htmlSistema(sis, bateria)); pintaWidgets(); };
