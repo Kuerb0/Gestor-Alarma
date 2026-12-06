@@ -26,7 +26,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 ## Con efectos
 - `alarmas.js`: motor de alarmas (estado, disco, overlay, IPC); antes era Gestor-Alarmas.
 - `correo.js` + `outlook.ps1` / `outlook_escribir.ps1`: leer y escribir Outlook clásico. `correo.js` nunca lanza: devuelve `{ ok:false, motivo }`.
-- `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
+- `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `widgets_fondo.ps1` (widgets siempre al fondo), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
 
 ## Resto
 - `app.json`: configuración del empaquetado (`construir.py`). `package.json`: versión (fuente única), scripts, Electron.

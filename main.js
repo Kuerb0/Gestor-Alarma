@@ -279,7 +279,16 @@ function vigilarCompleta() {
     vigia.on('exit', c => { log('vigía de pantalla completa salió ' + c); vigia = null; if (completa) { completa = false; aplicarCompleta(); } });
   } catch (e) { log('vigía ' + e.message); }
 }
-app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia && vigia.kill(); } catch {} });
+// ---- widgets siempre al fondo: widgets_fondo.ps1 reenvía a HWND_BOTTOM las ventanas «Widget ·» unas 10 veces por segundo (showInactive, Windows o un clic las suben un instante)
+let fondoW = null;
+function vigilarFondoWidgets() {
+  if (HUMO) return;
+  try {
+    fondoW = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'widgets_fondo.ps1'), '-Pid_', String(process.pid)], { windowsHide: true, stdio: 'ignore' });
+    fondoW.on('exit', c => { log('widgets al fondo: el script salió ' + c); fondoW = null; });
+  } catch (e) { log('widgets al fondo ' + e.message); }
+}
+app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia && vigia.kill(); } catch {} try { fondoW && fondoW.kill(); } catch {} });
 
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
@@ -380,6 +389,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   const w = new BrowserWindow({ ...p, width: anchoWidget(id), height: altoFijo(id) || 200, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, show: false, icon: ICONO,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   widgets.set(id, w);
+  if (!HUMO) { try { w.setContentProtection(true); } catch (e) { log('protección de captura ' + e.message); } } // Windows 10 2004+: la captura de pantalla no ve el widget, así que medirFondo no tiene que apagarlo
   cargarWidget(w, id);
   w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); medirLuego(id, 900); });
   w.once('ready-to-show', () => { if (!completa && !widgetsOcultos) w.showInactive(); });
@@ -460,9 +470,9 @@ function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo
 async function medirFondo(id) {
   const w = widgets.get(id);
   if (HUMO || completa || widgetsOcultos || !w || w.isDestroyed() || temaDe(id) !== 'auto' || !w.isVisible()) return;
-  let tema = 'claroscuro', opacidad = w.getOpacity();
+  let tema = 'claroscuro';
   try {
-    w.setOpacity(0); await pausaMs(120); // da tiempo a que el escritorio se repinte sin el widget
+    // el widget está excluido de la captura (setContentProtection al crearlo): se mide el fondo sin apagarlo ni parpadear
     const b = w.getBounds(); medido.set(id, b); const d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
     const fuentes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
     const f = fuentes.find(s => s.display_id === String(d.id)) || (fuentes.length === pantallas.length ? fuentes[pantallas.findIndex(x => x.id === d.id)] : null) || (fuentes.length === 1 ? fuentes[0] : null);
@@ -474,7 +484,7 @@ async function medirFondo(id) {
     const trozo = f.thumbnail.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }), { width, height } = trozo.getSize();
     tema = TemaFondo.decidirTema(trozo.toBitmap(), width, height, temaEf.get(id)).tema;
   } catch (e) { log('tema: no se pudo medir el fondo de «' + id + '» (' + (e && e.message || e) + '); claroscuro'); }
-  finally { if (!w.isDestroyed()) w.setOpacity(opacidad || 1); }
+  finally { /* nada que restaurar */ }
   if (!widgets.has(id) || temaDe(id) !== 'auto') return; // lo quitaron o cambió a mano mientras se medía
   const antes = temaEf.get(id); temaEf.set(id, tema); enviarTemaW(id);
   if (antes !== tema) { log('tema de «' + id + '»: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
@@ -813,7 +823,7 @@ app.whenReady().then(async () => {
   setInterval(sondear, 80);
   cache.tareas = leerTareas(); cache.notas = leerNotas(); // para que los widgets de Notas la tengan al abrirse
   if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
-  vigilarCompleta();
+  vigilarCompleta(); vigilarFondoWidgets();
   Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
   aplicarOcultos(Ocultos.leer()); iniciarOcultos(); // tras restaurar los widgets: si el estado compartido está en «escondidos», salen escondidos
   estado(); if (ajustes.fijado) abrir();

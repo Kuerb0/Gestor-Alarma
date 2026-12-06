@@ -4,9 +4,15 @@ Léelo antes de tocar `widget.*`, `graficos.js`, `vistas_agenda.js`, `posicion_w
 
 ## Qué hay
 - Tipos: Tiempo, Sistema, Agenda, Notas, Tareas, Alarmas y Mini (cuadrados con una cifra de puntos). La pestaña «Widgets» es una galería de 43 variantes (`WVARIANTES` en `graficos.js`) con vista previa en vivo; pulsar una la abre con esa configuración y otra vez la quita.
-- Se pueden duplicar (⧉), redimensionar por cualquier borde (doble clic: tamaño automático), mover a otro monitor y quitar (×). No van «siempre encima» y se esconden en pantalla completa.
+- Se pueden duplicar (⧉), redimensionar por cualquier borde (doble clic: tamaño automático), mover a otro monitor y quitar (×). Van **siempre por debajo** de todas las ventanas (ver «Orden de ventanas») y se esconden en pantalla completa.
 - Ajustes por widget en `ajustes.widgets.<id>.cfg` (tamaño, detalle, interruptores, estilo, tema), en `%APPDATA%\panel\ajustes.json`.
 - Ctrl+Alt+J los esconde a la vez que los de Consumo y Bancos: se comparte el **estado** en `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json` (`ocultos.js`), no la tecla. Esconder no cierra nada; sacar uno a mano devuelve todos.
+
+## Orden de ventanas: siempre al fondo
+- Electron no tiene «siempre al fondo»: `widgets_fondo.ps1` (lanzado por `vigilarFondoWidgets()` en `main.js`, vive con la app, no en el humo) reenvía a `HWND_BOTTOM` (sin activar) las ventanas visibles del proceso cuyo título empieza por «Widget ·» (el `<title>` de `widget.html`; `tests/test_fondo_widgets.js` vigila que sigan de acuerdo) unas 10 veces por segundo. Un `showInactive`, un clic o Windows pueden subirlas, pero como mucho una décima.
+- El panel y el overlay de alarmas siguen `alwaysOnTop`: el script no los toca (su título es otro).
+- `medirFondo` ya no apaga el widget: cada widget lleva `setContentProtection(true)` (Windows 10 2004+ lo excluye de la captura), así que `desktopCapturer` ve el fondo sin él. Efecto secundario: un grabador de pantalla tampoco ve los widgets.
+- Ojo: `widgets_fondo.ps1` está en la lista de `app.json`.
 
 ## Posición y tamaño: lo guardado manda
 - Solo el usuario cambia lo guardado: soltar tras arrastrar, soltar un borde, duplicar. Abrir solo marca `abierto: true` (y la posición si no había), cerrar solo `abierto: false`.
@@ -18,8 +24,8 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 
 ## Temas de contraste
 - `tema` en `ajustes.widgets.<id>.tema`, por defecto `auto`: claro, oscuro, claroscuro, velado o alto contraste. Es independiente del estilo (nothing, consumo, cristal, fino, flotante, líquido, sólido). Los colores son variables CSS en `panel.css` (`[data-tema=…]`).
-- **Automático**: `medirFondo` (en `main.js`) pone el widget a opacidad 0, captura la pantalla con `desktopCapturer` y `decidirTema` (`tema_fondo.js`, pura) divide el fondo en 4×4 celdas: todas oscuras → claro, todas claras → oscuro, mezcla → claroscuro, mucho detalle → velado; con histéresis de 0,05. Se mide al abrir, 600 ms tras mover o redimensionar y periódicamente; no en pantalla completa ni en el humo. Si la captura falla, claroscuro y una línea en `panel.log`.
-- Ojo: si otro widget tapa parte del fondo, cuenta como fondo. La medida apaga el widget un instante: se salta si no se movió más de 8 px.
+- **Automático**: `medirFondo` (en `main.js`) captura la pantalla con `desktopCapturer` y `decidirTema` (`tema_fondo.js`, pura) divide el fondo en 4×4 celdas: todas oscuras → claro, todas claras → oscuro, mezcla → claroscuro, mucho detalle → velado; con histéresis de 0,05. Se mide al abrir, 600 ms tras mover o redimensionar y periódicamente; no en pantalla completa ni en el humo. Si la captura falla, claroscuro y una línea en `panel.log`.
+- Ojo: si otro widget tapa parte del fondo, cuenta como fondo. La medida se salta si no se movió más de 8 px.
 
 ## Agenda y Alarmas
 - Los widgets de Agenda y Alarmas leen el canal `correo` (Outlook). El horizonte lo marca `diasWidgets()` en `main.js`: 364 días si hay un widget de Alarmas abierto; los modos de cuentas atrás, próximos, Mes, Etiquetas y Días leen 45.
