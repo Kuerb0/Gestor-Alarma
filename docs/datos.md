@@ -1,0 +1,25 @@
+# Datos: ficheros, sincronización con el móvil y Outlook
+
+Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlook*.ps1` o el transporte de GitHub en `main.js`. Los datos de ejemplo del repo son siempre inventados.
+
+## Dónde se guarda (no se versiona)
+- `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, `githubRepo`, versión descartada…), `panel.log`, `tareas.json`, `notas.json`, `sync_movil.json` (borrados locales) y `github.bin` (token cifrado con `safeStorage`).
+- `%APPDATA%\gestor-alarmas`: `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas`, `burbujas`), `categorias.json` y `outlook-pendiente.json`.
+- `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json`: estado compartido de Ctrl+Alt+J.
+- Con `--humo` todo va a una carpeta temporal y el token no se lee.
+
+## Sincronización de tareas y notas con el móvil
+- Cada equipo escribe **solo** su fichero `nothing-<equipo>.json` y lee los de los demás: así nunca hay copias en conflicto. Cada 30 s y 2 s después de un cambio local.
+- Formato v1: `{ v:1, equipo, t, tareas:[{id,texto,hecha,creada,mod}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }`, con `mod` en ms. Por id gana el `mod` más reciente; un borrado también tiene `mod`.
+- **Transporte GitHub** (el que usa el móvil): API de GitHub contra un repo privado (`ajustes.githubRepo`), rama predeterminada, token *fine-grained* con permiso Contents lectura y escritura solo en ese repo. Se pega desde el portapapeles (bandeja → Tareas y notas con el móvil), se valida, se cifra con `safeStorage` y se vacía el portapapeles. Cada petición tiene 15 s; un fallo no toca nada local. **El token nunca se registra ni se guarda en claro.**
+- **Transporte carpeta (OneDrive)**: solo sin token (`%OneDrive%\NothingSync` por defecto). Con token queda desactivada para no sincronizar dos veces.
+
+## Outlook
+- Solo Outlook **clásico abierto** (COM vía PowerShell). `outlook.ps1 -Dias N` lee la agenda de N días (1-364); `correo.js` limita a 364 y devuelve `{ ok:false, motivo }` en vez de lanzar.
+- Un color por categoría en toda la agenda: `outlook.ps1` construye un único mapa nombre→color empezando por la cuenta predeterminada; el gris de Outlook (colores 11-15) cede ante el color real de otra cuenta.
+- Si una lectura falla se conserva el último dato bueno y se marca `obsoleto`; hay caché en disco con caducidad.
+- Escritura (`outlook_escribir.ps1`): crear, actualizar y borrar eventos. Las alarmas a fecha y hora se reflejan como evento con categoría `Alarma` (15 min, recordatorio 10 min antes) y siguen a su evento: **Outlook manda** (`reconciliar()` y `seguirOutlook()`). Nunca se borra nada solo.
+- `puente.js` trae de Post-It (solo lectura) las alarmas ⏰ de sus notas; si no encuentra su carpeta (`GESTOR_POSTIT`), el gestor funciona igual.
+
+## Uso de apps
+`pantalla_completa.ps1` emite líneas `U {json}`; `uso.js` las convierte en tramos por día (`AAAA-MM-DD.jsonl`) y `categorias_uso.js` los clasifica al leer, así que cambiar una regla reclasifica todo el historial.

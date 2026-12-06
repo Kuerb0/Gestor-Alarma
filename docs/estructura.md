@@ -1,0 +1,35 @@
+# Estructura: qué hace cada fichero
+
+Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito: `app.json` lista a mano los ficheros que entran en el instalador y el actualizador instala encima de lo anterior, así que **no se mueve el código a `src/`** sin rehacer ese empaquetado.
+
+## Procesos de Electron
+- **Principal (`main.js`)**: ventanas (panel, overlay, widgets), bandeja, atajos globales, lecturas periódicas, IPC, prueba de humo (`--humo`). Es el único que toca Outlook, la red, el disco y `safeStorage`.
+- **`preload.js`**: puente `window.api` con una lista blanca de canales (`CANALES`); un canal nuevo hay que añadirlo ahí.
+- **Panel (`panel.html`/`panel.js`/`panel.css`, `pestana_alarmas.js`)**: las pestañas. **Widgets (`widget.*`)**: ventanitas del escritorio. **Overlay (`overlay.*`)**: fichas de alarmas, sin fondo y que dejan pasar el ratón.
+
+## Módulos puros (sin Electron, con prueba en `tests/`)
+| Fichero | Qué hace |
+|---|---|
+| `tiempo.js` | leer lo que escribe la persona («Pizza 25m»), formatear tiempo, fase de cada alarma, urgencia por días. Nunca lee el reloj: recibe `ahora`. |
+| `vistas_agenda.js` | vistas del widget Agenda y widgets mini (HTML). |
+| `graficos.js`, `graficos_uso.js` | HTML/SVG compartido por panel y widgets; `morph()` repinta sin perder hover ni scroll; `WVARIANTES` es la galería. |
+| `burbujas.js` | aspecto de las fichas del overlay (valores permitidos y saneado). |
+| `tema_fondo.js` | decide el tema de contraste a partir de una captura del fondo. |
+| `posicion_widgets.js` | destino de un widget: lo guardado manda. |
+| `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
+| `sync_movil.js` | fusión de tareas y notas con el móvil (formato v1). |
+| `outlook_salida.js` | planifica y reconcilia alarmas ↔ eventos de Outlook (`aplicar()` llama al `.ps1`). |
+| `ocultos.js` | estado «widgets escondidos» compartido con Consumo y Bancos. |
+| `virtualizacion.js` | detecta el AppData virtual de un paquete MSIX. |
+
+## Con efectos
+- `alarmas.js`: motor de alarmas (estado, disco, overlay, IPC); antes era Gestor-Alarmas.
+- `correo.js` + `outlook.ps1` / `outlook_escribir.ps1`: leer y escribir Outlook clásico. `correo.js` nunca lanza: devuelve `{ ok:false, motivo }`.
+- `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
+
+## Resto
+- `app.json`: configuración del empaquetado (`construir.py`). `package.json`: versión (fuente única), scripts, Electron.
+- `assets/`: icono, fuentes (Doto, Space Mono) y sus licencias.
+- `scripts/`: publicar versión y regenerar el icono (`docs/publicar.md`).
+- `tests/`: ver `docs/pruebas.md`.
+- `dist/` y `node_modules/` no se versionan. `debug.log` tampoco.

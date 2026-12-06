@@ -3,3 +3,4 @@ dist/
 build/
 *.log
 desktop.ini
+.claude/settings.local.json

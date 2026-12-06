@@ -2,6 +2,19 @@
 
 Gestor-Alarma: panel lateral para Windows (Electron), fijo al **borde derecho** del monitor principal y a altura completa. Escondido solo se ve una rayita roja de 3 px; al llevar el ratón al borde derecho se despliega deslizándose, y se esconde 700 ms después de sacar el ratón.
 
+```mermaid
+flowchart TD
+    OL[Outlook clásico<br/>abierto] -->|outlook.ps1| M[main.js<br/>proceso principal]
+    MO[móvil<br/>GitHub u OneDrive] <-->|sync_movil.js| M
+    ME[Open-Meteo] -->|meteo.js| M
+    SI[CPU, RAM, disco] -->|sistema.js| M
+    AL[alarmas.js<br/>motor de alarmas] --> M
+    M -->|preload.js| PA[panel<br/>borde derecho]
+    M --> WI[widgets del<br/>escritorio]
+    M --> OV[overlay<br/>fichas de alarmas]
+    M --> AC[actualizar.js<br/>Releases de GitHub]
+```
+
 **Cómo se abre**
 - Ratón al borde derecho de la pantalla (en cualquier altura).
 - `Ctrl+Alt+P`: abre fijado / cierra. `Esc`: cierra. 📌 de la cabecera: fija abierto (se recuerda).
@@ -69,7 +82,7 @@ La lista de la pestaña permite **Editar** y **Borrar**.
 - **Outlook:** eventos con hora que lleven la categoría **Alarma** (Outlook clásico abierto, o el ICS de Post-It, que no trae categorías: se recuerda título→categoría en `categorias.json`). Suenan 10 min antes y al empezar. Los de todo el día no salen.
 - Salen con su origen y sin Editar/Borrar; `Ctrl+Alt+D` las descarta igual.
 
-**Widget Alarmas (1.19.0), copia de «Nothing Agenda»:** su ÚNICA fuente es la agenda de Outlook (el mismo canal `correo` que los widgets de Agenda, ahora 60 días): sale todo evento que tenga una etiqueta (categoría) que CONTENGA «alarma» o «atención» (en minúsculas y sin tildes, como `isImportant` del móvil; constante `ETIQUETAS_IMPORTANTES` y `esImportanteEtiqueta` en `vistas_agenda.js`, independientes de las etiquetas marcadas en la pestaña Alarmas). Lo demás, incluido el motor de alarmas propias del Gestor, no sale en este widget. Los ya terminados no salen; los de hoy y los en curso sí; por orden de inicio y hasta 3/5/8 (ajuste «Eventos»). Cada evento es una tarjeta «Cuentas atrás» (rejilla que se adapta al ancho, mín. 110 px): fondo del color de urgencia por días (<2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul, más lejos gris), cifra de puntos («7» + «DÍAS», «MAÑANA», «HOY»; con menos de 24 h, la cuenta atrás en vivo; en curso, «AHORA»), título tal cual (sin la etiqueta) y fecha («MIÉ 9 DIC»). Sin ×, campo de crear ni búsqueda; sin eventos: «Sin eventos con etiqueta alarma/atención». Ajustes: cuántos, tamaño, tema y estilo (los antiguos `crear`/`externas` se ignoran). El motor `alarmas.js`, las fichas del overlay y la pestaña Alarmas no cambian.
+**Widget Alarmas (1.19.0), copia de «Nothing Agenda»:** su ÚNICA fuente es la agenda de Outlook (el mismo canal `correo` que los widgets de Agenda, ahora hasta 364 días): sale todo evento que tenga una etiqueta (categoría) que CONTENGA «alarma» o «atención» (en minúsculas y sin tildes, como `isImportant` del móvil; constante `ETIQUETAS_IMPORTANTES` y `esImportanteEtiqueta` en `vistas_agenda.js`, independientes de las etiquetas marcadas en la pestaña Alarmas). Lo demás, incluido el motor de alarmas propias del Gestor, no sale en este widget. Los ya terminados no salen; los de hoy y los en curso sí; por orden de inicio y hasta 3/5/8 (ajuste «Eventos»). Cada evento es una tarjeta «Cuentas atrás» (rejilla que se adapta al ancho, mín. 110 px): fondo del color de urgencia por días (<2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul, más lejos gris), cifra de puntos («7» + «DÍAS», «MAÑANA», «HOY»; con menos de 24 h, la cuenta atrás en vivo; en curso, «AHORA»), título tal cual (sin la etiqueta) y fecha («MIÉ 9 DIC»). Sin ×, campo de crear ni búsqueda; sin eventos: «Sin eventos con etiqueta alarma/atención». Ajustes: cuántos, tamaño, tema y estilo (los antiguos `crear`/`externas` se ignoran). El motor `alarmas.js`, las fichas del overlay y la pestaña Alarmas no cambian.
 
 **Widget Agenda (1.18.0), aspecto de «Nothing Agenda»:** en los modos *Días*, *Semana en horas* y *Horas* cada evento es una banda de color SÓLIDO (el color de su etiqueta de Outlook pasado por `Tiempo.vivo`, la misma normalización que `Look.vivid` del móvil: saturación .92 y luminosidad .42; tinta negra o blanca con `Tiempo.tinta`; sin color, gris), con el título en negrita, el rango («07:00-09:00») y la duración («2 H», «45 MIN») según el alto; el evento en curso lleva borde blanco, los pasados se atenúan. Cabecera con el rango en Doto («2-4 DIC», «MIÉ 2 DIC») y flechas ‹ › para mover la ventana de días, óvalo blanco para HOY, columna de hoy en gris, rejilla de puntos y línea roja de «ahora». Los ajustes del widget (engranaje) tienen un selector **Días** de 1 a 7 (`cfg.ndias`, saneado con `VistasAg.nDias`: entero 1-7, por defecto 3). Tipografías Doto y Space Mono (licencia OFL) en `assets/fonts` y `assets/licenses`, cargadas desde `widget.css`; los eventos de todo el día no salen en las columnas.
 
@@ -79,8 +92,7 @@ La lista de la pestaña permite **Editar** y **Borrar**.
 
 **Widget Tareas:** lista de tareas del PC (casilla, «+», «×», LIMPIAR quita las hechas, doble clic edita); se guarda en `%APPDATA%\panel\tareas.json` y no se sincroniza con el móvil.
 
-**Notas rápidas** (pestaña Notas): lista de notas de texto, con Editar y Borrar (Borrar pide una segunda pulsación). Se guardan en `%APPDATA%panel
-otas.json`.
+**Notas rápidas** (pestaña Notas): lista de notas de texto, con Editar y Borrar (Borrar pide una segunda pulsación). Se guardan en `%APPDATA%\panel\notas.json`.
 
 ## Desarrollo
 - `npm install`, `npm start`.
