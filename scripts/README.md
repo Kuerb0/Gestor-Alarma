@@ -1,11 +1,11 @@
-# herramientas/
+# scripts/
 
 Scripts de mantenimiento, no entran en el instalador.
 
 | Fichero | Para qué |
 |---|---|
 | `publicar.ps1` | publica una versión: instalador, etiqueta y Release de GitHub |
-| `icono.py` | dibuja el icono de la campana (`python herramientas/icono.py assets`, necesita Pillow) |
+| `icono.py` | dibuja el icono de la campana (`python scripts/icono.py assets`, necesita Pillow) |
 
 Detalle y precauciones en `docs/publicar.md`.
 

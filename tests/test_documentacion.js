@@ -61,4 +61,14 @@ for (const f of versionados.filter(f => f.endsWith('.md'))) {
   assert.ok(!/[\w.+-]+@(?!ejemplo\.|example\.)[\w-]+\.(com|es|org|net)\b/i.test(t), `${f}: parece contener un correo real`);
 }
 
+// 6. la carpeta antigua «herramientas/» ya no existe: nada versionado debe usarla
+//    («herramientas-apps» es otro repo y sí vale)
+const ANTIGUA = /herramientas(?:\/|\\)/;
+assert.ok(!fs.existsSync(path.join(raiz, 'herramientas')), 'sigue existiendo la carpeta herramientas/ (ahora es scripts/)');
+for (const f of versionados) {
+  if (f === 'tests/test_documentacion.js' || !/\.(md|js|json|ps1|py|html|css|yml)$/.test(f)) continue;
+  assert.ok(!ANTIGUA.test(leer(f)), `${f}: menciona la carpeta antigua herramientas/ (usa scripts/)`);
+}
+assert.ok(fs.existsSync(path.join(raiz, 'scripts', 'publicar.ps1')), 'falta scripts/publicar.ps1');
+
 console.log('TEST OK');

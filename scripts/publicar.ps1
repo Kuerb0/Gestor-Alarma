@@ -1,5 +1,5 @@
 ﻿# Publica la versión de package.json: construye el instalador, etiqueta, sube y crea la Release de GitHub.
-#   .\herramientas\publicar.ps1 [-Notas "texto"] [-Ensayo]      (-Ensayo: solo imprime lo que haría)
+#   .\scripts\publicar.ps1 [-Notas "texto"] [-Ensayo]      (-Ensayo: solo imprime lo que haría)
 param([string]$Notas = '', [switch]$Ensayo)
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
