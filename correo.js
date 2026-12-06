@@ -30,10 +30,10 @@ function normalizar(crudo) {
   } catch (e) { return { ok: false, motivo: 'error', detalle: e.message }; }
 }
 
-// dias: cuántos días de agenda (1–120, por defecto 7); la respuesta lo incluye para que la UI sepa cuántos pintar
+// dias: cuántos días de agenda (1–364, por defecto 7); la respuesta lo incluye para que la UI sepa cuántos pintar
 async function leer({ dias = 7 } = {}) {
   try {
-    if (!Number.isInteger(dias) || dias < 1 || dias > 120) return { ok: false, motivo: 'error', detalle: 'dias no válido' };
+    if (!Number.isInteger(dias) || dias < 1 || dias > 364) return { ok: false, motivo: 'error', detalle: 'dias no válido' };
     const r = await ps(['-Dias', String(dias)]);
     if (r.codigo !== 0) return { ok: false, motivo: MOTIVOS[r.codigo] || 'error', detalle: r.err.trim().slice(0, 300) || undefined };
     const n = normalizar(r.out);

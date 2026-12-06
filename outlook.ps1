@@ -1,6 +1,6 @@
 # Lee Outlook clásico ya abierto (bandeja de entrada + agenda de los próximos 7 días) y lo escribe como JSON. Lo llama correo.js.
 # Uso: outlook.ps1            -> lee correos y agenda
-#      outlook.ps1 -Dias N    -> agenda de N días (1–120, por defecto 7)
+#      outlook.ps1 -Dias N    -> agenda de N días (1–364, por defecto 7)
 #      outlook.ps1 -Abrir ID  -> abre ese elemento (EntryID) y trae Outlook al frente
 #      outlook.ps1 -Crear F [-Ensayo] -> crea el evento del JSON F {titulo,inicio,fin,todoDia,lugar,categoria} en el calendario predeterminado; salida {ok,id}.
 #                                        Con -Ensayo monta el evento pero lo descarta sin guardar: {ok,ensayo}
@@ -124,8 +124,8 @@ try {
     $it = $its.GetNext()
   }
 
-  # Agenda: hoy 00:00 hasta hoy+$Dias días 00:00 (1–120), todos los almacenes
-  $Dias = [Math]::Min(120, [Math]::Max(1, $Dias))
+  # Agenda: hoy 00:00 hasta hoy+$Dias días 00:00 (1–364), todos los almacenes
+  $Dias = [Math]::Min(364, [Math]::Max(1, $Dias))
   $d0 = (Get-Date).Date; $d1 = $d0.AddDays($Dias)
   # Restrict() interpreta las fechas con el formato regional del sistema (en es-ES: dd/MM/yyyy), NO con el de EE. UU.: con MM/dd el rango salía mal o vacío según el día
   $cu = [Globalization.CultureInfo]::CurrentCulture

@@ -288,8 +288,8 @@ const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' 
 const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
-const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 60: agenda de eventos con etiqueta alarma/atención)
-const diasWidgets = () => { const k = [...widgets.keys()]; return k.some(id => tipoDe(id) === 'alarmas') ? 60 : k.some(pide45) ? 45 : 0; };
+const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
+const diasWidgets = () => { const k = [...widgets.keys()]; return k.some(id => tipoDe(id) === 'alarmas') ? 364 : k.some(pide45) ? 45 : 0; };
 const WMIN = { ancho: 160, alto: 80 }, WMAX = 1400; // límites del tamaño a mano
 const gw = id => (ajustes.widgets && ajustes.widgets[id]) || {};
 const ponGw = (id, v) => { ajustes.widgets = { ...ajustes.widgets, [id]: { ...gw(id), ...v } }; };
@@ -571,9 +571,9 @@ function crearBandeja() {
 
 // ---- IPC
 ipcMain.on('abrir-correo', (_, id) => { if (Correo && typeof id === 'string') Promise.resolve(Correo.abrir(id)).catch(e => log('abrir correo ' + e.message)); });
-ipcMain.on('agenda-mas', () => { // +2 semanas de agenda (tope 120 días)
-  if (diasAgenda >= 120) return;
-  diasAgenda = Math.min(120, diasAgenda + 14);
+ipcMain.on('agenda-mas', () => { // +2 semanas de agenda (tope 364 días)
+  if (diasAgenda >= 364) return;
+  diasAgenda = Math.min(364, diasAgenda + 14);
   if (HUMO) { const c = cache.correo; if (c && c.agenda) { c.dias = diasAgenda; c.agenda.push(...extraHumo.filter(x => x[0] < diasAgenda).map(x => x[1])); extraHumo = extraHumo.filter(x => x[0] >= diasAgenda); enviar('correo', c); } return; }
   leerCorreo();
 });

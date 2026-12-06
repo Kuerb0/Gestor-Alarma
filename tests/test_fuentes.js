@@ -14,7 +14,7 @@ assert.strictEqual(normalizar('basura').ok, false);
 assert.strictEqual(normalizar('{"ok":false}').motivo, 'error');
 
 // leer: valida `dias` antes de llamar a Outlook (sin tocarlo)
-(async () => { const { leer } = require('../correo'); for (const mal of [0, 121, 1.5, '7', null, NaN]) { const x = await leer({ dias: mal }); assert.strictEqual(x.ok, false, 'dias ' + mal); assert.match(x.detalle, /dias/); } })();
+(async () => { const { leer } = require('../correo'); for (const mal of [0, 365, 1.5, '7', null, NaN]) { const x = await leer({ dias: mal }); assert.strictEqual(x.ok, false, 'dias ' + mal); assert.match(x.detalle, /dias/); } })();
 
 // wmo
 assert.strictEqual(wmo(0).icono, '☀️'); assert.strictEqual(wmo(3).texto, 'Nublado');

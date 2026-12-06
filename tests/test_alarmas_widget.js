@@ -33,9 +33,9 @@ assert(V.esImportanteEtiqueta({ categorias: ['Clase', 'alarma'] }), 'lista de ca
 const rr = { ok: true, agenda: [
   E('Lejos', now + 20 * d, null, 'Atención'), E('Cerca', now + 5 * h, null, 'Alarma'), E('Sin etiqueta', now + 2 * h, null, ''), E('Clase', now + 3 * h, null, 'Clase'),
   E('Terminado', now - 5 * h, now - 4 * h, 'Alarma'), E('En curso', now - h, now + h, 'Atención urgente'), E('Hoy tarde', now + 9 * h, null, 'alarma'),
-  E('Muy lejos', now + 90 * d, null, 'Alarma'), E('Mañana', now + d + h, null, 'Atención'), E('Todo hoy', new Date(2026, 11, 2).getTime(), new Date(2026, 11, 3).getTime(), 'Alarma', { todoDia: true })] };
+  E('Muy lejos', now + 400 * d, null, 'Alarma'), E('Mañana', now + d + h, null, 'Atención'), E('Todo hoy', new Date(2026, 11, 2).getTime(), new Date(2026, 11, 3).getTime(), 'Alarma', { todoDia: true })] };
 const ev = V.eventosAlarmas(rr, ahora, { n: 8 }).map(e => e.titulo);
-assert.deepStrictEqual(ev, ['Todo hoy', 'En curso', 'Cerca', 'Hoy tarde', 'Mañana', 'Lejos'], 'solo con etiqueta, ni terminados ni a más de 60 días, por inicio');
+assert.deepStrictEqual(ev, ['Todo hoy', 'En curso', 'Cerca', 'Hoy tarde', 'Mañana', 'Lejos'], 'solo con etiqueta, ni terminados ni a más de 364 días, por inicio');
 assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 3 }).length, 3, 'límite n'); assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 99 }).length, 5, 'n inválido = 5');
 assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 8, dias: 10 }).length, 5, 'horizonte'); assert.strictEqual(V.eventosAlarmas(null, ahora).length, 0);
 const Tj = (e) => V.tarjetaAlarma({ i: e.i, f: e.f ?? e.i + h, todoDia: false, ...e }, ahora);

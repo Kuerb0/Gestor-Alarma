@@ -136,9 +136,9 @@
   const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const esImportanteEtiqueta = ev => [].concat((ev && ev.categorias) || (ev && ev.categoria) || []).some(c => ETIQUETAS_IMPORTANTES.some(k => sinTildes(c).includes(k)));
   const esSocialTodoDia = ev => !!(ev && ev.todoDia) && [].concat(ev.categorias || ev.categoria || []).some(c => sinTildes(c).includes('social')); // cumpleaños y similares: entran al widget y se dibujan redondos
-  // próximos eventos con etiqueta (o sociales de todo el día): sin terminar (los de hoy y los en curso entran), por inicio, hasta o.dias días (60) y como mucho o.n (3/5/8)
+  // próximos eventos con etiqueta (o sociales de todo el día): sin terminar (los de hoy y los en curso entran), por inicio, hasta o.dias días (364) y como mucho o.n (3/5/8)
   function eventosAlarmas(r, ahora = new Date(), o = {}) {
-    const now = +ahora, n = o.todos ? 30 : numEventos(o.n), lim = now + (o.dias > 0 ? o.dias : 60) * 864e5;
+    const now = +ahora, n = o.todos ? 30 : numEventos(o.n), lim = now + (o.dias > 0 ? o.dias : 364) * 864e5;
     return lista(r).filter(e => e.f > now && e.i < lim && (esImportanteEtiqueta(e) || esSocialTodoDia(e))).slice(0, n);
   }
   // tarjeta «Cuentas atrás»: color por días, cifra («7» + DÍAS, MAÑANA, HOY), cuenta atrás en vivo con menos de 24 h y AHORA si está en curso; el de todo el día no cuenta horas
