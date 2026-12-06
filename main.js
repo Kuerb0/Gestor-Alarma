@@ -1192,9 +1192,9 @@ async function humo() {
     const wa = widgets.get('alarmas');
     if (!wa) fallos.push('widget Alarmas: no se abre');
     else {
-      if (await n(wa, '.wa-c') !== 2) fallos.push('widget Alarmas: deben salir 2 tarjetas (las de etiqueta), salen ' + await n(wa, '.wa-c'));
+      if (await n(wa, '.wa-f') !== 2) fallos.push('widget Alarmas: deben salir 2 filas (las de etiqueta), salen ' + await n(wa, '.wa-f'));
       if (!(await js(wa, `(t => t.includes('Entrega etiquetada') && t.includes('Cita con atención') && !t.includes('Clase sin etiqueta') && !t.includes('Reunión'))(document.getElementById('w-c').textContent)`))) fallos.push('widget Alarmas: no filtra por etiqueta');
-      if (await n(wa, '.wa-x, #wa-texto, .wa-f') !== 0) fallos.push('widget Alarmas: no debe llevar ×, campo ni filas');
+      if (await n(wa, '.wa-x, #wa-texto') !== 0) fallos.push('widget Alarmas: no debe llevar × ni campo');
       await captura('widget-alarmas', wa);
     }
     ponerWidget('alarmas', false); await esp(200); enviar('correo', previo); }

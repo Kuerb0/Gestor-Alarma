@@ -110,19 +110,19 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo=nothing] .barra progress::-webkit-progress-value { background: var(--txt); } #w[data-estilo=nothing] .barra progress.alto::-webkit-progress-value { background: var(--acento); }
 #w[data-estilo=nothing] .cifra { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -1px; padding: 2px 0 8px; }
 
-/* Alarmas, tono Nothing: filas negras con borde fino y cifra de puntos; eventos de Outlook como tarjetas «Cuentas atrás» del móvil (fondo = color de urgencia por días, texto = tinta) */
-/* widget Alarmas: tarjetas «Cuentas atrás» de los eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js) */
-.wa-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: 1fr; gap: 6px; margin-top: 4px; }
-.wa-rej:first-child { margin-top: 0; }
-#w .wa-c { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 10px; border-radius: 16px; background: var(--cu); color: var(--ink); text-shadow: none; }
-#w .wa-c * { color: var(--ink); }
-#w .wa-o { border-radius: 50%; align-items: center; justify-content: center; text-align: center; padding: 12px 22px; } /* social de todo el día (cumpleaños): óvalo que ocupa la misma celda que un rectángulo */
-#w .wa-o .wa-cf { margin-top: 0; padding-top: 4px; }
-.wa-cg { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; -webkit-mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; mask: radial-gradient(circle, #000 55%, transparent 62%) 0 0 / 2px 2px; }
-.wa-cg.corto { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
-.wa-cl { min-height: 12px; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; line-height: 12px; }
-.wa-cn { margin-top: 6px; font-size: 13px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.wa-cf { margin-top: auto; padding-top: 6px; font-size: 10px; letter-spacing: 1px; opacity: .7; white-space: nowrap; }
+/* widget Alarmas: lista de eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js). Una fila por evento: barra y píldora con el color de la etiqueta, fila teñida por urgencia (más cuanto más cerca) y los días a la derecha */
+.wa-lista { display: flex; flex-direction: column; gap: 4px; }
+#w .wa-f { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 14px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--cu) var(--ti, 6%), rgba(255,255,255,.04)); }
+#w .wa-f::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, #3a3a3a); }
+.wa-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wa-cn { font-size: 13px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-s { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wa-pil { flex: none; max-width: 100px; padding: 1px 7px; border-radius: 999px; background: var(--c, #3a3a3a); color: var(--ink, #fff); font-size: 10px; font-weight: 700; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-cf { font-size: 10px; letter-spacing: .5px; opacity: .65; white-space: nowrap; }
+.wa-d { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.wa-cg { font-size: 20px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--cu); }
+.wa-cg.corto { font-size: 13px; white-space: nowrap; }
+.wa-cl { min-height: 10px; margin-top: 2px; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; line-height: 10px; opacity: .65; }
 
 /* Tipografías del móvil (Nothing Agenda): Doto (puntos) para cifras y cabeceras grandes y Space Mono para el resto del widget Agenda. Licencias OFL en assets/licenses.
    Si un fichero no carga, el navegador cae a la letra de siempre (var(--font)). */

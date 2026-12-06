@@ -145,20 +145,22 @@
   function tarjetaAlarma(e, ahora = new Date()) {
     const T = raiz.Tiempo || require('./tiempo'), now = +ahora, d = diasHasta(e, ahora), curso = !e.todoDia && e.i <= now, vivo = !e.todoDia && !curso && e.i - now < 864e5, col = curso ? '#d71921' : T.urgenciaDias(d) || '#cfcfcf';
     const grande = curso ? 'AHORA' : vivo ? T.formatear(e.i - now, false, 'adaptativo') : d === 0 ? 'HOY' : d === 1 ? 'MAÑANA' : String(d), corto = curso || vivo || d <= 1;
-    return { col, ink: T.tinta(col), grande, etiq: corto ? '' : 'DÍAS', corto, fecha: textoRango(dia0(e.i), 1) };
+    const tinte = curso || d < 2 ? 26 : d < 5 ? 20 : d < 10 ? 14 : d < 15 ? 10 : 6; // % de color de urgencia en el fondo de la fila: más rojo cuanto más cerca
+    return { col, ink: T.tinta(col), grande, etiq: corto ? '' : 'DÍAS', corto, fecha: textoRango(dia0(e.i), 1), tinte };
   }
   const firmaAlarmasEv = (r, o, ahora = new Date()) => (r ? eventosAlarmas(r, ahora, o).map(e => e.i + '|' + e.titulo + (e.i <= +ahora ? 'a' : '')).join() : '') + '|' + !r; // cambia si cambian los eventos visibles o uno entra en curso
   function htmlAlarmasEv(r, o = {}, ahora = new Date()) {
     if (!r) return vacio('Cargando…'); if (!r.ok) return vacio('Agenda no disponible');
     const l = eventosAlarmas(r, ahora, o); if (!l.length) return vacio('Sin eventos con etiqueta alarma/atención');
-    return `<div class="wa-lista"><div class="wa-rej">${l.map(e => { const t = tarjetaAlarma(e, ahora); return `<div class="wa-c${esSocialTodoDia(e) ? ' wa-o' : ''}" style="--cu:${t.col};--ink:${t.ink}" title="${esc(e.titulo)}"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span><span class="wa-cn">${esc(e.titulo)}</span><span class="wa-cf">${t.fecha}</span></div>`; }).join('')}</div></div>`;
+    return `<div class="wa-lista">${l.map(e => { const t = tarjetaAlarma(e, ahora), v = vivoDe(e), cat = [].concat(e.categorias || e.categoria || [])[0] || ''; // barra y píldora llevan el color de la etiqueta; la fila, el tinte de la urgencia
+      return `<div class="wa-f" data-cu="${t.col}" data-ti="${t.tinte}" data-c="${v.c}" data-k="${v.k}" title="${esc(e.titulo)}"><span class="wa-n"><span class="wa-cn">${esc(e.titulo)}</span><span class="wa-s">${cat ? `<span class="wa-pil">${esc(cat)}</span>` : ''}<span class="wa-cf">${t.fecha}</span></span></span><span class="wa-d"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span></span></div>`; }).join('')}</div>`;
   }
   function ticAlarmasEv(el, r, o, ahora = new Date()) { // actualiza en su sitio cifra, etiqueta y color (el orden y el nº ya los vigila firmaAlarmasEv)
     const l = r ? eventosAlarmas(r, ahora, o) : [];
-    el.querySelectorAll('.wa-c').forEach((c, k) => {
+    el.querySelectorAll('.wa-f').forEach((c, k) => {
       if (!l[k]) return; const t = tarjetaAlarma(l[k], ahora), g = c.querySelector('.wa-cg'), b = c.querySelector('.wa-cl');
       if (g.textContent !== t.grande) g.textContent = t.grande; g.classList.toggle('corto', t.corto); if (b.textContent !== t.etiq) b.textContent = t.etiq;
-      c.style.setProperty('--cu', t.col); c.style.setProperty('--ink', t.ink);
+      c.style.setProperty('--cu', t.col); c.style.setProperty('--ti', t.tinte + '%');
     });
   }
   // ---- Widgets mini (cuadrados, una cifra protagonista) de «Nothing Agenda». datos = { correo, meteo, ciudad, tareas, etiquetas, leido (ms de la última lectura de agenda), abre (campo de «+» abierto) }

@@ -199,6 +199,7 @@ const colorea = raiz => { // CSP sin style inline: los colores (data-c), el nº 
   raiz.querySelectorAll('[data-c]').forEach(e => e.style.setProperty('--c', e.dataset.c));
   raiz.querySelectorAll('[data-k]').forEach(e => e.style.setProperty('--ink', e.dataset.k)); // tinta (negro/blanco) de las bandas de color sólido
   raiz.querySelectorAll('[data-col]').forEach(e => { e.style.color = e.dataset.col; }); // color de la cuenta atrás de Alarmas (Tiempo.color)
+  raiz.querySelectorAll('[data-cu]').forEach(e => { e.style.setProperty('--cu', e.dataset.cu); e.style.setProperty('--ti', e.dataset.ti + '%'); }); // urgencia y tinte de las filas de Alarmas
   raiz.querySelectorAll('[data-nh]').forEach(e => e.style.setProperty('--nh', e.dataset.nh));
   raiz.querySelectorAll('.wh [data-y]').forEach(e => { const d = e.dataset; e.style.top = d.y + '%'; if (d.h) e.style.height = d.h + '%'; if (d.x) { e.style.left = d.x + '%'; e.style.width = d.w + '%'; } });
 };

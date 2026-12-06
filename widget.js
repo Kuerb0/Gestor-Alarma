@@ -36,7 +36,7 @@ function pintaTareasW() { // como en Notas: con el campo en uso o una edición e
 const optsAl = () => ({ n: cfg.n, todos: $('w').classList.contains('fijo') }); // con alto a mano se pintan hasta 30 y se desplaza (rueda); en automático, solo n
 function pintaAlarmasW() {
   const ahora = new Date(); firmaAl = VistasAg.firmaAlarmasEv(correo, optsAl(), ahora);
-  morph($('w-c'), VistasAg.htmlAlarmasEv(correo, optsAl(), ahora));
+  morph($('w-c'), VistasAg.htmlAlarmasEv(correo, optsAl(), ahora)); colorea($('w-c'));
 }
 function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola

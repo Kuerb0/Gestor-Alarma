@@ -47,7 +47,8 @@ assert.strictEqual(Tj({ i: now + 50 * d }).col, '#cfcfcf', 'lejos: gris');
 assert.strictEqual(Tj({ i: new Date(2026, 11, 9, 10).getTime() }).fecha, 'MIÉ 9 DIC', 'fecha corta');
 assert.strictEqual(V.tarjetaAlarma({ i: new Date(2026, 11, 2).getTime(), f: new Date(2026, 11, 3).getTime(), todoDia: true }, ahora).grande, 'HOY', 'todo el día de hoy');
 const hh = V.htmlAlarmasEv({ ok: true, agenda: [E('Cita <b>', now + 7 * d, null, 'Alarma'), E('Otra', now + 2 * d, null, 'Clase')] }, { n: 5 }, ahora);
-assert(hh.includes('wa-rej') && (hh.match(/class="wa-c"/g) || []).length === 1 && hh.includes('Cita &lt;b&gt;') && !hh.includes('Otra') && !hh.includes('wa-x') && !hh.includes('wa-texto') && hh.includes('--cu:#ffd21a'), 'tarjeta de color, sin ×, sin campo, título escapado');
+assert(hh.includes('wa-lista') && (hh.match(/class="wa-f"/g) || []).length === 1 && hh.includes('Cita &lt;b&gt;') && !hh.includes('Otra') && !hh.includes('wa-x') && !hh.includes('wa-texto') && hh.includes('data-cu="#ffd21a"') && hh.includes('class="wa-pil"') && hh.includes('>Alarma<') && !hh.includes('wa-o'), 'fila con barra y píldora de etiqueta, sin ×, sin campo, título escapado, sin óvalos');
+assert(Tj({ i: now + d + h }).tinte > Tj({ i: now + 7 * d }).tinte && Tj({ i: now + 7 * d }).tinte > Tj({ i: now + 50 * d }).tinte && Tj({ i: now - h, f: now + h }).tinte === Tj({ i: now + h }).tinte, 'el tinte de la fila crece al acercarse el evento');
 assert(V.htmlAlarmasEv({ ok: true, agenda: [E('X', now + d, null, 'Clase')] }, {}, ahora).includes('Sin eventos con etiqueta alarma/atención'), 'vacío');
 assert(V.htmlAlarmasEv(null, {}, ahora).includes('Cargando') && V.htmlAlarmasEv({ ok: false }, {}, ahora).includes('no disponible'), 'sin cargar / sin agenda');
 const f1 = V.firmaAlarmasEv(rr, { n: 8 }, ahora), f2 = V.firmaAlarmasEv(rr, { n: 8 }, new Date(now + 6 * h));
@@ -66,9 +67,9 @@ assert.deepStrictEqual(V.NUM_EVENTOS, [3, 5, 8]);
 assert([3, 5, 8].every(n => V.numEventos(n) === n) && [undefined, 4, 99, '3'].every(n => V.numEventos(n) === 5), 'numEventos');
 assert.strictEqual(V.eventosAlarmas({ agenda: Array.from({ length: 10 }, (_, k) => ({ titulo: 'e' + k, inicio: new Date(Date.now() + (k + 1) * 36e5).toISOString(), categoria: 'Alarma' })) }, new Date(), { n: 4 }).length, 5, 'n inválido = 5');
 
-// social + todo el día (cumpleaños): entra al widget y se dibuja redondo (wa-o); social con hora o todo el día de otra etiqueta, no
+// social + todo el día (cumpleaños): entra al widget y se dibuja como una fila más; social con hora o todo el día de otra etiqueta, no
 const cumple = E('Cumple <i>', new Date(2026, 11, 10).getTime(), new Date(2026, 11, 11).getTime(), 'Social', { todoDia: true });
 assert(V.esSocialTodoDia(cumple) && !V.esSocialTodoDia(E('Cena', now + d, null, 'Social')) && !V.esSocialTodoDia({ ...cumple, categoria: 'Clase' }), 'esSocialTodoDia');
 const hs = V.htmlAlarmasEv({ ok: true, agenda: [cumple, E('Cena', now + d, null, 'Social'), E('Cita', now + 2 * d, null, 'Alarma')] }, {}, ahora);
-assert.strictEqual((hs.match(/class="wa-c wa-o"/g) || []).length, 1, 'un círculo'); assert.strictEqual((hs.match(/class="wa-c"/g) || []).length, 1, 'una tarjeta normal'); assert(hs.includes('Cumple &lt;i&gt;') && !hs.includes('Cena'), 'título escapado; social con hora fuera');
+assert.strictEqual((hs.match(/class="wa-f"/g) || []).length, 2, 'dos filas: cumpleaños y cita'); assert(hs.includes('Cumple &lt;i&gt;') && !hs.includes('Cena'), 'título escapado; social con hora fuera');
 console.log('test_alarmas_widget (social todo el día) OK');
