@@ -253,9 +253,14 @@ function htmlNotas(lista, o = {}) {
 // Tareas (widget y galería). `lista` = [{ id, texto, hecha, creada }] (null = sin cargar). Pendientes primero (por creación), hechas al final tachadas; hechas = false las oculta;
 // nueva = false quita el campo (tampoco sale en la galería: `uid`). La cabecera `.wt-cab` y la lista `.wt-lista` se repintan por separado (widget.js).
 const porCreada = (a, b) => String(a.creada).localeCompare(String(b.creada));
+// Pendientes: primero las que tienen fecha (la más cercana arriba), luego las demás por creación. `fecha` = 'AAAA-MM-DD' opcional, solo local/móvil (no va a Outlook).
+const porTarea = (a, b) => (a.fecha ? (b.fecha ? String(a.fecha).localeCompare(b.fecha) : -1) : b.fecha ? 1 : 0) || porCreada(a, b);
+const MESES_T = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function htmlTareas(lista, o = {}) {
-  const pend = (lista || []).filter(t => !t.hecha).sort(porCreada), hechas = (lista || []).filter(t => t.hecha).sort(porCreada);
-  const fila = t => `<div class="wt-f${t.hecha ? ' hecha' : ''}" data-id="${esc(t.id)}"><button class="wt-c" aria-pressed="${!!t.hecha}" aria-label="${t.hecha ? 'Desmarcar' : 'Marcar como hecha'}"></button><span class="wt-t">${esc(t.texto)}</span><button class="wt-x" aria-label="Borrar tarea">×</button></div>`;
+  const pend = (lista || []).filter(t => !t.hecha).sort(porTarea), hechas = (lista || []).filter(t => t.hecha).sort(porTarea);
+  const a = o.ahora || new Date(), hoy = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0');
+  const fe = t => { const f = /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : '', est = !f || t.hecha ? '' : f < hoy ? ' vencida' : f === hoy ? ' hoy' : ''; return `<button class="wt-fe${est}" data-fecha="${f}" aria-label="${f ? 'Cambiar fecha' : 'Poner fecha'}">${f ? parseInt(f.slice(8), 10) + ' ' + MESES_T[+f.slice(5, 7) - 1] : 'fecha'}</button>`; };
+  const fila = t => `<div class="wt-f${t.hecha ? ' hecha' : ''}" data-id="${esc(t.id)}"><button class="wt-c" aria-pressed="${!!t.hecha}" aria-label="${t.hecha ? 'Desmarcar' : 'Marcar como hecha'}"></button><span class="wt-t">${esc(t.texto)}</span>${fe(t)}<button class="wt-x" aria-label="Borrar tarea">×</button></div>`;
   const filas = o.hechas !== false ? [...pend, ...hechas] : pend;
   const cab = `<div class="wt-cab"><span class="wt-n puntos">${pend.length}</span><span class="wt-l">TAREAS</span>${hechas.length ? '<button class="wt-lim">LIMPIAR</button>' : ''}</div>`;
   const nueva = o.nueva !== false && !o.uid ? '<input id="wt-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '';

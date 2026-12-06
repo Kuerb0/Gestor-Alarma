@@ -138,6 +138,12 @@ $('w-c').addEventListener('click', e => {
   if (e.target.closest('.mini-mas')) { miniAbre = true; pinta(); return; }
   if (e.target.closest('.mini-sync')) { api.actualizar(); return; }
   const f = e.target.closest('.wt-f'), id = f && f.dataset.id;
+  const fb = e.target.closest('.wt-fe');
+  if (fb) { // fecha: un selector de día suelto junto al botón; vaciarlo quita la fecha
+    const i = document.createElement('input'); i.type = 'date'; i.className = 'wt-fi'; i.value = fb.dataset.fecha; i.setAttribute('aria-label', 'Fecha de la tarea');
+    i.onchange = () => { api.tareasFecha(id, i.value || null); i.remove(); }; i.onblur = () => setTimeout(() => i.remove(), 200);
+    fb.after(i); i.focus(); try { i.showPicker(); } catch {} return;
+  }
   if (e.target.closest('.wt-c')) api.tareasAlternar(id); else if (e.target.closest('.wt-x')) api.tareasBorrar(id); else if (e.target.closest('.wt-lim')) api.tareasLimpiar();
 });
 $('w-c').addEventListener('dblclick', e => { // editar en línea: el texto pasa a ser un campo

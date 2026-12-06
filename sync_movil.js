@@ -1,6 +1,6 @@
 // Sincronización de tareas y notas con la app del móvil (Nothing Agenda) por una carpeta compartida (OneDrive), sin servidor ni cuenta.
 // Cada dispositivo escribe SOLO su fichero `nothing-<equipo>.json` y lee los de los demás: OneDrive nunca crea copias en conflicto.
-// Formato (v1): { v:1, equipo, t: ms, tareas:[{id,texto,hecha,creada,mod}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }
+// Formato (v1): { v:1, equipo, t: ms, tareas:[{id,texto,hecha,creada,mod,fecha?}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }
 // Regla de fusión: por id gana el `mod` (ms) más reciente, sea un elemento o un borrado. Funciones puras: se prueban con node (tests/test_sync_movil.js).
 const fs = require('fs'), os = require('os'), path = require('path');
 

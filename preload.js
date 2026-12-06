@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   tareasAnadir: t => ipcRenderer.invoke('tareas:anadir', t),
   tareasAlternar: id => ipcRenderer.invoke('tareas:alternar', id),
   tareasEditar: (id, t) => ipcRenderer.invoke('tareas:editar', id, t),
+  tareasFecha: (id, f) => ipcRenderer.invoke('tareas:fecha', id, f),
   tareasBorrar: id => ipcRenderer.invoke('tareas:borrar', id),
   tareasLimpiar: () => ipcRenderer.invoke('tareas:limpiar'),
   usoCategorias: () => ipcRenderer.invoke('uso:categorias'),

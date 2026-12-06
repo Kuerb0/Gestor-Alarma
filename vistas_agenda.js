@@ -204,7 +204,7 @@
       const m = Math.max(0, Math.floor((now - d.leido) / 6e4)), hace = m < 60 ? m + ' min' : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d';
       return M('SINCRONIZADO', m < 1 ? 'AHORA' : m < 60 ? m + "'" : m < 1440 ? Math.floor(m / 60) + 'H' : Math.floor(m / 1440) + 'D', (m < 1 ? '' : 'hace ' + hace + ' · ') + 'clic: actualizar', 'mini-clic');
     }
-    const pend = Array.isArray(d.tareas) ? d.tareas.filter(t => !t.hecha).sort((a, b) => String(a.creada).localeCompare(String(b.creada))) : null;
+    const pend = Array.isArray(d.tareas) ? d.tareas.filter(t => !t.hecha).sort((a, b) => (a.fecha ? (b.fecha ? String(a.fecha).localeCompare(b.fecha) : -1) : b.fecha ? 1 : 0) || String(a.creada).localeCompare(String(b.creada))) : null;
     if (que === 'tareas') return !pend ? sin('TAREAS') : M('TAREAS', pend.length, 'pendientes', '', d.abre ? '<input id="mini-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '<button class="mini-mas" aria-label="Añadir tarea">+</button>');
     if (que === 'tarea') return !pend ? sin('TAREA') : !pend.length ? sin('TAREA', 'Sin pendientes') : `<div class="mini mini-tarea"><div class="mini-et">TAREA${pend.length > 1 ? ' · +' + (pend.length - 1) : ''}</div><div class="wt-f mini-tf" data-id="${esc(pend[0].id)}"><button class="wt-c" aria-pressed="false" aria-label="Marcar como hecha"></button><span class="mini-tx">${esc(pend[0].texto)}</span></div></div>`;
     const m = ciudadMeteo(d);

@@ -7,6 +7,11 @@ assert.deepStrictEqual(r.lista.map(x => [x.id, x.mod]), [['a', 5], ['b', 100], [
 assert.deepStrictEqual(r.borrados, [{ id: 'c', mod: 100 }]);
 r = S.registrar([], [{ id: 'c', texto: 'z' }], [{ id: 'c', mod: 100 }], 200); assert.deepStrictEqual(r.borrados, [], 'un id que reaparece deja de estar borrado');
 
+// fecha opcional de la tarea: ponerla o quitarla cuenta como cambio (mod = ahora) y viaja por fusionar
+r = S.registrar([{ id: 'a', texto: 'x', mod: 5 }], [{ id: 'a', texto: 'x', fecha: '2026-12-30' }], [], 300); assert.strictEqual(r.lista[0].mod, 300); assert.strictEqual(r.lista[0].fecha, '2026-12-30');
+r = S.registrar([{ id: 'a', texto: 'x', fecha: '2026-12-30', mod: 5 }], [{ id: 'a', texto: 'x' }], [], 400); assert.strictEqual(r.lista[0].mod, 400); assert(!('fecha' in r.lista[0]));
+assert.strictEqual(S.fusionar([{ id: 'a', texto: 'x', mod: 1 }], [], [{ items: [{ id: 'a', texto: 'x', fecha: '2026-12-30', mod: 9 }], borrados: [] }]).lista[0].fecha, '2026-12-30');
+
 // fusionar: gana el mod más reciente; un borrado más nuevo quita; uno más viejo no
 const loc = [{ id: 'a', texto: 'pc', mod: 10, creada: '1' }, { id: 'b', texto: 'pc', mod: 10, creada: '2' }];
 const rem = [{ items: [{ id: 'a', texto: 'movil', mod: 20, creada: '1' }, { id: 'n', texto: 'nuevo', mod: 1, creada: '3' }, { id: 'b', texto: 'movil', mod: 5, creada: '2' }], borrados: [{ id: 'z', mod: 9 }] }];

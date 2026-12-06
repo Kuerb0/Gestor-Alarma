@@ -730,9 +730,10 @@ ipcMain.handle('notas:anadir', (_, texto) => { // desde el widget de Notas: la n
   const l = leerNotas(); l.unshift({ id: crypto.randomUUID(), texto, creada: new Date().toISOString() });
   const r = guardarNotas(l); if (r.ok) enviar('notas', leerNotas()); return r;
 });
-// ---- tareas del widget Tareas: %APPDATA%\panel\tareas.json [{ id, texto, hecha, creada }] (con `mod` para sincronizar con el móvil)
+// ---- tareas del widget Tareas: %APPDATA%\panel\tareas.json [{ id, texto, hecha, creada, fecha? }] (con `mod` para sincronizar con el móvil)
 const TAREAS = () => path.join(app.getPath('userData'), 'tareas.json');
-const limpiaTarea = t => t && typeof t.id === 'string' && t.id && typeof t.texto === 'string' && t.texto.trim() ? { id: t.id.slice(0, 64), texto: t.texto.trim().slice(0, 200), hecha: t.hecha === true, creada: String(t.creada || '').slice(0, 40), ...(Number.isFinite(t.mod) ? { mod: t.mod } : {}) } : null;
+const fechaTarea = f => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(+new Date(f + 'T12:00')); // día opcional de la tarea; no va a Outlook
+const limpiaTarea = t => t && typeof t.id === 'string' && t.id && typeof t.texto === 'string' && t.texto.trim() ? { id: t.id.slice(0, 64), texto: t.texto.trim().slice(0, 200), hecha: t.hecha === true, creada: String(t.creada || '').slice(0, 40), ...(fechaTarea(t.fecha) ? { fecha: t.fecha } : {}), ...(Number.isFinite(t.mod) ? { mod: t.mod } : {}) } : null;
 function leerTareas() {
   try { const j = JSON.parse(fs.readFileSync(TAREAS(), 'utf8')); return Array.isArray(j) ? j.map(limpiaTarea).filter(Boolean).slice(0, 500) : []; }
   catch { return []; }
@@ -749,6 +750,7 @@ ipcMain.handle('tareas:leer', leerTareas);
 ipcMain.handle('tareas:anadir', (_, texto) => cambiarTareas(l => !textoTarea(texto) ? 'texto no válido' : l.length >= 500 ? 'demasiadas tareas' : [...l, { id: crypto.randomUUID(), texto: textoTarea(texto), hecha: false, creada: new Date().toISOString() }]));
 ipcMain.handle('tareas:alternar', (_, id) => cambiarTareas(l => !idTarea(id) ? 'id no válido' : l.map(t => t.id === id ? { ...t, hecha: !t.hecha } : t)));
 ipcMain.handle('tareas:editar', (_, id, texto) => cambiarTareas(l => !idTarea(id) || !textoTarea(texto) ? 'datos no válidos' : l.map(t => t.id === id ? { ...t, texto: textoTarea(texto) } : t)));
+ipcMain.handle('tareas:fecha', (_, id, f) => cambiarTareas(l => !idTarea(id) || (f !== null && !fechaTarea(f)) ? 'datos no válidos' : l.map(t => { if (t.id !== id) return t; const { fecha, ...r } = t; return f === null ? r : { ...r, fecha: f }; })));
 ipcMain.handle('tareas:borrar', (_, id) => cambiarTareas(l => !idTarea(id) ? 'id no válido' : l.filter(t => t.id !== id)));
 ipcMain.handle('tareas:limpiar', () => cambiarTareas(l => l.filter(t => !t.hecha)));
 // ---- categorías del uso (reglas en categorias_uso.json; se aplican al leer)

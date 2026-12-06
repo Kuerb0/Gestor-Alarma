@@ -331,6 +331,8 @@ select.campo option { background: #111; color: #fff; }
 .wt-c { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--txt); background: none; cursor: pointer; } .wt-c[aria-pressed=true] { background: var(--acento); border-color: var(--acento); }
 .wt-t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; word-break: break-word; } .wt-i { flex: 1; min-width: 0; font-size: 12.5px; padding: 2px 6px; }
 .wt-f.hecha .wt-t { text-decoration: line-through; opacity: .45; }
+.wt-fe { width: auto; height: auto; flex: none; background: none; border: 0; padding: 0 2px; font-size: 10px; letter-spacing: .06em; color: var(--sec); opacity: .45; cursor: pointer; } .wt-fe:hover, .wt-fe[data-fecha]:not([data-fecha=""]) { opacity: 1; } .wt-fe.vencida { color: #d71921; } .wt-fe.hoy { color: #ff7a1a; }
+.wt-fi { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .wt-x { width: auto; height: auto; flex: none; background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 3px; } .wt-x:hover { color: var(--acento); }
 /* ---- temas de contraste de los widgets (data-tema en #w del widget y en las vistas previas de la galería). Cada tema fija texto, halos, trazos y velo; el estilo
    (consumo/cristal/fino/flotante/solido) solo pone el marco y se combina con cualquiera. claro = texto claro para fondo oscuro; oscuro = texto oscuro para fondo claro;
