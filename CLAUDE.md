@@ -37,3 +37,4 @@ Lee con `Read` el documento ANTES de tocar ese tema; si la tarea cruza varios, l
 - `docs/widgets.md`: widgets del escritorio, galería, mini, posición guardada, temas y tema automático.
 - `docs/datos.md`: ficheros de datos, formato de sincronización con el móvil (GitHub y OneDrive), Outlook, categorías.
 - `docs/publicar.md`: actualizador automático, publicar una versión, instalador, icono.
+- `docs/flujograma.md`: cinco diagramas del conjunto, **para humanos**: no lo leas salvo que te lo pidan; si cambias quién lee o escribe qué, actualízalo.

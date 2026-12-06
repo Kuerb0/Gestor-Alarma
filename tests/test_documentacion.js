@@ -71,4 +71,16 @@ for (const f of versionados) {
 }
 assert.ok(fs.existsSync(path.join(raiz, 'scripts', 'publicar.ps1')), 'falta scripts/publicar.ps1');
 
+// 7. docs/flujograma.md: los flujogramas del conjunto (módulos, una alarma, sincronización con el móvil, publicar)
+assert.ok(fs.existsSync(path.join(raiz, 'docs', 'flujograma.md')), 'falta docs/flujograma.md');
+const flujos = [...leer('docs/flujograma.md').matchAll(/```mermaid\r?\n([\s\S]*?)```/g)].map(m => m[1]);
+assert.ok(flujos.length >= 4, `docs/flujograma.md debe tener al menos 4 flujogramas (tiene ${flujos.length})`);
+for (const [i, f] of flujos.entries()) {
+  assert.ok(/^\s*(flowchart|graph|sequenceDiagram)/m.test(f), `flujograma ${i + 1}: tipo Mermaid no válido`);
+  assert.strictEqual((f.match(/\[/g) || []).length, (f.match(/\]/g) || []).length, `flujograma ${i + 1}: corchetes sin cerrar`);
+}
+const raizJs = fs.readdirSync(raiz).filter(f => f.endsWith('.js'));
+const textoFlujo = leer('docs/flujograma.md');
+for (const f of raizJs) assert.ok(textoFlujo.includes(f), `docs/flujograma.md no menciona ${f}`);
+
 console.log('TEST OK');

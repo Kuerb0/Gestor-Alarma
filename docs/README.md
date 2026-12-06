@@ -9,6 +9,7 @@ Documentación técnica del proyecto, escrita para que Claude (y tú) la consult
 | `widgets.md` | Widgets del escritorio, posición guardada, temas de contraste |
 | `datos.md` | Ficheros de datos, sincronización con el móvil, Outlook |
 | `publicar.md` | Publicar una versión, instalador y actualizador |
+| `flujograma.md` | Cinco diagramas: módulos, alarma, agenda, sincronización y publicación (para personas) |
 
 ```mermaid
 flowchart TD
@@ -20,4 +21,5 @@ flowchart TD
     E --> W
     E --> D
     B --> P
+    C -.humanos.-> F[flujograma.md]
 ```

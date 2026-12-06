@@ -15,6 +15,8 @@ flowchart TD
     M --> AC[actualizar.js<br/>Releases de GitHub]
 ```
 
+Más diagramas (módulos, vida de una alarma, agenda, sincronización con el móvil y publicación) en [`docs/flujograma.md`](docs/flujograma.md).
+
 **Cómo se abre**
 - Ratón al borde derecho de la pantalla (en cualquier altura).
 - `Ctrl+Alt+P`: abre fijado / cierra. `Esc`: cierra. 📌 de la cabecera: fija abierto (se recuerda).
