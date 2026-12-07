@@ -5,7 +5,7 @@ Gestor-Alarma: panel lateral para Windows (Electron), fijo al **borde derecho** 
 ```mermaid
 flowchart TD
     OL[Outlook clásico<br/>abierto] -->|outlook.ps1| M[main.js<br/>proceso principal]
-    MO[móvil<br/>GitHub u OneDrive] <-->|sync_movil.js| M
+    MO[móvil<br/>carpeta NothingSync + Syncthing] <-->|sync_movil.js| M
     ME[Open-Meteo] -->|meteo.js| M
     SI[CPU, RAM, disco] -->|sistema.js| M
     AL[alarmas.js<br/>motor de alarmas] --> M
@@ -48,9 +48,7 @@ Datos del panel en `%APPDATA%\panel`: `ajustes.json` y `panel.log`.
 ## Tareas y notas con el móvil (Nothing Agenda)
 `sync_movil.js`: cada dispositivo escribe SOLO su fichero `nothing-<equipo>.json` y lee los de los demás (un fichero por equipo: nunca hay conflictos). Cada 30 s y 2 s después de un cambio local. Formato v1: `{ v:1, equipo, t, tareas:[{id,texto,hecha,creada,mod}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }`, con `mod` en ms; por id gana el `mod` más reciente (un borrado también tiene `mod`). Los borrados del PC se guardan en `%APPDATA%\panel\sync_movil.json`.
 
-**Transporte GitHub (el que usa el móvil, que no ve OneDrive):** API de GitHub contra un repo privado (`Kuerb0/nothing-sync` por defecto; `githubRepo` en `ajustes.json` lo cambia), rama predeterminada, un fichero `nothing-<equipo>.json` por dispositivo (el del móvil, `nothing-movil.json`). Se necesita un token *fine-grained* con permiso **Contents: lectura y escritura** limitado a ese solo repo. Para activarlo: copia el token (`github_pat_EJEMPLO…`) y en la bandeja → *Tareas y notas con el móvil* → *Pegar token de GitHub (del portapapeles)*: se valida, se guarda **cifrado con `safeStorage`** (`%APPDATA%\panel\github.bin`; si el equipo no puede cifrar, no se guarda), se vacía el portapapeles y se sincroniza. *Quitar token de GitHub* lo borra. El menú muestra una línea de estado (Token no válido o sin permiso, Repo no encontrado, Sin conexión, OK) y la hora de la última sincronización. Cada petición tiene 15 s de límite y un fallo no toca nada local ni se reintenta hasta el siguiente ciclo. El token nunca se registra.
-
-**Transporte carpeta (OneDrive):** solo se usa SIN token de GitHub (por defecto `%OneDrive%\NothingSync`, se crea sola si OneDrive está montado; bandeja → *Elegir carpeta…* / desactivar). Con token guardado queda desactivada para no sincronizar dos veces.
+**Transporte: carpeta compartida (desde 1.30):** por defecto `%OneDriveConsumer%\NothingSync` (o `%OneDrive%\NothingSync`), se crea sola si OneDrive está montado. **Syncthing** comparte esa carpeta con el móvil, que la elige en Nothing Agenda → «ELEGIR CARPETA». Sin red ni token. Solo se leen nombres limpios `nothing-<equipo>.json`: las copias en conflicto de Syncthing y los temporales se ignoran. Bandeja → *Tareas y notas con el móvil*: estado y hora de la última sincronización, *Sincronizar ahora*, *Elegir carpeta…*, *Sincronización activa*. Si la carpeta no se puede leer no se toca nada local. Hasta 1.29 iba por la API de GitHub con token; al arrancar se borran sus restos (`github.bin`, `githubRepo`).
 
 **Repintado sin parpadeo (1.21.1):** los widgets y la galería repintan con `morph()` (`graficos.js`), que solo toca los nodos que cambian (conserva hover, foco, scroll y las transiciones). La medida del tema automático apaga el widget un instante, así que se salta si no se movió respecto a la última medida (más de 8 px) y la medida periódica es cada 30 min (antes 5).
 

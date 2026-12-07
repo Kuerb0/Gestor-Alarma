@@ -3,7 +3,7 @@
 Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito: `app.json` lista a mano los ficheros que entran en el instalador y el actualizador instala encima de lo anterior, así que **no se mueve el código a `src/`** sin rehacer ese empaquetado.
 
 ## Procesos de Electron
-- **Principal (`main.js`)**: ventanas (panel, overlay, widgets), bandeja, atajos globales, lecturas periódicas, IPC, prueba de humo (`--humo`). Es el único que toca Outlook, la red, el disco y `safeStorage`.
+- **Principal (`main.js`)**: ventanas (panel, overlay, widgets), bandeja, atajos globales, lecturas periódicas, IPC, prueba de humo (`--humo`). Es el único que toca Outlook, la red y el disco.
 - **`preload.js`**: puente `window.api` con una lista blanca de canales (`CANALES`); un canal nuevo hay que añadirlo ahí.
 - **Panel (`panel.html`/`panel.js`/`panel.css`, `pestana_alarmas.js`)**: las pestañas. **Widgets (`widget.*`)**: ventanitas del escritorio. **Overlay (`overlay.*`)**: fichas de alarmas, sin fondo y que dejan pasar el ratón.
 

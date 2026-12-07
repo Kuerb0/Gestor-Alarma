@@ -28,7 +28,7 @@ Estado: en uso, versión en `package.json` (publicada como Release de GitHub `Ku
 - Los `README.md` y flujogramas de cada carpeta son para humanos: no los leas salvo que te lo pidan.
 
 ## Datos privados (regla del usuario)
-- **Nada privado en el repo ni en los `.md`**: ni tokens (el ejemplo es `github_pat_EJEMPLO…`), ni correos, ni cuentas, ni agenda real. El token de GitHub va cifrado con `safeStorage` en `%APPDATA%\panel\github.bin`, nunca en claro ni en el log. Los datos de prueba son inventados.
+- **Nada privado en el repo ni en los `.md`**: ni tokens (el ejemplo es `github_pat_EJEMPLO…`), ni correos, ni cuentas, ni agenda real. Los datos de prueba son inventados.
 - Datos en `%APPDATA%\panel` (ajustes, tareas, notas, log) y `%APPDATA%\gestor-alarmas` (alarmas). Las pruebas y el humo no tocan los reales.
 
 ## Documentos (`docs/`)
@@ -36,6 +36,6 @@ Lee con `Read` el documento ANTES de tocar ese tema; si la tarea cruza varios, l
 - `docs/estructura.md`: qué hace cada fichero de la raíz, `tests/`, `scripts/` y cómo encajan.
 - `docs/pruebas.md`: qué cubre cada prueba, humo, cómo añadir una.
 - `docs/widgets.md`: widgets del escritorio, galería, mini, posición guardada, temas y tema automático.
-- `docs/datos.md`: ficheros de datos, formato de sincronización con el móvil (GitHub y OneDrive), Outlook, categorías.
+- `docs/datos.md`: ficheros de datos, formato de sincronización con el móvil (carpeta `OneDrive\NothingSync` + Syncthing), Outlook, categorías.
 - `docs/publicar.md`: actualizador automático, publicar una versión, instalador, icono.
 - `docs/flujograma.md`: cinco diagramas del conjunto, **para humanos**: no lo leas salvo que te lo pidan; si cambias quién lee o escribe qué, actualízalo.

@@ -91,13 +91,9 @@ Cada equipo escribe solo su fichero `nothing-<equipo>.json`; por id gana el `mod
 ```mermaid
 flowchart TD
     L[tareas y notas locales<br/>tareas.json, notas.json] --> S[sync_movil.js<br/>fusiona por id y mod]
-    S --> Q{¿hay token<br/>de GitHub?}
-    Q -->|sí| G[API de GitHub<br/>repo privado, rama principal]
-    Q -->|no| OD[carpeta OneDrive<br/>NothingSync]
-    G <--> MO[móvil<br/>nothing-agenda]
-    OD <--> MO
-    G --> E[escribe solo<br/>nothing-equipo.json]
-    OD --> E
+    S --> OD[carpeta OneDrive<br/>NothingSync]
+    OD <-->|Syncthing| MO[móvil<br/>nothing-agenda]
+    OD --> E[escribe solo<br/>nothing-equipo.json]
     S --> B[borrados con mod<br/>tareas_borradas, notas_borradas]
 ```
 

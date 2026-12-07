@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor, safeStorage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, ipcMain, globalShortcut, screen, nativeImage, shell, nativeTheme, Notification, clipboard, desktopCapturer, powerMonitor } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn, execFile } = require('child_process');
 const Act = require('./actualizar'); // versiones nuevas en GitHub Releases
 const Salida = require('./outlook_salida'), limpiar = c => c && Array.isArray(c.agenda) ? { ...c, agenda: Salida.sinCopiasAlarma(c.agenda) } : c; // sin las copias «Alarma» que el Gestor exportó
@@ -535,7 +535,6 @@ function aplicarInicio() { // acceso directo en la carpeta Inicio (la entrada de
 }
 const menu = () => Menu.buildFromTemplate([
   { label: 'Abrir panel', click: abrir },
-  { label: ghToken() ? 'Pegar otro token de GitHub (portapapeles)' : 'Pegar token de GitHub (portapapeles)', click: pegarTokenGitHub },
   { label: 'Fijar abierto', type: 'checkbox', checked: !!ajustes.fijado, click: i => fijar(i.checked) },
   { label: 'Actualizar ahora', click: actualizar },
   ...(nueva ? [{ label: `Actualizar a la ${nueva.version}…`, click: instalarAct }] : []),
@@ -546,13 +545,10 @@ const menu = () => Menu.buildFromTemplate([
   { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas || fichasNunca(), enabled: !fichasNunca(), click: i => ocultarFichas(i.checked) },
   { label: 'Alarmas arriba a la derecha', submenu: [['ver', 'Mostrar siempre'], ['ocultas', 'Ocultas al arrancar (salen al sonar)'], ['nunca', 'Desactivadas']].map(([m, l]) => ({ label: l, type: 'radio', checked: (ajustes.fichas || 'ver') === m, click: () => modoFichas(m) })) },
   { label: 'Tareas y notas con el móvil', submenu: [
-    { label: 'GitHub: ' + (ghToken() ? ghEstado + (ghUlt ? ' · ' + new Date(ghUlt).toLocaleTimeString() : '') : 'sin token'), enabled: false },
-    { label: 'Pegar token de GitHub (del portapapeles)', click: pegarTokenGitHub },
-    { label: 'Quitar token de GitHub', enabled: !!ghToken(), click: quitarTokenGitHub },
-    { type: 'separator' },
-    { label: ghToken() ? 'Carpeta: desactivada (usa GitHub)' : smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
-    { label: 'Sincronizar ahora', enabled: !!(ghToken() || smCarpeta()), click: sincronizarMovil },
-    { label: 'Elegir carpeta…', enabled: !ghToken(), click: elegirCarpetaSync },
+    { label: smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
+    { label: 'Estado: ' + smEstadoTxt + (smUlt ? ' · ' + new Date(smUlt).toLocaleTimeString() : ''), enabled: false },
+    { label: 'Sincronizar ahora', enabled: !!smCarpeta(), click: sincronizarMovil },
+    { label: 'Elegir carpeta…', click: elegirCarpetaSync },
     { label: 'Sincronización activa', type: 'checkbox', checked: ajustes.sincMovil !== false, click: i => { ajustes.sincMovil = i.checked ? undefined : false; guardarAjustes(); tray && tray.setContextMenu(menu()); if (i.checked) sincronizarMovil(); } },
   ] },
   { label: 'Esconder widgets (Ctrl+Alt+J)', type: 'checkbox', checked: widgetsOcultos, click: i => ponerOcultos(i.checked) },
@@ -676,44 +672,24 @@ function smFusionar(rem) {
   }
   escribirJson(SMF(), e); return mio;
 }
-// ---- transporte GitHub: token cifrado con safeStorage en userData\github.bin (nunca se registra ni se guarda en claro)
-const GHF = () => path.join(app.getPath('userData'), 'github.bin');
-let ghTok, ghEstado = 'pendiente', ghUlt = 0, smOcupado = false;
-function ghToken() { if (HUMO) return null; if (ghTok === undefined) { try { ghTok = safeStorage.decryptString(fs.readFileSync(GHF())) || null; } catch { ghTok = null; } } return ghTok; }
+// Estado para el menú de la bandeja. Lo que quede de la antigua sincronización por GitHub (1.29: userData\github.bin con el token cifrado) se borra al arrancar.
+let smEstadoTxt = 'pendiente', smUlt = 0, smOcupado = false;
 const smMenu = () => tray && tray.setContextMenu(menu());
-async function pegarTokenGitHub() {
-  const t = String(await clipboard.readText() || '').trim(); // en Electron 45 readText puede devolver una promesa
-  if (!/^(github_pat_|ghp_)\S{8,}$/.test(t) || t.length < 20 || t.length > 255) return dialog.showMessageBox({ type: 'warning', message: 'El portapapeles no contiene un token de GitHub (empieza por github_pat_ o ghp_).' });
-  if (!safeStorage.isEncryptionAvailable()) return dialog.showMessageBox({ type: 'warning', message: 'Este equipo no permite cifrar el token (safeStorage): no se guarda.' });
-  try { fs.writeFileSync(GHF(), safeStorage.encryptString(t)); } catch (e) { log('github.bin ' + e.message); return; }
-  ghTok = t; ghEstado = 'pendiente'; try { await clipboard.clear(); } catch {} smMenu();
-  new Notification({ title: 'Gestor-Alarma', body: 'Token de GitHub guardado; sincronizando…' }).show();
-  sincronizarMovil().then(() => new Notification({ title: 'Gestor-Alarma', body: 'GitHub: ' + ghEstado }).show());
-}
-function quitarTokenGitHub() { try { fs.rmSync(GHF(), { force: true }); } catch {} ghTok = null; ghEstado = 'pendiente'; smMenu(); sincronizarMovil(); }
+const smPoner = t => { const ant = smEstadoTxt; smEstadoTxt = t; if (t === 'OK') smUlt = Date.now(); if (t !== ant || t === 'OK') smMenu(); };
 async function sincronizarMovil() {
   if (HUMO || ajustes.sincMovil === false || smOcupado) return;
   smOcupado = true;
   try {
-    const token = ghToken();
-    if (token) {
-      const c = { repo: ajustes.githubRepo || undefined, token }, ant = ghEstado;
-      const r = await SM.leerRemotosGitHub(c);
-      if (!r.ok) ghEstado = r.estado; // fallo total: no se toca nada local
-      else { const w = await SM.escribirGitHub({ ...c, d: smFusionar(r.remotos) }); ghEstado = w.ok ? 'OK' : w.estado; if (w.ok) ghUlt = Date.now(); }
-      if (ghEstado !== ant || ghEstado === 'OK') smMenu();
-      return;
-    }
-    const dir = smCarpeta(); if (!dir) return;
+    const dir = smCarpeta(); if (!dir) return smPoner('sin carpeta');
     if (!fs.existsSync(dir) && fs.existsSync(path.dirname(dir))) fs.mkdirSync(dir); // la crea solo si existe la carpeta de arriba (OneDrive montado)
-    const rem = SM.leerRemotos(dir); if (!rem) return; // carpeta sin montar: no tocar nada
-    SM.escribir(dir, smFusionar(rem));
-  } catch (err) { log('sync_movil ' + err.message); }
+    const rem = SM.leerRemotos(dir); if (!rem) return smPoner('carpeta no disponible'); // carpeta sin montar: no tocar nada
+    SM.escribir(dir, smFusionar(rem)); smPoner('OK');
+  } catch (err) { log('sync_movil ' + err.message); smPoner('error (ver registro)'); }
   finally { smOcupado = false; }
 }
 async function elegirCarpetaSync() {
-  const r = await dialog.showOpenDialog({ title: 'Carpeta de sincronización con el móvil (OneDrive)', properties: ['openDirectory', 'createDirectory'], defaultPath: smCarpeta() || undefined });
-  if (r.canceled || !r.filePaths[0]) return; ajustes.sincMovil = r.filePaths[0]; guardarAjustes(); sincronizarMovil(); tray && tray.setContextMenu(menu());
+  const r = await dialog.showOpenDialog({ title: 'Carpeta de sincronización con el móvil (OneDrive + Syncthing)', properties: ['openDirectory', 'createDirectory'], defaultPath: smCarpeta() || undefined });
+  if (r.canceled || !r.filePaths[0]) return; ajustes.sincMovil = r.filePaths[0]; guardarAjustes(); sincronizarMovil(); smMenu();
 }
 // Campos opcionales de notas anidadas (`titulo`, `padre`, `orden`): una app móvil antigua los ignora; aquí se conservan siempre (ver notas_arbol.js)
 const limpiaNota = (n, conMod = true) => n && typeof n.id === 'string' && n.id && n.id.length <= 64 && typeof n.texto === 'string' ? {
@@ -832,6 +808,7 @@ app.whenReady().then(async () => {
   actualizar();
   setTimeout(() => buscar(false), 20e3); setInterval(() => buscar(false), 6 * 36e5);
   setInterval(leerCorreo, 6e4); setInterval(leerMeteo, 18e5);
+  if (!HUMO) { try { fs.rmSync(path.join(app.getPath('userData'), 'github.bin'), { force: true }); } catch {} if ('githubRepo' in ajustes) { delete ajustes.githubRepo; guardarAjustes(); } } // restos de la sync por GitHub (≤ 1.29)
   sincronizarMovil(); setInterval(sincronizarMovil, 3e4);
 });
 app.on('will-quit', () => globalShortcut.unregisterAll());

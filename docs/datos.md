@@ -1,20 +1,19 @@
 # Datos: ficheros, sincronización con el móvil y Outlook
 
-Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlook*.ps1` o el transporte de GitHub en `main.js`. Los datos de ejemplo del repo son siempre inventados.
+Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlook*.ps1` o el transporte por carpeta en `main.js`. Los datos de ejemplo del repo son siempre inventados.
 
 ## Dónde se guarda (no se versiona)
-- `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, `githubRepo`, versión descartada…), `panel.log`, `tareas.json`, `notas.json`, `sync_movil.json` (borrados locales) y `github.bin` (token cifrado con `safeStorage`).
+- `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, versión descartada…), `panel.log`, `tareas.json`, `notas.json` y `sync_movil.json` (borrados locales). Desde 1.30 al arrancar se borran los restos de la antigua sync por GitHub (`github.bin` y `githubRepo`).
 - `%APPDATA%\gestor-alarmas`: `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas`, `burbujas`), `categorias.json` y `outlook-pendiente.json`.
 - `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json`: estado compartido de Ctrl+Alt+J.
-- Con `--humo` todo va a una carpeta temporal y el token no se lee.
+- Con `--humo` todo va a una carpeta temporal y no se sincroniza con el móvil.
 
 ## Sincronización de tareas y notas con el móvil
 - Cada equipo escribe **solo** su fichero `nothing-<equipo>.json` y lee los de los demás: así nunca hay copias en conflicto. Cada 30 s y 2 s después de un cambio local.
 - Formato v1: `{ v:1, equipo, t, tareas:[{id,texto,hecha,creada,mod,fecha?}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }`, con `mod` en ms. Por id gana el `mod` más reciente; un borrado también tiene `mod`.
 - Fecha de tarea: `fecha` opcional `AAAA-MM-DD` (sin clave si no hay). Las tareas con fecha salen primero, la más cercana arriba. Solo viaja en esta sincronización con el móvil: nunca va a Outlook ni a ningún calendario.
 - Notas anidadas (campos opcionales en cada nota, el formato sigue siendo v1; una app antigua los ignora): `padre` (id de otra nota; sin él es raíz), `titulo` y `orden` (criterio de sus hijos, p. ej. `alfa-asc`). Un padre inexistente manda la nota a la raíz y un ciclo se corta en el id menor; nada se borra solo. Plegadas, «última vez abierta» y el orden de la raíz son solo locales (localStorage del panel) para no generar cambios de sync.
-- **Transporte GitHub** (el que usa el móvil): API de GitHub contra un repo privado (`ajustes.githubRepo`), rama predeterminada, token *fine-grained* con permiso Contents lectura y escritura solo en ese repo. Se pega desde el portapapeles (bandeja → Tareas y notas con el móvil), se valida, se cifra con `safeStorage` y se vacía el portapapeles. Cada petición tiene 15 s; un fallo no toca nada local. **El token nunca se registra ni se guarda en claro.**
-- **Transporte carpeta (OneDrive)**: solo sin token (`%OneDrive%\NothingSync` por defecto). Con token queda desactivada para no sincronizar dos veces.
+- **Transporte: carpeta compartida** (1.30): por defecto `%OneDriveConsumer%\NothingSync` (si no existe esa variable, `%OneDrive%`); se crea sola si la carpeta de arriba existe. **Syncthing** comparte esa carpeta con el móvil (la app OneDrive del móvil no sale en su selector de carpetas). Sin red ni token. Solo se leen nombres limpios `nothing-<equipo>.json` (fuera las copias `.sync-conflict-…`, los temporales de Syncthing y los `.tmp`). Bandeja → Tareas y notas con el móvil: *Sincronizar ahora*, *Elegir carpeta…*, *Sincronización activa*. Si la carpeta no se puede leer no se toca nada local. Hasta 1.29 el transporte era la API de GitHub con token.
 
 ## Outlook
 - Solo Outlook **clásico abierto** (COM vía PowerShell). `outlook.ps1 -Dias N` lee la agenda de N días (1-364); `correo.js` limita a 364 y devuelve `{ ok:false, motivo }` en vez de lanzar.

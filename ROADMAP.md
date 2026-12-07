@@ -6,6 +6,7 @@ Hoja de ruta corta. Lo hecho sale de los commits; lo pendiente son propuestas, s
 - 1.26.0 · Notas anidadas (árbol plegable, mover, orden por carpeta, sync con el móvil).
 - 1.27.0 · Fecha opcional en las tareas (las más cercanas primero).
 - 1.28.0 · Widget Alarmas en lista (barra y píldora de etiqueta, fila teñida por urgencia).
+- 1.30.0 · Tareas y notas con el móvil por la carpeta `OneDrive\NothingSync` + Syncthing (sin GitHub ni token).
 - Widgets siempre al fondo (`widgets_fondo.ps1`, `HWND_BOTTOM`) y `medirFondo` sin apagar el widget.
 
 ## Siguiente

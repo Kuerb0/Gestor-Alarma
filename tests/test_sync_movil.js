@@ -32,8 +32,6 @@ fs.writeFileSync(path.join(d, 'nothing-roto.json'), '{');
 const L = S.leerRemotos(d, 'PC'); assert.strictEqual(L.length, 1); assert.deepStrictEqual(L[0].tareas.map(x => x.id), ['m']);
 fs.rmSync(d, { recursive: true });
 
-// ---- GitHub contra un servidor HTTP local falso (nada de red real)
-const http = require('http');
 // notas anidadas (campos opcionales padre/titulo/orden): viajan intactos y gana el mod más reciente (un movimiento remoto posterior se impone)
 {
   const loc = [{ id: 'h', texto: 'x', creada: 'c', mod: 5, padre: 'a' }];
@@ -42,50 +40,27 @@ const http = require('http');
   const g = S.registrar([{ id: 'h', texto: 'x', creada: 'c', mod: 5, padre: 'a' }], [{ id: 'h', texto: 'x', creada: 'c', padre: 'b' }], []);
   assert(g.lista[0].mod > 5 && g.lista[0].padre === 'b', 'mover cambia el mod');
 }
-(async () => {
-  const files = new Map(), peticiones = []; let forzar = 0; // forzar: código de error a devolver
-  const srv = http.createServer((req, res) => {
-    let b = ''; req.on('data', c => b += c); req.on('end', () => {
-      peticiones.push({ m: req.method, u: req.url, auth: req.headers.authorization, ua: req.headers['user-agent'], body: b });
-      if (forzar) { res.statusCode = forzar; return res.end('{}'); }
-      const m = req.url.match(/^\/repos\/([^/]+\/[^/]+)\/contents\/(.*)$/); if (!m || m[1] !== 'Kuerb0/nothing-sync') { res.statusCode = 404; return res.end('{}'); }
-      const n = decodeURIComponent(m[2]);
-      if (!n) return res.end(JSON.stringify([...files].map(([name, f]) => ({ name, sha: f.sha, type: 'file' })).concat([{ name: 'carpeta', type: 'dir' }, { name: 'README.md', type: 'file' }])));
-      if (req.method === 'PUT') { const j = JSON.parse(b), f = files.get(n); if (f && j.sha !== f.sha) { res.statusCode = 409; return res.end('{}'); } files.set(n, { sha: 's' + Date.now() + Math.random(), txt: Buffer.from(j.content, 'base64').toString() }); res.statusCode = f ? 200 : 201; return res.end('{}'); }
-      const f = files.get(n); if (!f) { res.statusCode = 404; return res.end('{}'); }
-      res.end(/raw/.test(req.headers.accept) ? f.txt : JSON.stringify({ sha: f.sha, content: Buffer.from(f.txt).toString('base64') }));
-    });
-  });
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const api = 'http://127.0.0.1:' + srv.address().port, base = { repo: 'Kuerb0/nothing-sync', token: 'github_pat_EJEMPLO', api };
+// carpeta compartida por Syncthing: se ignoran las copias en conflicto, los .tmp, los nombres raros y el propio
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
   const v1 = o => JSON.stringify({ v: 1, ...o });
-  files.set('nothing-movil.json', { sha: 'a', txt: v1({ tareas: [{ id: 'm', texto: 'x', mod: 2 }], notas: [] }) });
-  files.set('nothing-roto.json', { sha: 'b', txt: '{' });
-  files.set('nothing-PC.json', { sha: 'c', txt: v1({ tareas: [{ id: 'propio' }] }) });
-  files.set('otra.json', { sha: 'd', txt: v1({ tareas: [{ id: 'no' }] }) });
-
-  let r = await S.leerRemotosGitHub({ ...base, yo: 'PC' });
-  assert.strictEqual(r.ok, true); assert.deepStrictEqual(r.remotos.map(x => x.tareas.map(t => t.id)), [['m']], 'lee ajenos; ignora propio, roto y no-nothing');
-  assert.ok(peticiones.every(p => p.auth === 'Bearer github_pat_EJEMPLO' && p.ua === 'Gestor-Alarma'));
-
+  fs.writeFileSync(path.join(d, 'nothing-movil.json'), v1({ tareas: [{ id: 'm', texto: 'x', mod: 2 }] }));
+  fs.writeFileSync(path.join(d, 'nothing-movil.sync-conflict-20261207-101010-ABCDEFG.json'), v1({ tareas: [{ id: 'conflicto' }] }));
+  fs.writeFileSync(path.join(d, 'nothing-otro.json.tmp'), v1({ tareas: [{ id: 'tmp' }] }));
+  fs.writeFileSync(path.join(d, '~syncthing~nothing-otro.json.tmp'), v1({ tareas: [{ id: 'st' }] }));
+  fs.writeFileSync(path.join(d, 'nothing-PC.json'), v1({ tareas: [{ id: 'propio' }] }));
+  fs.writeFileSync(path.join(d, 'otra.json'), v1({ tareas: [{ id: 'no' }] }));
+  fs.mkdirSync(path.join(d, '.stfolder'));
+  const L = S.leerRemotos(d, 'PC'); assert.deepStrictEqual(L.map(x => x.tareas.map(t => t.id)), [['m']], 'solo nothing-<equipo>.json ajenos');
+  assert.strictEqual(S.esAjeno('nothing-Portatil_Mario.json', 'PC'), true);
+  assert.strictEqual(S.esAjeno('nothing-PC.json', 'PC'), false);
+  assert.strictEqual(S.esAjeno('nothing-movil.sync-conflict-1.json', 'PC'), false);
+  // el móvil cambia su fichero → el PC lo lee en el siguiente ciclo; solo cambia `t` → no se reescribe
   const d1 = { tareas: [{ id: 'a', texto: 't', mod: 1 }], tareas_borradas: [], notas: [], notas_borradas: [] };
-  files.delete('nothing-PC.json');
-  let w = await S.escribirGitHub({ ...base, d: d1, yo: 'PC' }); assert.deepStrictEqual(w, { ok: true, cambio: true }, 'crea sin sha');
-  assert.strictEqual(JSON.parse(peticiones.at(-1).body).sha, undefined);
-  w = await S.escribirGitHub({ ...base, d: d1, yo: 'PC' }); assert.strictEqual(w.cambio, false, 'solo cambió t: no escribe');
-  w = await S.escribirGitHub({ ...base, d: { ...d1, notas: [{ id: 'n', texto: 'z', mod: 3 }] }, yo: 'PC' }); assert.strictEqual(w.cambio, true, 'actualiza');
-  assert.ok(JSON.parse(peticiones.at(-1).body).sha, 'con sha');
-  assert.strictEqual(JSON.parse(files.get('nothing-PC.json').txt).notas.length, 1);
-
-  for (const [cod, txt] of [[401, 'Token no válido o sin permiso'], [403, 'Token no válido o sin permiso'], [404, 'Repo no encontrado']]) {
-    forzar = cod; r = await S.leerRemotosGitHub({ ...base, yo: 'PC' }); assert.deepStrictEqual(r, { ok: false, estado: txt });
-    w = await S.escribirGitHub({ ...base, d: d1, yo: 'PC' }); assert.strictEqual(w.estado, txt);
-  }
-  forzar = 0; w = await S.escribirGitHub({ ...base, repo: 'otro/repo', d: d1, yo: 'PC' }); assert.strictEqual(w.estado, 'Repo no encontrado');
-  // 409 en el PUT: no reintenta, informa
-  const fx = async (u, o) => o.method === 'PUT' ? { status: 409, text: async () => '{}' } : fetch(u, o);
-  w = await S.escribirGitHub({ ...base, d: { ...d1, notas: [{ id: 'k', mod: 9 }] }, yo: 'PC', fetchFn: fx }); assert.deepStrictEqual(w, { ok: false, cambio: false, estado: 'Error HTTP 409' });
-  srv.close();
-  r = await S.leerRemotosGitHub({ ...base, yo: 'PC' }); assert.deepStrictEqual(r, { ok: false, estado: 'Sin conexión' });
-  console.log('test_sync_movil OK');
-})().catch(e => { console.error(e); process.exit(1); });
+  assert.strictEqual(S.escribir(d, d1, 'PC'), true);
+  assert.strictEqual(S.escribir(d, d1, 'PC'), false, 'solo cambió t: no escribe');
+  assert.ok(!fs.existsSync(path.join(d, 'nothing-PC.json.tmp')), 'no deja el .tmp');
+  fs.rmSync(d, { recursive: true });
+}
+assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
+console.log('test_sync_movil OK');
