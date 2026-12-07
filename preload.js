@@ -69,3 +69,17 @@ contextBridge.exposeInMainWorld('alarmas', {
   silencioHasta: () => ipcRenderer.invoke('silencio:hasta'), // no molestar: hasta cuándo (ms desde 1970; 0 = no)
   alSilencio: cb => ipcRenderer.on('silencio', (_, h) => cb(h)),
 });
+
+// Etiqueta de versión siempre visible (para identificarla en capturas). El número lo pasa el proceso principal (app.getVersion → package.json).
+{
+  const arg = process.argv.find((a) => a.startsWith('--version-app='));
+  if (arg) {
+    window.addEventListener('DOMContentLoaded', () => {
+      const e = document.createElement('div');
+      e.textContent = 'v' + arg.slice('--version-app='.length);
+      e.setAttribute('aria-hidden', 'true');
+      Object.assign(e.style, { position: 'fixed', right: '6px', bottom: '3px', zIndex: '2147483647', pointerEvents: 'none', userSelect: 'none', font: '10px/1 system-ui, sans-serif', color: 'rgba(128,128,128,.7)' });
+      document.body.appendChild(e);
+    });
+  }
+}

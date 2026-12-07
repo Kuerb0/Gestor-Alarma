@@ -186,8 +186,9 @@ function crearVentana() {
   const a = area();
   win = new BrowserWindow({
     x: a.x + a.width, y: a.y, width: PW, height: a.height, frame: false, backgroundMaterial: 'acrylic', backgroundColor: '#00000000', roundedCorners: false, resizable: false, skipTaskbar: true, focusable: true, show: false, icon: ICONO,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: ['--version-app=' + app.getVersion()] },
   });
+  win.setTitle('Gestor-Alarma v' + app.getVersion()); win.on('page-title-updated', e => e.preventDefault()); // la versión (package.json) siempre en el título
   win.setAlwaysOnTop(true, 'pop-up-menu');
   win.loadFile('panel.html');
   win.webContents.on('did-finish-load', () => Object.entries(cache).forEach(([c, d]) => win.webContents.send(c, d)));

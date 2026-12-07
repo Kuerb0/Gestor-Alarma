@@ -17,6 +17,7 @@ Estado: en uso, versión en `package.json` (publicada como Release de GitHub `Ku
 - Publicar: `powershell -ExecutionPolicy Bypass -File scripts/publicar.ps1 [-Notas "…"] [-Ensayo]`; ver `docs/publicar.md`.
 
 ## Reglas
+- La versión visible en la UI sale de package.json (app.getVersion); no la dupliques. El proceso principal la pasa al preload (`--version-app=`) que dibuja la etiqueta `vX.Y.Z` fija y la pone en el título de la ventana.
 - Antes de dar algo por terminado: `npm test` (y `npm run humo` si tocaste `main.js`, `panel.*`, `widget.*` o `overlay.*`).
 - Probar y escribir primero la prueba cuando se cambie lógica pura; no tocar a la vez lógica y estilo.
 - La posición y el tamaño de un widget guardados **mandan**: solo los cambia el usuario (soltar tras arrastrar, soltar un borde, duplicar). Windows puede moverlos o reescalarlos y eso nunca se guarda (`docs/widgets.md`).
