@@ -1016,6 +1016,7 @@ async function humo() {
       if (abiertosDe('tiempo').length !== 1 || !widgets.has('tiempo') || Object.keys(ajustes.widgets).some(id => id.startsWith('tiempo-'))) fallos.push('widget: quitar las copias deja rastro o quita el original'); }
     await js(wt, `document.querySelector('.fr-b[data-d="1"]').click()`); await esp(150);
     if (await n(wt, '.fr-hoy') !== 1) fallos.push('widget Tiempo: las flechas de día no funcionan');
+    await js(wt, `document.querySelector('.fr-b[data-d="-1"]').click()`); await esp(150); // de vuelta a hoy: el único texto del gráfico es el de «ahora»
     // configuración: tamaño grande (más ancho) y ocultar partes
     await js(wt, `document.getElementById('w-g').click()`); await esp(100);
     await js(wt, `document.querySelector('[data-tam=g]').click()`); await esp(300);
@@ -1159,6 +1160,12 @@ async function humo() {
       if (await n(wt, '.wt-f') !== 1) fallos.push('widget Tareas: no se añade la tarea');
       await js(wt, `document.querySelector('.wt-c').click()`); await esp(500);
       if (await n(wt, '.wt-f.hecha') !== 1 || !(await js(wt, `getComputedStyle(document.querySelector('.wt-f.hecha .wt-t')).textDecorationLine === 'line-through'`))) fallos.push('widget Tareas: la tarea marcada no sale tachada');
+      // editar: clic en el texto abre nombre y fecha; Intro guarda los dos
+      await js(wt, `document.querySelector('.wt-t').click()`); await esp(200);
+      if (!(await js(wt, `!!document.querySelector('.wt-ed #wt-edit') && !!document.querySelector('.wt-ed .wt-edf')`))) fallos.push('widget Tareas: clic en la tarea no abre la edición');
+      await captura('widget-tareas-editar', wt);
+      await js(wt, `(() => { document.getElementById('wt-edit').value = 'Tarea editada'; document.querySelector('.wt-edf').value = '2030-01-15'; document.getElementById('wt-edit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`); await esp(600);
+      if (!(await js(wt, `!document.querySelector('.wt-ed') && document.querySelector('.wt-t').textContent === 'Tarea editada' && document.querySelector('.wt-fe').dataset.fecha === '2030-01-15'`))) fallos.push('widget Tareas: la edición no guarda nombre y fecha');
       await captura('widget-tareas', wt);
     }
     ponerWidget('tareas', false); await esp(200); }

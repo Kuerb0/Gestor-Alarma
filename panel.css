@@ -50,6 +50,7 @@ h2 { font-size: 11px; font-weight: 600; color: var(--sec); text-transform: upper
 /* tiempo */
 .ahora { display: flex; align-items: center; gap: 14px; border-radius: 20px; padding: 16px 14px; }
 .ahora .ic { font-size: 54px; line-height: 1; }
+.ico-s { display: block; width: 1em; height: 1em; margin: 0 auto; overflow: visible; } .dias .ic .ico-s { margin-top: 3px; }
 .ahora .t { font-size: 48px; font-weight: 700; }
 .ahora .x { color: var(--sec); font-size: 13px; line-height: 1.5; }
 .ahora .x b { color: var(--txt); font-weight: 600; font-size: 14px; }
@@ -60,13 +61,19 @@ h2 { font-size: 11px; font-weight: 600; color: var(--sec); text-transform: upper
 /* gráfico del día (0–24 h) en un SVG que se escala al ancho útil, sin scroll */
 .franja { display: block; border-radius: 20px; padding: 8px 4px 2px; }
 .fr-g { display: block; width: 100%; height: auto; overflow: visible; }
-.g1 { stop-color: var(--acento); stop-opacity: .55; } .g2 { stop-color: var(--acento); stop-opacity: 0; }
-.fr-l { fill: none; stroke: var(--acento); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: none; }
-.fr-e { stroke: var(--b2); stroke-width: 1; } .fr-ya { stroke: var(--acento); stroke-width: 1.2; stroke-linecap: round; }
-.fr-ll { fill: var(--ac-t); opacity: .6; } .pas { opacity: .45; } .fr-ll.pas { opacity: .3; }
-.fr-p { fill: var(--acento); } .fr-k { fill: var(--txt); stroke: var(--acento); stroke-width: 2; }
-.fr-t { fill: var(--sec); font-size: 10px; text-anchor: middle; } .fr-t.k { fill: var(--txt); font-weight: 700; font-size: 11px; }
-.fr-i { font-size: 15px; text-anchor: middle; } .fr-h { fill: var(--sec); font-size: 10px; text-anchor: middle; }
+:root { --fr-corta: #EF9F27; --fr-larga: #E6F1FB; --fr-abrigo: #85B7EB; --fr-lluvia: #378ADD; --fr-halo: #1c1c1f; } /* tramos de ropa: manga corta, manga larga, abrigo */
+.fr-bc { fill: var(--fr-corta); opacity: .10; } .fr-ba { fill: var(--fr-abrigo); opacity: .07; }
+.fr-halo { fill: none; stroke: var(--fr-halo); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.fr-l { fill: none; stroke: var(--fr-larga); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: none; }
+.fr-l.corta { stroke: var(--fr-corta); } .fr-l.abrigo { stroke: var(--fr-abrigo); }
+.fr-m { stroke: var(--sec); stroke-width: 1; opacity: .6; }
+.ico { fill: none; stroke: var(--sec); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; } .ico .a { stroke: var(--fr-corta); } .ico .z { stroke: #85B7EB; } .ico-nieve .z { stroke-width: 2.2; }
+.ahora .ico { stroke-width: 1.1; } .ahora .ico-luna, .ahora .ico-nube, .ahora .ico-niebla { stroke: var(--txt); }
+.fr-e { stroke: var(--b2); stroke-width: 1; } .fr-ya { stroke: var(--sec); stroke-width: 1; stroke-dasharray: 2 3; stroke-linecap: round; }
+.fr-ll { fill: var(--fr-lluvia); } .pas { opacity: .45; } .fr-ll.pas { opacity: .3; }
+.fr-p { fill: var(--acento); } .fr-k { fill: var(--fr-halo); stroke: var(--fr-larga); stroke-width: 2.4; } .fr-k.corta { stroke: var(--fr-corta); } .fr-k.abrigo { stroke: var(--fr-abrigo); }
+.fr-t { fill: var(--sec); font-size: 10px; text-anchor: middle; } .fr-t.k { fill: var(--txt); font-weight: 500; font-size: 13px; }
+.fr-h { fill: var(--sec); font-size: 10px; text-anchor: middle; }
 /* otro día: la curva de HOY queda detrás, translúcida, para comparar; flechas ‹ › para cambiar de día */
 .fr-hoy { fill: none; stroke: var(--txt); stroke-width: 2; stroke-linecap: round; opacity: .4; }
 .fr-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--txt); }
@@ -331,6 +338,10 @@ select.campo option { background: #111; color: #fff; }
 .wt-c { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--txt); background: none; cursor: pointer; } .wt-c[aria-pressed=true] { background: var(--acento); border-color: var(--acento); }
 .wt-t { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; word-break: break-word; } .wt-i { flex: 1; min-width: 0; font-size: 12.5px; padding: 2px 6px; }
 .wt-f.hecha .wt-t { text-decoration: line-through; opacity: .45; }
+.wt-t { cursor: text; } .wt-t:hover { color: var(--acento); }
+.wt-ed { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .wt-ed .wt-i { flex: 1 1 100%; } .wt-edf { flex: 1; width: auto; min-width: 0; font-size: 11.5px; padding: 3px 8px; }
+.wt-ok, .wt-no { width: 26px; height: 26px; flex: none; padding: 0; border-radius: 50%; border: 1px solid var(--b2); background: none; color: var(--sec); font-size: 14px; line-height: 1; cursor: pointer; } .wt-ok:hover { color: var(--acento); border-color: var(--acento); } .wt-no:hover { color: var(--txt); border-color: var(--sec); }
+.wt-f.editando .wt-fe, .wt-f.editando .wt-x { display: none; }
 .wt-fe { width: auto; height: auto; flex: none; background: none; border: 0; padding: 0 2px; font-size: 10px; letter-spacing: .06em; color: var(--sec); opacity: .45; cursor: pointer; } .wt-fe:hover, .wt-fe[data-fecha]:not([data-fecha=""]) { opacity: 1; } .wt-fe.vencida { color: #d71921; } .wt-fe.hoy { color: #ff7a1a; }
 .wt-fi { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .wt-x { width: auto; height: auto; flex: none; background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 3px; } .wt-x:hover { color: var(--acento); }
@@ -352,13 +363,14 @@ select.campo option { background: #111; color: #fff; }
 [data-tema=contraste] { --txt: #fff; --sec: #fff; --campo: rgba(0,0,0,0); --ambar: #ffd27a; --rojo: #ff8a7e; color-scheme: dark;
   --velo: rgba(0,0,0,.8); --halo: none; --svgf: none; --trazo: color-mix(in srgb, var(--acento) 60%, #fff); --glow: none; --rej: rgba(255,255,255,.8); --ll: 1;
   --pas: .85; --pasll: .75; --pasw: .85; --pista: rgba(255,255,255,.3); --pista-w: rgba(255,255,255,.3); --pout: 1px solid rgba(255,255,255,.8); --barfondo: rgba(0,0,0,.8); }
-[data-tema] .pas { opacity: var(--pas); } [data-tema] .fr-ll { opacity: var(--ll); } [data-tema] .fr-ll.pas { opacity: var(--pasll); } [data-tema] .wh-b.pas { opacity: var(--pasw); }
+[data-tema] .pas { opacity: var(--pas); } [data-tema] .fr-ll.pas { opacity: var(--pasll); } [data-tema] .wh-b.pas { opacity: var(--pasw); }
 [data-tema] .fr-g { filter: var(--svgf); }
-[data-tema] .fr-l { stroke: var(--trazo); filter: var(--glow, drop-shadow(0 0 4px var(--ac-v))); } [data-tema] .fr-ya, [data-tema] .fr-k { stroke: var(--trazo); } [data-tema] .fr-p { fill: var(--trazo); }
+[data-tema] .fr-p { fill: var(--trazo); } /* la curva y el punto de «ahora» conservan el color del tramo de ropa en todos los temas */
+[data-tema=oscuro] { --fr-corta: #c77a00; --fr-larga: #3a3f47; --fr-abrigo: #1f6fc0; --fr-halo: rgba(255,255,255,.85); }
 [data-tema] .fr-e { stroke: var(--rej, var(--b2)); }
 [data-tema] svg text:not(.fr-i) { paint-order: stroke; stroke: var(--tstroke, none); stroke-width: var(--tsw, 0); stroke-linejoin: round; } /* contorno oscuro del texto SVG (claroscuro) */
 [data-tema] .barra progress { outline: var(--pout, none); outline-offset: 0; }
-[data-tema=contraste] .fr-l { stroke-width: 3.3px; } [data-tema=contraste] .fr-ya { stroke-width: 1.8px; } [data-tema=contraste] .fr-hoy { stroke-width: 3px; opacity: .7; } [data-tema=contraste] .fr-k { stroke-width: 3px; }
+[data-tema=contraste] .fr-l { stroke-width: 3.3px; } [data-tema=contraste] .fr-halo { stroke-width: 7px; } [data-tema=contraste] .fr-ya { stroke-width: 1.8px; } [data-tema=contraste] .fr-hoy { stroke-width: 3px; opacity: .7; } [data-tema=contraste] .fr-k { stroke-width: 3px; }
 [data-tema=contraste] .fr-e { stroke-width: 1.5px; } [data-tema=contraste] .wh-l { border-top-width: 1.5px; } [data-tema=contraste] .wh-ya { border-top-width: 3px; } [data-tema=contraste] .wh-in { background: color-mix(in srgb, var(--c) 55%, var(--velo, transparent)); border-width: 2px; }
 [data-tema=contraste] .fr-t, [data-tema=contraste] .fr-h, [data-tema=contraste] .wh-h, [data-tema=contraste] .wh-b { font-weight: 700; }
 .wg-v[data-tema] { text-shadow: var(--halo); } /* vista previa de la galería */

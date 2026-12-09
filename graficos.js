@@ -1,6 +1,6 @@
 // Gráficos compartidos: los usan el panel (pestañas Tiempo y Sistema) y los widgets del escritorio (widget.js). Solo devuelven HTML.
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const W = 340, PX = 16, IY = 17, GT = 58, GB = 112, BY = 126, GH = 150; // ancho del gráfico (viewBox; se escala al ancho útil), margen lateral, y de iconos / máx / mín / base de la lluvia, alto
+const W = 340, PX = 16, IY = 13, GT = 30, GB = 132, GH = 142; // ancho del gráfico (viewBox; se escala al ancho útil), margen lateral, y de los iconos, arriba y base del gráfico (35° y 0°), alto
 // Pone `html` dentro de `el` tocando solo los nodos que cambian (no se pierde hover, foco ni scroll, las transiciones CSS continúan y no hay parpadeo al repintar).
 function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphHijos(el, t.content); }
 function morphHijos(a, b) {
@@ -53,37 +53,70 @@ function alisar(v, sigma) {
   const g = i => { i = Math.abs(i); if (i > n - 1) i = 2 * (n - 1) - i; return v[clamp(i, 0, n - 1)]; };
   return v.map((_, i) => w.reduce((s, wk, k) => s + wk * g(i + k - R), 0) / sw);
 }
+// Tramos de ropa (°C; umbrales para una persona de 1,80 m y 85 kg, que no es friolera): manga corta desde 19°, abrigo por debajo de 12°
+const ROPA = { corta: 19, abrigo: 12 };
+const bandaTemp = t => t >= ROPA.corta ? 'corta' : t < ROPA.abrigo ? 'abrigo' : 'larga';
+// Eje Y fijo de 0 a 35° (mínimo y máximo habituales de Madrid) para comparar días a simple vista; solo crece, de 5 en 5, si el dato se sale
+const rangoTemp = v => [Math.min(0, Math.floor(Math.min(...v) / 5) * 5), Math.max(35, Math.ceil(Math.max(...v) / 5) * 5)];
+// Lluvia: 100 % de probabilidad = todo el alto del gráfico
+const altoLluvia = (pct, alto) => clamp(pct || 0, 0, 100) / 100 * alto;
+// Icono de línea (SVG, sin emoji) a partir del emoji de meteo.js; de noche (antes de las 7 o desde las 21) el sol es luna
+function claveIcono(e, h) {
+  e = String(e || '');
+  if (/⛈/.test(e)) return 'tormenta';
+  if (/🌨|❄/.test(e)) return 'nieve';
+  if (/🌧|🌦/.test(e)) return 'lluvia';
+  if (/🌫/.test(e)) return 'niebla';
+  if (/☁/.test(e)) return 'nube';
+  const noche = h < 7 || h >= 21;
+  if (/⛅/.test(e)) return noche ? 'nube' : 'solnube';
+  if (/☀|🌤/.test(e)) return noche ? 'luna' : 'sol';
+  return 'nube';
+}
+const NUBE = 'M-4.6 4H4.2a3 3 0 0 0 .3-6A4.4 4.4 0 0 0-3.9-2.4A3.2 3.2 0 0 0-4.6 4Z', RAYOS = r => Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return `M${(c * r).toFixed(1)} ${(s * r).toFixed(1)}L${(c * (r + 1.8)).toFixed(1)} ${(s * (r + 1.8)).toFixed(1)}`; }).join('');
+const ICONOS = { // dibujos en una caja de -8 a 8; `a` = parte ámbar (sol), `z` = parte azul (gotas)
+  sol: `<circle class="a" r="3.2"/><path class="a" d="${RAYOS(5)}"/>`,
+  luna: '<path d="M4.6 2.6A6 6 0 1 1-2.6-5.2A4.6 4.6 0 0 0 4.6 2.6Z"/>',
+  nube: `<path d="${NUBE}"/>`,
+  solnube: `<g transform="translate(-2.6 -2.8) scale(.62)"><circle class="a" r="3.2"/><path class="a" d="${RAYOS(5)}"/></g><path d="${NUBE}" transform="translate(1.6 1.6) scale(.85)"/>`,
+  lluvia: `<path d="${NUBE}" transform="translate(0 -2.6)"/><path class="z" d="M-3 4l-1 3M0 4l-1 3M3 4l-1 3"/>`,
+  nieve: `<path d="${NUBE}" transform="translate(0 -2.6)"/><path class="z" d="M-3 5.2h.01M0 6.4h.01M3 5.2h.01"/>`,
+  tormenta: `<path d="${NUBE}" transform="translate(0 -2.6)"/><path class="a" d="M.6 2.6l-2 3h2.4l-1.4 2.8"/>`,
+  niebla: '<path d="M-6-3h12M-7 0h14M-6 3h12M-4 6h8"/>',
+};
+const icono = (e, h) => { const k = claveIcono(e, h); return `<g class="ico ico-${k}">${ICONOS[k]}</g>`; };
+const svgIcono = (e, h) => `<svg class="ico-s" viewBox="-8 -8 16 16" aria-hidden="true">${icono(e, h)}</svg>`; // suelto (resumen y próximos días)
 function franja(horas, ah, ta, ref, nombre, o = {}) {
-  const u = o.uid || ''; // sufijo para los id del SVG si hay varios gráficos a la vez en la página // `o`: ico/lluvia/tmp = false quitan los iconos, la lluvia o las temperaturas cada 3 h
+  const u = o.uid || ''; // sufijo para los id del SVG si hay varios gráficos a la vez en la página // `o`: ico/lluvia = false quitan los iconos o la lluvia
   const [A, B] = rangoH(o, 0, 24), xh = h => PX + (h - A) / (B - A) * (W - 2 * PX); // el eje va de A a B horas
   const HD0 = horas.map((h, i) => h.hd ?? i), S0 = alisar(horas.map(h => h.temp), horas.length > 30 ? SIGMA : 0); // se suaviza el día entero y luego se recorta al rango
   const vis = HD0.map((_, i) => i).filter(i => HD0[i] >= A && HD0[i] <= B);
   if (vis.length < 2) return '';
   const S = vis.map(i => S0[i]); horas = vis.map(i => horas[i]);
   const refV = ref ? ref.map((h, i) => [i, h.temp]).filter(([i]) => i >= A && i <= B) : [], SR = refV.map(([, t]) => t);
-  const n = horas.length, T = horas.map(h => Math.round(h.temp)), TR = SR;
-  const HD = vis.map(i => HD0[i]), enHora = i => Number.isInteger(HD[i]), paso = B - A > 12 ? 3 : B - A > 6 ? 2 : 1; // paso = cada cuántas horas hay iconos, textos y marcas del eje
-  const R = horas.map(h => h.temp); // R = valor real; S = curva suavizada
-  const dmx = Math.max(...T), dmn = Math.min(...T), im = R.indexOf(Math.max(...R)), ii = R.indexOf(Math.min(...R)), hoy = ah >= 0, dentro = hoy && ah >= A && ah <= B;
-  const hi = Math.max(...S, ...SR), lo = Math.min(...S, ...SR), cen = (hi + lo) / 2, semi = Math.max(hi - lo, 6) / 2; // rango mínimo de 6°: un día casi plano se ve plano
-  const mx = cen + semi, mn = cen - semi, yt = v => GB - (v - mn) / (mx - mn) * (GB - GT);
+  const T = horas.map(h => Math.round(h.temp));
+  const HD = vis.map(i => HD0[i]), enHora = i => Number.isInteger(HD[i]), paso = B - A > 12 ? 3 : B - A > 6 ? 2 : 1; // paso = cada cuántas horas hay iconos
+  const dmx = Math.max(...T), dmn = Math.min(...T), hoy = ah >= 0, dentro = hoy && ah >= A && ah <= B;
+  const [lo, hi] = rangoTemp([...horas.map(h => h.temp), ...SR]), yt = v => GB - (v - lo) / (hi - lo) * (GB - GT), f = v => v.toFixed(1);
   const X = HD.map(hd => xh(hd)), p = S.map((v, i) => [X[i], yt(v)]), m = pendientes(p), c = curva(p, m), xa = hoy ? clamp(xh(ah), PX, W - PX) : 0;
   const ya = dentro ? sobreCurva(p, m, xa) : 0; // el punto de «ahora» va sobre la curva
-  const refCurva = TR.length > 1 ? `<path class="fr-hoy" d="${curva(refV.map(([i, v]) => [xh(i), yt(v)]))}"/>` : '';
-  const fin = `L${p[n - 1][0].toFixed(1)} ${BY}L${p[0][0].toFixed(1)} ${BY}Z`;
-  const grupo = cl => `<g clip-path="url(#${cl}${u})"><path class="fr-a" fill="url(#gr${u})" d="${c}${fin}"/><path class="fr-l" d="${c}"/></g>`;
-  const marcas = new Set(dmx === dmn ? [] : [im, ii]); // temperaturas con texto: máx/mín y cada 3 h, sin pisar la de ahora ni las marcadas
-  const lbl = [...marcas].map(i => [i, 1]).concat(Array.from({ length: n }, (_, i) => i).filter(i => o.tmp !== false && enHora(i) && HD[i] % paso === 0 && ![...marcas].some(m => Math.abs(HD[m] - HD[i]) < 2)).map(i => [i, 0]));
-  const textos = lbl.filter(([i]) => Math.abs(HD[i] - ah) >= 2).map(([i, k]) => `<circle class="${k ? 'fr-k' : 'fr-p'}" cx="${p[i][0].toFixed(1)}" cy="${p[i][1].toFixed(1)}" r="${k ? 3.5 : 2}"/><text class="fr-t${k ? ' k' : ''}${HD[i] < ah ? ' pas' : ''}" x="${p[i][0].toFixed(1)}" y="${(p[i][1] - 8).toFixed(1)}">${T[i]}°</text>`).join('');
-  const iconos = horas.map((h, i) => o.ico === false || !enHora(i) || HD[i] % paso || !h.icono ? '' : `<text class="fr-i${HD[i] < ah ? ' pas' : ''}" x="${X[i].toFixed(1)}" y="${IY}">${esc(h.icono)}</text>`).join('');
-  const eje = Array.from({ length: Math.floor(B / paso) - Math.ceil(A / paso) + 1 }, (_, k) => (Math.ceil(A / paso) + k) * paso).map(h => `<text class="fr-h${h < ah ? ' pas' : ''}" x="${xh(h).toFixed(1)}" y="${GH - 4}">${h}h</text>`).join('');
-  const lluvia = horas.map((h, i) => o.lluvia !== false && enHora(i) && h.lluvia > 0 ? `<rect class="fr-ll${HD[i] < ah ? ' pas' : ''}" x="${(X[i] - 1.25).toFixed(1)}" y="${(BY - Math.max(2, h.lluvia * .14)).toFixed(1)}" width="2.5" height="${Math.max(2, h.lluvia * .14).toFixed(1)}" rx="1.25"/>` : '').join('');
+  const yC = yt(ROPA.corta), yA = yt(ROPA.abrigo), an = W - 2 * PX;
+  const fondo = `<rect class="fr-bc" x="${PX}" y="${GT}" width="${an}" height="${f(yC - GT)}"/><rect class="fr-ba" x="${PX}" y="${f(yA)}" width="${an}" height="${f(GB - yA)}"/>`;
+  const refCurva = SR.length > 1 ? `<path class="fr-hoy" d="${curva(refV.map(([i, v]) => [xh(i), yt(v)]))}"/>` : '';
+  const trazo = `<path class="fr-halo" d="${c}"/><path class="fr-l corta" clip-path="url(#kc${u})" d="${c}"/><path class="fr-l larga" clip-path="url(#kl${u})" d="${c}"/><path class="fr-l abrigo" clip-path="url(#ka${u})" d="${c}"/>`;
+  const grupo = cl => `<g clip-path="url(#${cl}${u})">${trazo}</g>`;
+  const hw = an / (B - A); // ancho de una hora: las barras de lluvia la ocupan entera salvo un hueco
+  const lluvia = horas.map((h, i) => { if (o.lluvia === false || !enHora(i) || !(h.lluvia > 0) || HD[i] >= B) return ''; const al = Math.max(1.5, altoLluvia(h.lluvia, GB - GT));
+    return `<rect class="fr-ll${HD[i] < Math.floor(ah) ? ' pas' : ''}" x="${f(X[i] + 1)}" y="${f(GB - al)}" width="${f(Math.max(1, hw - 2))}" height="${f(al)}" rx="2" fill-opacity="${(.25 + clamp(h.lluvia, 0, 100) / 100 * .6).toFixed(2)}"/>`; }).join('');
+  const iconos = horas.map((h, i) => o.ico === false || !enHora(i) || HD[i] % paso || !h.icono ? '' : `<g class="fr-i${HD[i] < ah ? ' pas' : ''}" transform="translate(${f(X[i])} ${IY}) scale(.8)">${icono(h.icono, HD[i])}</g>`).join('');
+  const cada = B - A > 12 ? 6 : 3, marcas = Array.from({ length: 24 / cada - 1 }, (_, k) => (k + 1) * cada).filter(h => h > A && h < B).map(h => `<line class="fr-m" x1="${f(xh(h))}" y1="${GB}" x2="${f(xh(h))}" y2="${GB + 5}"/>`).join('');
+  const ba = bandaTemp(ta);
   return `<div class="franja"><svg class="fr-g" viewBox="0 0 ${W} ${GH}" role="img" aria-label="Temperatura de ${esc(nombre)}, de ${dmn}° a ${dmx}°${hoy ? `, ahora ${Math.round(ta)}°` : ''}">
-    <defs><linearGradient id="gr${u}" x1="0" y1="0" x2="0" y2="1"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></linearGradient>
-      <clipPath id="cp${u}"><rect x="0" y="0" width="${xa.toFixed(1)}" height="${GH}"/></clipPath><clipPath id="cf${u}"><rect x="${xa.toFixed(1)}" y="0" width="${W}" height="${GH}"/></clipPath></defs>
-    ${refCurva}<g class="pas">${grupo('cp')}</g>${grupo('cf')}<line class="fr-e" x1="${PX}" y1="${BY}" x2="${W - PX}" y2="${BY}"/>${lluvia}${iconos}${textos}
-    ${dentro ? `<line class="fr-ya" x1="${xa.toFixed(1)}" y1="${IY + 8}" x2="${xa.toFixed(1)}" y2="${BY}"/><circle class="fr-k" cx="${xa.toFixed(1)}" cy="${ya.toFixed(1)}" r="4.5"/>
-    <text class="fr-t k" x="${clamp(xa, 14, W - 14).toFixed(1)}" y="${(ya - 10).toFixed(1)}">${Math.round(ta)}°</text>` : ''}${eje}</svg></div>`;
+    <defs><clipPath id="cp${u}"><rect x="0" y="0" width="${f(xa)}" height="${GH}"/></clipPath><clipPath id="cf${u}"><rect x="${f(xa)}" y="0" width="${W}" height="${GH}"/></clipPath>
+      <clipPath id="kc${u}"><rect x="0" y="0" width="${W}" height="${f(yC)}"/></clipPath><clipPath id="kl${u}"><rect x="0" y="${f(yC)}" width="${W}" height="${f(yA - yC)}"/></clipPath><clipPath id="ka${u}"><rect x="0" y="${f(yA)}" width="${W}" height="${f(GH - yA)}"/></clipPath></defs>
+    ${fondo}${lluvia}${refCurva}<g class="pas">${grupo('cp')}</g>${grupo('cf')}<line class="fr-e" x1="${PX}" y1="${GB}" x2="${W - PX}" y2="${GB}"/>${marcas}${iconos}
+    ${dentro ? `<line class="fr-ya" x1="${f(xa)}" y1="${IY + 9}" x2="${f(xa)}" y2="${GB}"/><circle class="fr-k ${ba}" cx="${f(xa)}" cy="${f(ya)}" r="5"/>
+    <text class="fr-t k" x="${f(clamp(xa, 16, W - 16))}" y="${f(Math.max(IY + 20, ya - 11))}">${Math.round(ta)}°</text>` : ''}</svg></div>`;
 }
 // Resumen del día bajo el gráfico: máximos (viento, UV) o medias (humedad, sensación, presión, nubes) de sus horas
 function detalles(hs, o = {}) {
@@ -153,12 +186,12 @@ function htmlMeteo(r, dia, t0, o = {}) { // `o` (opcional, solo el widget): graf
   const a = r.actual, hs = horasDe(dia), dsel = r.dias[dia], ah = dia ? -1 : clamp((Number.isFinite(r.ahora) ? r.ahora : new Date().getHours() + new Date().getMinutes() / 60) + (Date.now() - t0) / 36e5, 0, 24);
   const nombre = dia < 3 ? NOM_DIA[dia].toLowerCase() : String(dsel.nombre);
   const nav = max ? `<div class="fr-nav"><button class="fr-b" data-d="-1" aria-label="Día anterior"${dia ? '' : ' disabled'}>‹</button><span aria-live="polite">${esc(dia < 3 ? NOM_DIA[dia] : dsel.nombre)}</span><button class="fr-b" data-d="1" aria-label="Día siguiente"${dia < max ? '' : ' disabled'}>›</button></div>` : '';
-  const resumen = dia ? `<div class="ahora"><div class="ic">${esc(dsel.icono)}</div><div class="t">${Math.round(dsel.max)}°</div>
-    <div class="x"><b>${esc(dsel.texto)}</b><br>mín ${Math.round(dsel.min)}° · lluvia ${Math.round(dsel.lluvia || 0)}%</div></div>` : `<div class="ahora"><div class="ic">${esc(a.icono)}</div><div class="t">${Math.round(a.temp)}°</div>
+  const resumen = dia ? `<div class="ahora"><div class="ic">${svgIcono(dsel.icono, 12)}</div><div class="t">${Math.round(dsel.max)}°</div>
+    <div class="x"><b>${esc(dsel.texto)}</b><br>mín ${Math.round(dsel.min)}° · lluvia ${Math.round(dsel.lluvia || 0)}%</div></div>` : `<div class="ahora"><div class="ic">${svgIcono(a.icono, ah)}</div><div class="t">${Math.round(a.temp)}°</div>
     <div class="x"><b>${esc(a.texto)}</b><br>${esc(r.lugar.nombre)} · viento ${Math.round(a.viento)} km/h</div></div>`;
   const pts = (dia ? dsel.puntos : r.puntos) || [], serie = pts.length > 1 ? pts : hs; // cada 15 min si Open-Meteo los dio (se suavizan en `franja`); si no, por horas
   return { dia, html: nav + (serie.length > 1 && o.graf !== false ? franja(serie, ah, a.temp, dia ? horasDe(0) : null, nombre, o) : '') + (o.res === false ? '' : resumen) + detalles(hs, o) + (o.dias === false ? '' : `
-    <div class="dias">${r.dias.slice(0, o.ndias || 5).map(d => `<div>${esc(String(d.nombre).slice(0, 3))}<span class="ic">${esc(d.icono)}</span><span>${Math.round(d.max)}° <small>${Math.round(d.min)}°</small></span><span class="ll">${Math.round(d.lluvia || 0)}%</span></div>`).join('')}</div>`) };
+    <div class="dias">${r.dias.slice(0, o.ndias || 5).map(d => `<div>${esc(String(d.nombre).slice(0, 3))}<span class="ic">${svgIcono(d.icono, 12)}</span><span>${Math.round(d.max)}° <small>${Math.round(d.min)}°</small></span><span class="ll">${Math.round(d.lluvia || 0)}%</span></div>`).join('')}</div>`) };
 }
 // Varias ciudades: pestañitas (si hay más de una) + el tiempo de la elegida. `m` = { lista: [{ clave, nombre, r }] }, `sel` = clave elegida;
 // `editar` pone una × para quitar la elegida (solo en el panel). Devuelve { html, dia, sel } con `dia` y `sel` ya ajustados.

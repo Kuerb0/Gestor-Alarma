@@ -125,10 +125,32 @@ $('w-c').addEventListener('keydown', e => { // Intro guarda la nota nueva; Mayú
 });
 $('w-c').addEventListener('keydown', e => { // Tareas: Intro añade, Esc vacía; en la edición en línea Intro guarda y Esc cancela
   if (e.target.id === 'wt-texto') { if (e.key === 'Escape') e.target.value = ''; else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) { e.target.value = ''; api.tareasAnadir(v); } } return; }
-  if (e.target.id !== 'wt-edit') return;
-  if (e.key === 'Escape') { e.target.id = ''; pinta(); }
-  else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(), id = e.target.closest('.wt-f').dataset.id; e.target.id = ''; if (v) api.tareasEditar(id, v); else pinta(); }
+  const ed = e.target.closest('.wt-ed'); if (!ed) return;
+  if (e.key === 'Escape') { e.preventDefault(); cierraEdicion(ed, false); }
+  else if (e.key === 'Enter') { e.preventDefault(); cierraEdicion(ed, true); }
 });
+// Editar una tarea: clic en su texto abre en la fila un campo de nombre y uno de fecha. Intro o ✓ guarda, Esc o × cancela; clicar fuera guarda.
+async function cierraEdicion(ed, guardar) {
+  if (ed.dataset.cerrado) return; ed.dataset.cerrado = '1';
+  const id = ed.closest('.wt-f').dataset.id, t = (tareas || []).find(x => x.id === id), v = ed.querySelector('#wt-edit').value.trim(), f = ed.querySelector('.wt-edf').value || null;
+  ed.querySelector('#wt-edit').id = ''; // sin #wt-edit la lista vuelve a repintarse
+  if (guardar && t) {
+    if (v && v !== t.texto) await api.tareasEditar(id, v);
+    if (f !== (t.fecha || null)) await api.tareasFecha(id, f);
+  }
+  pinta();
+}
+function abreEdicion(f) {
+  const t = (tareas || []).find(x => x.id === f.dataset.id); if (!t || $('wt-edit')) return;
+  const ed = document.createElement('div'); ed.className = 'wt-ed';
+  const i = document.createElement('input'); i.id = 'wt-edit'; i.className = 'campo wt-i'; i.maxLength = 200; i.value = t.texto; i.setAttribute('aria-label', 'Nombre de la tarea'); i.autocomplete = 'off';
+  const d = document.createElement('input'); d.type = 'date'; d.className = 'campo wt-edf'; d.value = /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : ''; d.setAttribute('aria-label', 'Fecha de la tarea (vacía: sin fecha)');
+  const ok = document.createElement('button'); ok.className = 'wt-ok'; ok.textContent = '✓'; ok.setAttribute('aria-label', 'Guardar cambios');
+  const no = document.createElement('button'); no.className = 'wt-no'; no.textContent = '×'; no.setAttribute('aria-label', 'Cancelar');
+  ed.append(i, d, ok, no); f.classList.add('editando'); f.querySelector('.wt-t').replaceWith(ed);
+  ed.addEventListener('focusout', e => { if (!ed.contains(e.relatedTarget)) setTimeout(() => { if (!ed.contains(document.activeElement)) cierraEdicion(ed, true); }, 150); });
+  i.focus(); i.select();
+}
 $('w-c').addEventListener('keydown', e => { // mini Tareas: Intro añade, Esc cierra el campo
   if (e.target.id !== 'mini-texto') return;
   if (e.key === 'Escape') { miniAbre = false; e.target.id = ''; pinta(); }
@@ -138,6 +160,9 @@ $('w-c').addEventListener('click', e => {
   if (e.target.closest('.mini-mas')) { miniAbre = true; pinta(); return; }
   if (e.target.closest('.mini-sync')) { api.actualizar(); return; }
   const f = e.target.closest('.wt-f'), id = f && f.dataset.id;
+  const ed = e.target.closest('.wt-ed');
+  if (ed) { if (e.target.closest('.wt-ok')) cierraEdicion(ed, true); else if (e.target.closest('.wt-no')) cierraEdicion(ed, false); return; }
+  if (e.target.closest('.wt-t')) { abreEdicion(f); return; }
   const fb = e.target.closest('.wt-fe');
   if (fb) { // fecha: un selector de día suelto junto al botón; vaciarlo quita la fecha
     const i = document.createElement('input'); i.type = 'date'; i.className = 'wt-fi'; i.value = fb.dataset.fecha; i.setAttribute('aria-label', 'Fecha de la tarea');
@@ -146,13 +171,9 @@ $('w-c').addEventListener('click', e => {
   }
   if (e.target.closest('.wt-c')) api.tareasAlternar(id); else if (e.target.closest('.wt-x')) api.tareasBorrar(id); else if (e.target.closest('.wt-lim')) api.tareasLimpiar();
 });
-$('w-c').addEventListener('dblclick', e => { // editar en línea: el texto pasa a ser un campo
-  const s = e.target.closest('.wt-t'); if (!s) return;
-  const i = document.createElement('input'); i.id = 'wt-edit'; i.className = 'campo wt-i'; i.maxLength = 200; i.value = s.textContent; i.setAttribute('aria-label', 'Editar tarea'); s.replaceWith(i); i.focus(); i.select();
-});
 // mover: arrastrando cualquier parte del cuadro que no sea un control (a mano, no con -webkit-app-region: así los botones reciben los clics en Windows)
 $('w').addEventListener('pointerdown', e => {
-  if (e.button !== 0 || e.target.closest('button, input, textarea, select, label, a, [data-d], .ciu-n')) return;
+  if (e.button !== 0 || e.target.closest('button, input, textarea, select, label, a, [data-d], .ciu-n, .wt-t, .wt-ed')) return;
   const w = $('w'), x0 = e.screenX, y0 = e.screenY; let raf = 0, dx = 0, dy = 0, movido = false;
   w.setPointerCapture(e.pointerId);
   const mueve = ev => { dx = ev.screenX - x0; dy = ev.screenY - y0; if (!movido && Math.abs(dx) + Math.abs(dy) < 3) return; movido = true; w.classList.add('moviendo'); if (!raf) raf = requestAnimationFrame(() => { raf = 0; api.widgetMover(dx, dy, false); }); };
