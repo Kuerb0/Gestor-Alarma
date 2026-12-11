@@ -16,7 +16,7 @@ function pinta() {
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'tareas') pintaTareasW();
   else if (tipo === 'alarmas') pintaAlarmasW();
-  else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>');
+  else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : ESQ);
 }
 function pintaNotasW() { // si se está escribiendo una nota, solo se repinta la lista (el cuadro conserva texto y foco)
   const t = $('wn-texto'), l = $('w-c').querySelector('.wn-lista');

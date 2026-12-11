@@ -20,7 +20,7 @@ Léelo antes de tocar `widget.*`, `graficos.js`, `vistas_agenda.js`, `posicion_w
 - Si la posición guardada no cae en ninguna pantalla, se usa una provisional **sin guardarla** y se recoloca cuando vuelva.
 
 ## Repintado
-Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que solo toca los nodos que cambian. Con `innerHTML` entero se pierden hover, foco, scroll y transiciones. Los constructores de HTML no llevan `style=` ni `on…=` (CSP): los colores van en clases (`u-rojo`…).
+Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que solo toca los nodos que cambian. Con `innerHTML` entero se pierden hover, foco, scroll y transiciones. Los constructores de HTML no llevan `style=` ni `on…=` (CSP): los colores van en clases (`u-rojo`…). Mientras no hay datos se pinta `ESQ` (esqueleto de tres barras que laten, `.vacio.esq` en `widget.css`; en el panel se ve solo «Cargando…»). Lo que `morph` añade o sustituye, incluido lo que reemplaza al esqueleto, entra subiendo 8 px con 55 ms entre bloques (`entra`, con `Element.animate`, que el CSP permite); lo que solo cambia de texto (reloj, cuenta atrás) no se anima. Con «reducir movimiento» de Windows no se anima nada.
 
 ## Temas de contraste
 - `tema` en `ajustes.widgets.<id>.tema`, por defecto `auto`: claro, oscuro, claroscuro, velado o alto contraste. Es independiente del estilo (nothing, consumo, cristal, fino, flotante, líquido, sólido). Los colores son variables CSS en `panel.css` (`[data-tema=…]`).

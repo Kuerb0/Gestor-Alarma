@@ -2,13 +2,21 @@
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const W = 340, PX = 16, IY = 13, GT = 30, GB = 132, GH = 142; // ancho del gráfico (viewBox; se escala al ancho útil), margen lateral, y de los iconos, arriba y base del gráfico (35° y 0°), alto
 // Pone `html` dentro de `el` tocando solo los nodos que cambian (no se pierde hover, foco ni scroll, las transiciones CSS continúan y no hay parpadeo al repintar).
-function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; morphHijos(el, t.content); }
+// Lo que entra nuevo (filas, tarjetas, el contenido que sustituye al esqueleto de «Cargando…») sube 8 px y aparece, uno tras otro (55 ms entre bloques).
+function morph(el, html) { const t = document.createElement('template'); t.innerHTML = html; nEntra = 0; morphHijos(el, t.content); }
+const ESQ = '<div class="vacio esq">Cargando…<i></i><i></i><i></i></div>'; // esqueleto que late mientras llegan los datos (sin CSS se ve solo «Cargando…»)
+let nEntra = 0;
+const quieto = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function entra(n) {
+  if (n.nodeType !== 1 || !n.animate || quieto() || n.classList.contains('esq')) return;
+  n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 55 * Math.min(nEntra++, 8), easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+}
 function morphHijos(a, b) {
   const A = [...a.childNodes], B = [...b.childNodes];
   B.forEach((nb, i) => {
     const na = A[i];
-    if (!na) a.appendChild(nb);
-    else if (na.nodeName !== nb.nodeName) a.replaceChild(nb, na);
+    if (!na) { a.appendChild(nb); entra(nb); }
+    else if (na.nodeName !== nb.nodeName || (na.nodeType === 1 && na.classList.contains('esq'))) { a.replaceChild(nb, na); entra(nb); }
     else if (nb.nodeType === 1) {
       for (const at of [...na.attributes]) if (!nb.hasAttribute(at.name)) na.removeAttribute(at.name);
       for (const at of nb.attributes) if (na.getAttribute(at.name) !== at.value) na.setAttribute(at.name, at.value);
@@ -279,7 +287,7 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
 const fechaNotaW = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', ''); };
 function htmlNotas(lista, o = {}) {
   const nueva = o.nueva !== false && !o.uid ? '<textarea id="wn-texto" class="campo" rows="2" maxlength="5000" aria-label="Nueva nota" placeholder="Nueva nota… (Intro para guardar)"></textarea>' : '';
-  const cuerpo = !lista ? '<div class="vacio">Cargando…</div>' : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
+  const cuerpo = !lista ? ESQ : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
     : lista.filter(n => !n.padre || !lista.some(m => m.id === n.padre)).map(n => `<article class="wn-nota"><div class="wn-t">${esc(n.titulo ? n.titulo + (n.texto ? '\n' + n.texto : '') : n.texto)}</div>${o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : ''}</article>`).join('');
   return nueva + `<div class="wn-lista wn-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
@@ -298,7 +306,7 @@ function htmlTareas(lista, o = {}) {
   const filas = o.hechas !== false ? [...pend, ...hechas] : pend;
   const cab = `<div class="wt-cab"><span class="wt-n puntos">${pend.length}</span><span class="wt-l">TAREAS</span>${hechas.length ? '<button class="wt-lim">LIMPIAR</button>' : ''}</div>`;
   const nueva = o.nueva !== false && !o.uid ? '<input id="wt-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '';
-  const cuerpo = !lista ? '<div class="vacio">Cargando…</div>' : !filas.length ? '<div class="vacio">Sin tareas</div>' : filas.map(fila).join('');
+  const cuerpo = !lista ? ESQ : !filas.length ? '<div class="vacio">Sin tareas</div>' : filas.map(fila).join('');
   return cab + nueva + `<div class="wt-lista wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 

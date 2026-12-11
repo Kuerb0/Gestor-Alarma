@@ -150,7 +150,7 @@
   }
   const firmaAlarmasEv = (r, o, ahora = new Date()) => (r ? eventosAlarmas(r, ahora, o).map(e => e.i + '|' + e.titulo + (e.i <= +ahora ? 'a' : '')).join() : '') + '|' + !r; // cambia si cambian los eventos visibles o uno entra en curso
   function htmlAlarmasEv(r, o = {}, ahora = new Date()) {
-    if (!r) return vacio('Cargando…'); if (!r.ok) return vacio('Agenda no disponible');
+    if (!r) return '<div class="vacio esq">Cargando…<i></i><i></i><i></i></div>'; if (!r.ok) return vacio('Agenda no disponible');
     const l = eventosAlarmas(r, ahora, o); if (!l.length) return vacio('Sin eventos con etiqueta alarma/atención');
     return `<div class="wa-lista">${l.map(e => { const t = tarjetaAlarma(e, ahora), v = vivoDe(e), cat = [].concat(e.categorias || e.categoria || [])[0] || ''; // barra y píldora llevan el color de la etiqueta; la fila, el tinte de la urgencia
       return `<div class="wa-f" data-cu="${t.col}" data-ti="${t.tinte}" data-c="${v.c}" data-k="${v.k}" title="${esc(e.titulo)}"><span class="wa-n"><span class="wa-cn">${esc(e.titulo)}</span><span class="wa-s">${cat ? `<span class="wa-pil">${esc(cat)}</span>` : ''}<span class="wa-cf">${t.fecha}</span></span></span><span class="wa-d"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span></span></div>`; }).join('')}</div>`;
