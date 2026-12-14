@@ -116,10 +116,17 @@ document.querySelectorAll('[data-d]').forEach(g => {
 const ANCHO_BASE = { sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 } };
 function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
-  const z = Math.round(Math.min(2.5, Math.max(.75, window.innerWidth / (b[cfg.tam] || b.m))) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
-  if (String($('w-c').style.zoom || 1) !== String(z)) $('w-c').style.zoom = z;
+  const c = $('w-c'), MIN = .75, MAX = 2.5, paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
+  let z = paso(window.innerWidth / (b[cfg.tam] || b.m));
+  if ($('w').classList.contains('fijo')) { // alto a mano: se busca el mayor zoom con el que todo el contenido cabe también en vertical (si ni al mínimo cabe, se desplaza)
+    const cabe = x => { c.style.zoom = x; return c.scrollHeight <= c.clientHeight + 1; };
+    let lo = MIN, hi = MAX; if (!cabe(lo)) hi = lo; else for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (cabe(m)) lo = m; else hi = m; }
+    z = paso(lo); if (!cabe(z) && z > MIN) z = paso(z - .02); // el redondeo puede pasarse un poco
+  }
+  if (String(c.style.zoom || 1) !== String(z)) c.style.zoom = z;
 }
-window.addEventListener('resize', escala); escala();
+let rafEsc = 0; const pideEscala = () => { cancelAnimationFrame(rafEsc); rafEsc = requestAnimationFrame(escala); };
+window.addEventListener('resize', pideEscala); escala(); setInterval(() => { if ($('w').classList.contains('fijo')) escala(); }, 1500); // el contenido cambia solo (reloj, eventos): se reajusta
 let alto = 0;
 new ResizeObserver(() => { if ($('w').classList.contains('fijo')) return; const h = Math.ceil($('w').getBoundingClientRect().height) + 20; if (h !== alto) { alto = h; api.widgetAlto(h); } }).observe($('w'));
 const ESTILOS = ['nothing', 'consumo', 'cristal', 'fino', 'flotante', 'liquido', 'solido'];
