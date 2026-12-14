@@ -19,6 +19,8 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
 | `sync_movil.js` | fusión de tareas y notas con el móvil (formato v1). |
+| `clasificador_correo.js` | decide qué correos son importantes: puntúa por señales de Outlook (importancia, bandera), VIP, silenciados, palabras de urgencia y envíos automáticos; solo marca, nunca borra (puro). |
+| `etiquetas_correo.js` | etiquetas a mano (importante / no) de los correos: guarda, lista pendientes, evalúa las reglas contra ellas (aciertos, fallos) y sugiere VIP y silenciados (puro). |
 | `outlook_salida.js` | planifica y reconcilia alarmas ↔ eventos de Outlook (`aplicar()` llama al `.ps1`). |
 | `ocultos.js` | estado «widgets escondidos» compartido con Consumo y Bancos. |
 | `virtualizacion.js` | detecta el AppData virtual de un paquete MSIX. |

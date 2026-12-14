@@ -439,3 +439,11 @@ select.campo option { background: #111; color: #fff; }
 #mini-texto { position: absolute; left: 5cqmin; right: 5cqmin; bottom: 5cqmin; width: auto; font-size: 11px; padding: 4px 8px; }
 .mini-tarea .wt-f.mini-tf { border: 0; padding: 0 6px; gap: 6px; align-items: flex-start; max-width: 100%; }
 .mini-tx { font-size: max(10px, 11cqmin); font-weight: 600; line-height: 1.25; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+/* ---- clasificar correos: tarjeta de un correo, botones y resultado de la evaluación */
+#etq { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; } #etq[hidden], #etq [hidden] { display: none; }
+#etq-prog { font-size: 12px; font-weight: 600; }
+#etq-card { position: relative; background: var(--vidrio); border: 1px solid var(--b2); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+#etq-de { font-weight: 600; } #etq-as { font-size: 13px; } #etq-fe { font-size: 11px; opacity: .7; }
+#etq-bt, #etq-pie { display: flex; flex-wrap: wrap; gap: 6px; }
+#etq-res { font-size: 12px; line-height: 1.4; } #etq-res ul { margin: 4px 0 0; padding-left: 16px; }

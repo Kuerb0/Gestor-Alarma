@@ -5,12 +5,13 @@
 #      outlook.ps1 -Crear F [-Ensayo] -> crea el evento del JSON F {titulo,inicio,fin,todoDia,lugar,categoria} en el calendario predeterminado; salida {ok,id}.
 #                                        Con -Ensayo monta el evento pero lo descarta sin guardar: {ok,ensayo}
 #      outlook.ps1 -Leidos F  -> marca como leídos los EntryIDs del array JSON del fichero F; salida {ok,hechos,fallos}
+#      outlook.ps1 -Todos     -> lee TODA la Bandeja de entrada de todos los almacenes (sin límite); salida {ok,correos}
 #      outlook.ps1 -Buzon     -> cuenta los correos sin leer de todas las carpetas de correo; salida {ok,noLeidos}
 #      outlook.ps1 -MarcarBuzon -> marca como leídos todos los correos sin leer de todas las carpetas; salida {ok,hechos,fallos}
 #      outlook.ps1 -BorrarEvento F -> borra el evento del JSON F {id,inicio,recurrente,serie}: la serie entera (serie) o solo la ocurrencia de «inicio»
 # Códigos de salida: 0 = ok · 3 = Outlook cerrado (no se abre solo) · 4 = Outlook no instalado · 5 = otro error
 #      outlook.ps1 -EditarEvento F -> cambia el evento del JSON F {id,inicioOriginal,recurrente,titulo,inicio,fin,todoDia,lugar[,categoria]}; en una serie, solo la ocurrencia de «inicioOriginal»
-param([string]$Abrir, [string]$Leidos, [string]$Crear, [switch]$Ensayo, [int]$Dias = 7, [switch]$Buzon, [switch]$MarcarBuzon, [string]$BorrarEvento, [string]$EditarEvento)
+param([string]$Abrir, [string]$Leidos, [string]$Crear, [switch]$Ensayo, [int]$Dias = 7, [switch]$Todos, [switch]$Buzon, [switch]$MarcarBuzon, [string]$BorrarEvento, [string]$EditarEvento)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
@@ -39,6 +40,27 @@ try {
       try { $x = $ns.GetItemFromID([string]$id); $x.UnRead = $false; $x.Save(); $hechos++ } catch { $fallos++ }
     }
     [ordered]@{ ok = $true; hechos = $hechos; fallos = $fallos } | ConvertTo-Json -Compress
+    exit 0
+  }
+
+  if ($Todos) {
+    # Toda la Bandeja de entrada de cada almacén (cuenta), sin el límite de 40. Solo lee: no cambia nada en Outlook.
+    $yo = ''; try { $yo = [string]$ns.CurrentUser.Name } catch { }
+    $correos = New-Object Collections.Generic.List[object]
+    foreach ($st in $ns.Stores) {
+      try { $bandeja = $st.GetDefaultFolder(6) } catch { continue }
+      $its = $bandeja.Items; $it = $its.GetFirst()
+      while ($it -ne $null) {
+        try {
+          $mail = ''
+          try { if ([string]$it.SenderEmailType -eq 'EX') { $mail = [string]$it.Sender.GetExchangeUser().PrimarySmtpAddress } else { $mail = [string]$it.SenderEmailAddress } } catch { }
+          $paraMi = $null; if ($yo) { try { $paraMi = ([string]$it.To).Contains($yo) } catch { } }
+          $correos.Add([ordered]@{ id = [string]$it.EntryID; de = [string]$it.SenderName; email = $mail; asunto = [string]$it.Subject; fecha = $it.ReceivedTime.ToString('s'); leido = (-not [bool]$it.UnRead); importancia = [int]$it.Importance; bandera = ([int]$it.FlagStatus -eq 2); paraMi = $paraMi; adjuntos = [int]$it.Attachments.Count })
+        } catch { }   # elementos sin Subject/ReceivedTime: se saltan
+        $it = $its.GetNext()
+      }
+    }
+    [ordered]@{ ok = $true; correos = $correos.ToArray() } | ConvertTo-Json -Depth 4 -Compress
     exit 0
   }
 
@@ -119,7 +141,11 @@ try {
   $it = $its.GetFirst()
   while ($it -ne $null -and $correos.Count -lt 40) {
     try {
-      $correos.Add([ordered]@{ id = [string]$it.EntryID; de = [string]$it.SenderName; asunto = [string]$it.Subject; fecha = $it.ReceivedTime.ToString('s'); leido = (-not [bool]$it.UnRead) })
+      $mail = ''
+      try { if ([string]$it.SenderEmailType -eq 'EX') { $mail = [string]$it.Sender.GetExchangeUser().PrimarySmtpAddress } else { $mail = [string]$it.SenderEmailAddress } } catch { }
+      $paraMi = $null
+      try { $yo = [string]$ns.CurrentUser.Name; if ($yo) { $paraMi = ([string]$it.To).Contains($yo) } } catch { }
+      $correos.Add([ordered]@{ id = [string]$it.EntryID; de = [string]$it.SenderName; email = $mail; asunto = [string]$it.Subject; fecha = $it.ReceivedTime.ToString('s'); leido = (-not [bool]$it.UnRead); importancia = [int]$it.Importance; bandera = ([int]$it.FlagStatus -eq 2); paraMi = $paraMi; adjuntos = [int]$it.Attachments.Count })
     } catch { }   # elementos sin Subject/ReceivedTime: se saltan
     $it = $its.GetNext()
   }

@@ -267,6 +267,63 @@ $('c-conf-ok').onclick = async () => {
   evAviso(r && r.ok ? `Marcados ${plural(r.hechos, 'correo')}` + (r.fallos ? ` (${r.fallos} no se pudieron)` : '') : 'No se pudo marcar el buzón');
 };
 
+// ---- clasificar correos: etiquetas a mano (I importante · N no · S saltar · Z deshacer) con las que luego se afinan las reglas
+let etq = { cola: [], hechas: [], prog: null, total: 0 };
+function etqVista(on) { $('correo').hidden = on; $('cbuzon').hidden = on; $('etq').hidden = !on; if (on) $('cbarra').hidden = true; else marcaSel(); }
+function etqPinta() {
+  const c = etq.cola[0], p = etq.prog || { total: 0, importantes: 0 };
+  $('etq-prog').textContent = `Etiquetados ${p.total} (${p.importantes} importantes) · quedan ${etq.cola.length} de ${etq.total}`;
+  $('etq-card').hidden = !c;
+  if (c) { $('etq-de').textContent = c.de + (c.email ? ' <' + c.email + '>' : ''); $('etq-as').textContent = c.asunto || '(sin asunto)'; $('etq-fe').textContent = c.fecha ? fechaCorta(c.fecha) : ''; }
+  else $('etq-res').textContent = etq.total ? 'Todo etiquetado' : 'No hay correos';
+  ['etq-si', 'etq-no', 'etq-salta'].forEach(i => { $(i).disabled = !c; }); $('etq-deshacer').disabled = !etq.hechas.length;
+}
+async function etqAbrir() {
+  $('c-clasif').disabled = true; $('c-clasif').textContent = 'Leyendo la bandeja…';
+  let r = null; try { r = await api.etiquetasLeer(); } catch {}
+  $('c-clasif').disabled = false; $('c-clasif').textContent = 'Clasificar correos';
+  if (!r || !r.ok) return evAviso(r && r.motivo === 'cerrado' ? 'Outlook está cerrado' : 'No se pudo leer la bandeja');
+  etq = { cola: r.pendientes, hechas: [], prog: r.progreso, total: r.total }; $('etq-res').textContent = '';
+  etqVista(true); etqPinta(); $('etq').focus();
+}
+async function etqPon(v) { // true / false; null = saltar (no guarda nada)
+  const c = etq.cola.shift(); if (!c) return;
+  etq.hechas.push({ c, v }); etqPinta();
+  if (v === null) return;
+  let r = null; try { r = await api.etiquetasPoner(c.id, v); } catch {}
+  if (r && r.ok) { etq.prog = r.progreso; etqPinta(); } else evAviso('No se pudo guardar la etiqueta');
+}
+async function etqDeshacer() {
+  const h = etq.hechas.pop(); if (!h) return;
+  etq.cola.unshift(h.c); $('etq-res').textContent = ''; etqPinta();
+  if (h.v === null) return;
+  let r = null; try { r = await api.etiquetasPoner(h.c.id, null); } catch {}
+  if (r && r.ok) { etq.prog = r.progreso; etqPinta(); }
+}
+async function etqEvaluar() {
+  let r = null; try { r = await api.etiquetasEvaluar(); } catch {}
+  const o = $('etq-res');
+  if (!r || !r.ok) { o.textContent = 'No se pudo evaluar'; return; }
+  if (!r.total) { o.textContent = 'Etiqueta algunos correos primero'; return; }
+  const pc = x => x === null ? '–' : Math.round(x * 100) + ' %';
+  const s = r.sugerencias || { vip: [], silenciados: [] };
+  o.innerHTML = `<b>Acierto ${pc(r.exactitud)}</b> sobre ${r.total} · precisión ${pc(r.precision)} · cobertura ${pc(r.recall)}`
+    + `<br>Falsos positivos ${r.falsosPositivos} · se le escapan ${r.falsosNegativos}`
+    + (s.vip.length ? `<br>Siempre importantes: ${s.vip.map(esc).join(', ')}` : '')
+    + (s.silenciados.length ? `<br>Siempre no importantes: ${s.silenciados.map(esc).join(', ')}` : '')
+    + (r.fallos.length ? '<ul>' + r.fallos.slice(0, 8).map(f => `<li>${f.esperado ? 'Se le escapa' : 'Falso positivo'}: ${esc(f.de)} — ${esc(f.asunto)} (${f.puntos})</li>`).join('') + '</ul>' : '');
+}
+$('c-clasif').onclick = etqAbrir;
+$('etq-si').onclick = () => etqPon(true); $('etq-no').onclick = () => etqPon(false); $('etq-salta').onclick = () => etqPon(null);
+$('etq-deshacer').onclick = etqDeshacer; $('etq-eval').onclick = etqEvaluar;
+$('etq-cerrar').onclick = () => { etqVista(false); };
+$('etq').addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'i') etqPon(true); else if (k === 'n') etqPon(false); else if (k === 's') etqPon(null); else if (k === 'z') etqDeshacer(); else return;
+  e.preventDefault();
+});
+
 // ---- agenda
 const SVG_PIN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16.5V22"/><path d="M8.5 3h7l-1 6.5 3 3.2V15h-12v-2.3l3-3.2z"/></svg>';
 const SVG_LAPIZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';

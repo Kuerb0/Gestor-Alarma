@@ -139,7 +139,8 @@
   // próximos eventos con etiqueta (o sociales de todo el día): sin terminar (los de hoy y los en curso entran), por inicio, hasta o.dias días (364) y como mucho o.n (3/5/8)
   function eventosAlarmas(r, ahora = new Date(), o = {}) {
     const now = +ahora, n = o.todos ? 30 : numEventos(o.n), lim = now + (o.dias > 0 ? o.dias : 364) * 864e5;
-    return lista(r).filter(e => e.f > now && e.i < lim && (esImportanteEtiqueta(e) || esSocialTodoDia(e))).slice(0, n);
+    const solo = o.solo === 'atencion' ? e => [].concat(e.categorias || e.categoria || []).some(c => sinTildes(c).includes('atencion')) : e => esImportanteEtiqueta(e) || esSocialTodoDia(e); // «solo Atención»: nada de Alarma ni sociales
+    return lista(r).filter(e => e.f > now && e.i < lim && solo(e)).slice(0, n);
   }
   // tarjeta «Cuentas atrás»: color por días, cifra («7» + DÍAS, MAÑANA, HOY), cuenta atrás en vivo con menos de 24 h y AHORA si está en curso; el de todo el día no cuenta horas
   function tarjetaAlarma(e, ahora = new Date()) {
@@ -151,7 +152,7 @@
   const firmaAlarmasEv = (r, o, ahora = new Date()) => (r ? eventosAlarmas(r, ahora, o).map(e => e.i + '|' + e.titulo + (e.i <= +ahora ? 'a' : '')).join() : '') + '|' + !r; // cambia si cambian los eventos visibles o uno entra en curso
   function htmlAlarmasEv(r, o = {}, ahora = new Date()) {
     if (!r) return '<div class="vacio esq">Cargando…<i></i><i></i><i></i></div>'; if (!r.ok) return vacio('Agenda no disponible');
-    const l = eventosAlarmas(r, ahora, o); if (!l.length) return vacio('Sin eventos con etiqueta alarma/atención');
+    const l = eventosAlarmas(r, ahora, o); if (!l.length) return vacio(o.solo === 'atencion' ? 'Sin eventos con etiqueta Atención' : 'Sin eventos con etiqueta alarma/atención');
     return `<div class="wa-lista">${l.map(e => { const t = tarjetaAlarma(e, ahora), v = vivoDe(e), cat = [].concat(e.categorias || e.categoria || [])[0] || ''; // barra y píldora llevan el color de la etiqueta; la fila, el tinte de la urgencia
       return `<div class="wa-f" data-cu="${t.col}" data-ti="${t.tinte}" data-c="${v.c}" data-k="${v.k}" title="${esc(e.titulo)}"><span class="wa-n"><span class="wa-cn">${esc(e.titulo)}</span><span class="wa-s">${cat ? `<span class="wa-pil">${esc(cat)}</span>` : ''}<span class="wa-cf">${t.fecha}</span></span></span><span class="wa-d"><span class="wa-cg${t.corto ? ' corto' : ''}">${esc(t.grande)}</span><span class="wa-cl">${t.etiq}</span></span></div>`; }).join('')}</div>`;
   }

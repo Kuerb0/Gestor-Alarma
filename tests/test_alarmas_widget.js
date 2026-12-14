@@ -38,6 +38,7 @@ const ev = V.eventosAlarmas(rr, ahora, { n: 8 }).map(e => e.titulo);
 assert.deepStrictEqual(ev, ['Todo hoy', 'En curso', 'Cerca', 'Hoy tarde', 'Mañana', 'Lejos'], 'solo con etiqueta, ni terminados ni a más de 364 días, por inicio');
 assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 3 }).length, 3, 'límite n'); assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 99 }).length, 5, 'n inválido = 5');
 assert.strictEqual(V.eventosAlarmas(rr, ahora, { n: 8, dias: 10 }).length, 5, 'horizonte'); assert.strictEqual(V.eventosAlarmas(null, ahora).length, 0);
+assert.deepStrictEqual(V.eventosAlarmas(rr, ahora, { n: 8, solo: 'atencion' }).map(e => e.titulo), ['En curso', 'Mañana', 'Lejos'], 'solo Atención: sin Alarma ni sociales');
 const Tj = (e) => V.tarjetaAlarma({ i: e.i, f: e.f ?? e.i + h, todoDia: false, ...e }, ahora);
 assert.deepStrictEqual([Tj({ i: now - h, f: now + h }).grande, Tj({ i: now - h, f: now + h }).etiq, Tj({ i: now - h, f: now + h }).col], ['AHORA', '', '#d71921'], 'en curso');
 assert(/[0-9]/.test(Tj({ i: now + 5 * h }).grande) && Tj({ i: now + 5 * h }).etiq === '' && Tj({ i: now + 5 * h }).corto, 'menos de 24 h: cuenta atrás en vivo');

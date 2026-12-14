@@ -168,6 +168,7 @@ const WVARIANTES = [
   { tipo: 'tareas', nombre: 'Tareas · Lista', cfg: { tam: 'm', hechas: true, nueva: false } },
   { tipo: 'tareas', nombre: 'Tareas · Con añadir', cfg: { tam: 'm', hechas: false, nueva: true } },
   { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
+  { tipo: 'alarmas', nombre: 'Alarmas · Solo Atención', cfg: { tam: 'm', n: 5, solo: 'atencion' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
   { tipo: 'mini', nombre: 'Mini · Días', cfg: { tam: 'm', que: 'dias' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (min)', cfg: { tam: 'm', que: 'min' } },

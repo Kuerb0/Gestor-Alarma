@@ -317,7 +317,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
-  if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n); // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
+  if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n), n.solo = c.solo === 'atencion' ? 'atencion' : ''; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); }
   { const d0 = tipo === 'agenda' ? 8 : 0, d1 = tipo === 'agenda' ? 20 : 24; if (tipo === 'tiempo' || tipo === 'agenda') { n.h0 = Number.isInteger(c.h0) ? Math.max(0, Math.min(22, c.h0)) : d0; n.h1 = Math.max(n.h0 + 2, Math.min(24, Number.isInteger(c.h1) ? c.h1 : d1)); } } // rango de horas editable: eje del gráfico del Tiempo / línea de tiempo de la Agenda
   return n;
@@ -604,6 +604,35 @@ ipcMain.handle('crear-evento', async (_, ev) => {
 ipcMain.handle('buzon:contar', async () => {
   if (HUMO) return { ok: true, total: (cache.correo && cache.correo.noLeidos) || 0 };
   return Correo ? Correo.contarBuzon() : { ok: false, motivo: 'error' };
+});
+// ---- etiquetado de correos para el clasificador: tus etiquetas (importante / no) en etiquetas-correo.json, fuera del repo
+const Etiq = require('./etiquetas_correo.js');
+const ETIQ = () => path.join(app.getPath('userData'), 'etiquetas-correo.json');
+let todosCorreo = []; // última lectura de toda la bandeja (solo en memoria)
+const leerEtiq = () => { try { return Etiq.limpiar(JSON.parse(fs.readFileSync(ETIQ(), 'utf8'))); } catch { return {}; } };
+const vistaEtiq = () => {
+  const e = leerEtiq();
+  return { ok: true, total: todosCorreo.length, progreso: Etiq.progreso(e), pendientes: Etiq.pendientes(todosCorreo, e).map(({ id, de, email, asunto, fecha }) => ({ id, de, email, asunto, fecha })) };
+};
+const CORREOS_HUMO = [['Ana Pérez', 'ana@ejemplo.es', 'Reunión mañana: confirmar hora'], ['Tienda Ejemplo', 'no-reply@tienda.ejemplo', 'Oferta de verano -30%'], ['Luis Gómez', 'luis@ejemplo.es', 'RE: Factura de marzo']]
+  .map(([de, email, asunto], i) => ({ id: 'h' + i, de, email, asunto, fecha: `2026-03-0${i + 1}T09:00:00`, leido: false, importancia: 1, bandera: false, paraMi: true, adjuntos: 0 }));
+ipcMain.handle('etiquetas:leer', async () => {
+  if (HUMO) todosCorreo = CORREOS_HUMO;
+  else {
+    if (!Correo) return { ok: false, motivo: 'error' };
+    const r = await Correo.leerTodos(); if (!r.ok) return { ok: false, motivo: r.motivo };
+    todosCorreo = r.correos;
+  }
+  return vistaEtiq();
+});
+ipcMain.handle('etiquetas:poner', (_, id, valor) => { // valor: true / false / null (quitar la etiqueta)
+  if (typeof id !== 'string' || !id || ![true, false, null].includes(valor)) return { ok: false };
+  try { escribirJson(ETIQ(), Etiq.etiquetar(leerEtiq(), todosCorreo.find(c => c.id === id) || { id }, valor, Date.now())); return { ok: true, progreso: Etiq.progreso(leerEtiq()) }; }
+  catch (e) { log('etiquetas ' + e.message); return { ok: false }; }
+});
+ipcMain.handle('etiquetas:evaluar', () => { // cómo de bien acierta el clasificador con tus etiquetas + remitentes que siempre etiquetaste igual
+  const e = leerEtiq(), ev = Etiq.evaluar(e, ajustes.reglasCorreo);
+  return { ok: true, ...ev, fallos: ev.fallos.slice(0, 30), sugerencias: Etiq.sugerirListas(e) };
 });
 ipcMain.handle('buzon:marcar', async () => {
   if (HUMO) { const c = cache.correo; if (c && c.correos) { c.correos.forEach(x => { x.leido = true; }); c.noLeidos = 0; enviar('correo', c); } return { ok: true, hechos: 0, fallos: 0 }; }
@@ -969,7 +998,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 42 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 43 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   await js(win, `document.querySelectorAll('.wg')[0].click()`); await esp(1200);
   if (!widgets.has('tiempo') || cfgWidget('tiempo').dias !== false || cfgWidget('tiempo').tam !== 'p') fallos.push('galería: pulsar una variante no abre el widget con su configuración');

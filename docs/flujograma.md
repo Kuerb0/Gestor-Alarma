@@ -27,6 +27,8 @@ flowchart TD
         US[uso.js]
         SY[sync_movil.js]
         NA[notas_arbol.js]
+        CC[clasificador_correo.js]
+        EC[etiquetas_correo.js]
         OS[outlook_salida.js]
         OC[ocultos.js]
     end

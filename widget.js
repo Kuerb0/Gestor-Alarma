@@ -33,7 +33,7 @@ function pintaTareasW() { // como en Notas: con el campo en uso o una edición e
   morph($('w-c'), htmlTareas(tareas, cfg));
 }
 // Alarmas = eventos de Outlook con etiqueta alarma/atención (como el móvil): tarjetas «Cuentas atrás»; el reloj repinta solo si cambian los eventos visibles y, si no, actualiza cifra y color en su sitio
-const optsAl = () => ({ n: cfg.n, todos: $('w').classList.contains('fijo') }); // con alto a mano se pintan hasta 30 y se desplaza (rueda); en automático, solo n
+const optsAl = () => ({ n: cfg.n, solo: cfg.solo, todos: $('w').classList.contains('fijo') }); // con alto a mano se pintan hasta 30 y se desplaza (rueda); en automático, solo n
 function pintaAlarmasW() {
   const ahora = new Date(); firmaAl = VistasAg.firmaAlarmasEv(correo, optsAl(), ahora);
   morph($('w-c'), VistasAg.htmlAlarmasEv(correo, optsAl(), ahora)); colorea($('w-c'));
@@ -64,7 +64,7 @@ function pintaCfg() {
   const tam = [['p', 'Pequeño'], ['m', 'Mediano'], ['g', 'Grande']].map(([k, n]) => `<button class="cfg-b" data-tam="${k}" aria-pressed="${cfg.tam === k}">${n}</button>`).join('');
   const niv = Object.keys(NIVELES).map(n => `<button class="cfg-b" data-niv="${n}">${n}</button>`).join('');
   const sw = SEC.map(([k, n]) => `<label class="cfg-c"><input type="checkbox" data-k="${k}"${cfg[k] !== false ? ' checked' : ''}> ${n}</label>`).join('');
-  const na = tipo === 'alarmas' ? `<div class="cfg-f"><span>Eventos</span>${VistasAg.NUM_EVENTOS.map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
+  const na = tipo === 'alarmas' ? `<div class="cfg-f"><span>Eventos</span>${VistasAg.NUM_EVENTOS.map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div><div class="cfg-f"><span>Etiqueta</span><button class="cfg-b" data-solo="" aria-pressed="${cfg.solo !== 'atencion'}">Alarma + Atención</button><button class="cfg-b" data-solo="atencion" aria-pressed="${cfg.solo === 'atencion'}">Solo Atención</button></div>` : '';
   const nd = tipo === 'tiempo' ? `<div class="cfg-f"><span>Próx. días</span>${[3, 5, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '';
   const hop = (de, a, v) => Array.from({ length: a - de + 1 }, (_, k) => de + k).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join(''); // rango de horas editable (mín. 2 h entre Desde y Hasta)
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
@@ -85,6 +85,7 @@ $('w-cfg').addEventListener('click', e => {
   if (b.dataset.tam) { cfg.tam = b.dataset.tam; $('w').classList.remove('fijo'); } // elegir un tamaño vuelve al automático
   else if (b.dataset.nd) cfg.ndias = +b.dataset.nd;
   else if (b.dataset.na) cfg.n = +b.dataset.na;
+  else if (b.dataset.solo !== undefined) cfg.solo = b.dataset.solo;
   else if (b.dataset.niv) Object.entries(NIVELES[b.dataset.niv]).forEach(([k, v]) => cfg[k] = !!v);
   guardaCfg();
 });

@@ -7,7 +7,10 @@ let r = normalizar('{"ok":true,"noLeidos":0,"correos":[],"agenda":null}');
 assert.deepStrictEqual(r, { ok: true, noLeidos: 0, correos: [], agenda: [], categorias: [] });
 const c1 = { id: 'A', de: 'X', asunto: 'S', fecha: '2026-11-16T09:00:00', leido: false };
 r = normalizar(JSON.stringify({ ok: true, noLeidos: 1, correos: c1, agenda: { titulo: 'T', inicio: '2026-11-16T10:00:00', fin: '2026-11-16T11:00:00', todoDia: false, lugar: '' } }));
-assert.deepStrictEqual(r.correos, [c1]); assert.strictEqual(r.agenda.length, 1); assert.strictEqual(r.noLeidos, 1);
+// campos para el clasificador: si Outlook no los da (caché antigua) salen neutros
+assert.deepStrictEqual(r.correos, [{ ...c1, email: '', importancia: 1, bandera: false, paraMi: null, adjuntos: 0 }]); assert.strictEqual(r.agenda.length, 1); assert.strictEqual(r.noLeidos, 1);
+r = normalizar(JSON.stringify({ ok: true, correos: [{ ...c1, email: 'a@x.test', importancia: 2, bandera: true, paraMi: true, adjuntos: 2 }, { ...c1, importancia: 9, bandera: 'si', paraMi: 'x', adjuntos: -3 }], agenda: [] }));
+assert.deepStrictEqual(r.correos.map(m => [m.email, m.importancia, m.bandera, m.paraMi, m.adjuntos]), [['a@x.test', 2, true, true, 2], ['', 1, false, null, 0]]);
 r = normalizar(JSON.stringify({ ok: true, noLeidos: 2, correos: [c1, { ...c1, id: 'B', leido: true }], agenda: [] }));
 assert.strictEqual(r.correos.length, 2); assert.strictEqual(r.correos[1].leido, true);
 assert.strictEqual(normalizar('basura').ok, false);

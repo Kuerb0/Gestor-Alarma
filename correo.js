@@ -23,7 +23,8 @@ function normalizar(crudo) {
     return {
       ok: true,
       noLeidos: Number(j.noLeidos) || 0,
-      correos: arr(j.correos).map(c => ({ id: String(c.id || ''), de: String(c.de || ''), asunto: String(c.asunto || ''), fecha: String(c.fecha || ''), leido: !!c.leido })),
+      correos: arr(j.correos).map(c => ({ id: String(c.id || ''), de: String(c.de || ''), email: String(c.email || ''), asunto: String(c.asunto || ''), fecha: String(c.fecha || ''), leido: !!c.leido,
+        importancia: [0, 1, 2].includes(c.importancia) ? c.importancia : 1, bandera: c.bandera === true, paraMi: typeof c.paraMi === 'boolean' ? c.paraMi : null, adjuntos: Math.max(0, Number(c.adjuntos) || 0) })),
       agenda: arr(j.agenda).map(a => ({ titulo: String(a.titulo || ''), inicio: String(a.inicio || ''), fin: String(a.fin || ''), todoDia: !!a.todoDia, lugar: String(a.lugar || ''), categoria: String(a.categoria || ''), categorias: arr(a.categorias).map(String), color: /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : null, id: String(a.id || ''), recurrente: !!a.recurrente })),
       categorias: arr(j.categorias).filter(c => c && c.nombre).map(c => ({ nombre: String(c.nombre), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : null })),
     };
@@ -102,6 +103,16 @@ async function crearEvento(ev, { ensayo = false } = {}) {
   finally { try { fs.unlinkSync(f); } catch {} }
 }
 
+// Toda la Bandeja de entrada de todas las cuentas, sin límite (solo lee; puede tardar): { ok, correos } o { ok:false, motivo }
+async function leerTodos() {
+  try {
+    const r = await ps(['-Todos'], 10 * 60 * 1000);
+    if (r.codigo !== 0) return { ok: false, motivo: MOTIVOS[r.codigo] || 'error', detalle: r.err.trim().slice(0, 300) || undefined };
+    const n = normalizar(r.out);
+    return n.ok ? { ok: true, correos: n.correos } : n;
+  } catch (e) { return { ok: false, motivo: 'error', detalle: e.message }; }
+}
+
 // Cuenta los correos sin leer de todas las carpetas de correo: { ok, total }
 async function contarBuzon() {
   try {
@@ -153,4 +164,4 @@ async function editarEvento(ev) {
   finally { try { fs.unlinkSync(f); } catch {} }
 }
 
-module.exports = { leer, desdeCache, abrir, marcarLeidos, normalizar, crearEvento, validarEvento, contarBuzon, marcarBuzon, borrarEvento, editarEvento };
+module.exports = { leer, leerTodos, desdeCache, abrir, marcarLeidos, normalizar, crearEvento, validarEvento, contarBuzon, marcarBuzon, borrarEvento, editarEvento };
