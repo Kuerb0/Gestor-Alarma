@@ -122,10 +122,11 @@ document.querySelectorAll('[data-d]').forEach(g => {
   g.addEventListener('dblclick', () => { $('w').classList.remove('fijo'); api.widgetTam(null); });
 });
 // Escala con el ancho: el contenido (barras, cifras, agenda, filas…) crece o encoge según lo ancha que esté la ventana respecto a su ancho de serie (main.js, WIDGETS.ancho). El Tiempo y el mini ya se escalan solos (viewBox / cqmin).
-const ANCHO_BASE = { sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 } };
+const ANCHO_BASE = (() => { const b = { p: 260, m: 320, g: 420 }; return { sistema: b, agenda: b, notas: b, tareas: b, alarmas: b }; })(); // misma base para todos: a igual ancho, igual zoom y mismo tamaño de letra
 function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
-  const c = $('w-c'), MIN = .75, MAX = tipo === 'tareas' || tipo === 'notas' ? 1.6 : 2.5, paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
+  const c = $('w-c'), MIN = .75, MAX = 1.6, // mismo tope para todos: así el texto de unos widgets no se dispara frente al de otros
+     paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
   let z = paso(window.innerWidth / (b[cfg.tam] || b.m));
   if ($('w').classList.contains('fijo')) { // alto a mano: se busca el mayor zoom con el que todo el contenido cabe también en vertical (si ni al mínimo cabe, se desplaza)
     const cabe = x => { c.style.zoom = x; return c.scrollHeight <= c.clientHeight + 1; };
