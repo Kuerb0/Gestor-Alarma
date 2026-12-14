@@ -11,7 +11,7 @@ Léelo antes de tocar `widget.*`, `graficos.js`, `vistas_agenda.js`, `posicion_w
 ## Orden de ventanas: siempre al fondo
 - Electron no tiene «siempre al fondo»: `widgets_fondo.ps1` (lanzado por `vigilarFondoWidgets()` en `main.js`, vive con la app, no en el humo) reenvía a `HWND_BOTTOM` (sin activar) las ventanas visibles del proceso cuyo título empieza por «Widget ·» (el `<title>` de `widget.html`; `tests/test_fondo_widgets.js` vigila que sigan de acuerdo) unas 10 veces por segundo. Un `showInactive`, un clic o Windows pueden subirlas, pero como mucho una décima.
 - El panel y el overlay de alarmas siguen `alwaysOnTop`: el script no los toca (su título es otro).
-- `medirFondo` ya no apaga el widget: cada widget lleva `setContentProtection(true)` (Windows 10 2004+ lo excluye de la captura), así que `desktopCapturer` ve el fondo sin él. Efecto secundario: un grabador de pantalla tampoco ve los widgets.
+- Los widgets salen en los recortes y grabaciones de pantalla (no llevan `setContentProtection`). `medirFondo` apaga el widget un instante (`setOpacity(0)`, 120 ms) para ver el fondo sin él y lo devuelve en el `finally`; solo mide si se movió o cada 30 min.
 - Ojo: `widgets_fondo.ps1` está en la lista de `app.json`.
 
 ## Posición y tamaño: lo guardado manda

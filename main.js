@@ -390,7 +390,6 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   const w = new BrowserWindow({ ...p, width: anchoWidget(id), height: altoFijo(id) || 200, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, show: false, icon: ICONO,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   widgets.set(id, w);
-  if (!HUMO) { try { w.setContentProtection(true); } catch (e) { log('protección de captura ' + e.message); } } // Windows 10 2004+: la captura de pantalla no ve el widget, así que medirFondo no tiene que apagarlo
   cargarWidget(w, id);
   w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); medirLuego(id, 900); });
   w.once('ready-to-show', () => { if (!completa && !widgetsOcultos) w.showInactive(); });
@@ -471,10 +470,11 @@ function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo
 async function medirFondo(id) {
   const w = widgets.get(id);
   if (HUMO || completa || widgetsOcultos || !w || w.isDestroyed() || temaDe(id) !== 'auto' || !w.isVisible()) return;
-  let tema = 'claroscuro';
+  let tema = 'claroscuro', apagado = false;
   try {
-    // el widget está excluido de la captura (setContentProtection al crearlo): se mide el fondo sin apagarlo ni parpadear
+    // los widgets SÍ salen en los recortes de pantalla; para medir el fondo se apaga este un instante (opacidad 0) y se devuelve en el finally
     const b = w.getBounds(); medido.set(id, b); const d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
+    w.setOpacity(0); apagado = true; await pausaMs(120);
     const fuentes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
     const f = fuentes.find(s => s.display_id === String(d.id)) || (fuentes.length === pantallas.length ? fuentes[pantallas.findIndex(x => x.id === d.id)] : null) || (fuentes.length === 1 ? fuentes[0] : null);
     if (!f || f.thumbnail.isEmpty()) throw new Error('sin captura de la pantalla ' + d.id);
@@ -485,7 +485,7 @@ async function medirFondo(id) {
     const trozo = f.thumbnail.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }), { width, height } = trozo.getSize();
     tema = TemaFondo.decidirTema(trozo.toBitmap(), width, height, temaEf.get(id)).tema;
   } catch (e) { log('tema: no se pudo medir el fondo de «' + id + '» (' + (e && e.message || e) + '); claroscuro'); }
-  finally { /* nada que restaurar */ }
+  finally { if (apagado && !w.isDestroyed()) w.setOpacity(1); }
   if (!widgets.has(id) || temaDe(id) !== 'auto') return; // lo quitaron o cambió a mano mientras se medía
   const antes = temaEf.get(id); temaEf.set(id, tema); enviarTemaW(id);
   if (antes !== tema) { log('tema de «' + id + '»: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
@@ -1112,6 +1112,12 @@ async function humo() {
         ponerWidget('agenda', true, { tam: 'm', modo: 'horas', h0: Math.max(0, hh - 1), h1: Math.min(24, Math.max(0, hh - 1) + 6), todo: true, lugar: false, ndias: 3 }); await esp(900);
         if (await n(wa, '.wh-b') < 2 || await n(wa, '.wchip') !== 1) fallos.push('widget Agenda: el modo horas no pinta bloques');
         await captura('widget-agenda-horas', wa);
+        ponerWidget('agenda', true, { tam: 'm', modo: 'horas', horiz: true, h0: Math.max(0, hh - 1), h1: Math.min(24, Math.max(0, hh - 1) + 6), todo: true, lugar: false, ndias: 3 }); await esp(900);
+        if (await n(wa, '.wh.hz .wh-b') < 2) fallos.push('widget Agenda: el modo horas en horizontal no pinta bloques');
+        if (await wa.webContents.executeJavaScript("(() => { const r = [...document.querySelectorAll('.wh.hz .wh-b')].map(b => b.getBoundingClientRect()); return r.some(q => q.width < 8 || q.height < 8); })()")) fallos.push('widget Agenda: bloques del horario horizontal sin tamaño');
+        await captura('widget-agenda-horas-horizontal', wa);
+        ponerWidget('agenda', true, { tam: 'p', modo: 'horas', horiz: true, h0: Math.max(0, hh - 1), h1: Math.min(24, Math.max(0, hh - 1) + 6), todo: true, lugar: false, ndias: 3 }); await esp(900);
+        await captura('widget-agenda-horas-horizontal-p', wa);
         ponerWidget('agenda', true, { tam: 'm', modo: 'reloj' }); await esp(900);
         if (await n(wa, '.va-reloj') !== 1) fallos.push('widget Agenda: el modo reloj no pinta la hora');
         await captura('widget-agenda-reloj', wa);

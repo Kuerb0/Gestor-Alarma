@@ -289,14 +289,14 @@ select.campo option { background: #111; color: #fff; }
 .wh-b.corto .wh-in { flex-direction: row; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; } .wh-b.corto .tt { display: block; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; } .wh-b.corto small { display: none; } .wh-b.corto .s { order: -1; }
 .wh-ya { position: absolute; left: 40px; right: 0; height: 0; border-top: 2px solid #ff6b5b; z-index: 2; pointer-events: none; } .wh-ya::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #ff6b5b; }
 /* agenda por horas en horizontal (.wh.hz): las horas van de izquierda a derecha; los solapados se apilan en filas. Si no cabe a lo ancho, se desplaza de lado */
-.wh-sc { overflow-x: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 2px 0 4px; }
-.wh.hz { --hr: 34px; height: 190px; width: 100%; min-width: calc(var(--nh, 12) * var(--hr)); margin: 0; }
+.wh-sc { overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: thin; margin: 2px 0 4px; }
+.wh.hz { --hr: 76px; height: 190px; width: 100%; min-width: calc(var(--nh, 12) * var(--hr)); margin: 0; }
 .wh.hz .wh-l { top: 0; bottom: 0; right: auto; height: auto; width: 0; border-top: 0; border-left: 1px solid var(--rej, var(--b2)); }
 .wh.hz .wh-h { top: 0; left: 3px; width: auto; font-size: 9px; }
 .wh.hz .wh-ev { top: 16px; bottom: 0; left: 0; right: 0; }
 .wh.hz .wh-ya { top: 0; bottom: 0; left: auto; right: auto; height: auto; width: 0; border-top: 0; border-left: 2px solid #ff6b5b; } .wh.hz .wh-ya::before { left: -5px; top: -4px; }
 .wh.hz .wh-b.corto .wh-in { flex-direction: column; align-items: stretch; gap: 1px; padding: 2px 4px; } .wh.hz .wh-b.corto .tt { white-space: normal; } .wh.hz .wh-b.corto .s { order: 0; }
-.wh.hz .wh-in { padding: 3px 5px; font-size: 11px; } .wh.hz .wh-b .tt { -webkit-line-clamp: 4; }
+.wh.hz .wh-in { padding: 3px 5px; font-size: 11px; } .wh.hz .wh-b .tt { -webkit-line-clamp: 4; overflow-wrap: anywhere; }
 #w.fijo #w-c:has(> .wh-sc) { display: flex; flex-direction: column; } #w.fijo .wh-sc { flex: 1; min-height: 0; } #w.fijo .wh.hz { height: 100%; min-height: 150px; }
 .etq select.campo { width: auto; padding: 3px 6px; }
 #al-etq-b { margin: 6px 0 4px; padding: 5px 10px; } .etq[hidden] { display: none; }

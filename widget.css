@@ -109,6 +109,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo=nothing] .barra progress, #w[data-estilo=nothing] .barra progress::-webkit-progress-bar { background: var(--b2); box-shadow: none; }
 #w[data-estilo=nothing] .barra progress::-webkit-progress-value { background: var(--txt); } #w[data-estilo=nothing] .barra progress.alto::-webkit-progress-value { background: var(--acento); }
 #w[data-estilo=nothing] .cifra { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -1px; padding: 2px 0 8px; }
+#w[data-estilo=nothing] #w-c:has(> .wh-sc) > .cifra { display: none; } /* agenda por horas en horizontal: la hora grande del próximo evento solo le quitaría alto a la línea de tiempo */
 
 /* widget Alarmas: lista de eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js). Una fila por evento: barra y píldora con el color de la etiqueta, fila teñida por urgencia (más cuanto más cerca) y los días a la derecha */
 .wa-lista { display: flex; flex-direction: column; gap: 4px; }

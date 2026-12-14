@@ -5,9 +5,17 @@ let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, firmaAl = '', 
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('mini', tipo === 'mini'); document.getElementById('w').classList.add('t-' + tipo);
 document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'alarmas');
+// Agenda por horas en horizontal: la primera vez (y al cambiar de día) deja a la vista la línea de «ahora» (o el primer evento); después respeta el desplazamiento del usuario
+let scClave = '';
+function centraAhora() {
+  const sc = $('w-c').querySelector('.wh-sc'); if (!sc) { scClave = ''; return; }
+  const k = diaSel + '|' + (cfg.h0 || '') + '|' + (cfg.h1 || ''); if (k === scClave) return; scClave = k;
+  const m = sc.querySelector('.wh-ya') || sc.querySelector('.wh-b:not(.pas)') || sc.querySelector('.wh-b'); if (!m) return;
+  sc.scrollLeft = Math.max(0, m.offsetLeft - sc.clientWidth / 3);
+}
 function pinta() {
   if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; morph($('w-c'), o.html); }
-  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, Math.max(0, maxDiaAg(correo) - (cfg.modo === 'semanah' ? 6 : cfg.modo === 'dias' ? VistasAg.nDias(cfg.ndias) - 1 : 0))); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel, vivo: true }, etiq, new Date()); if (h !== ultH) { ultH = h; morph($('w-c'), h); colorea($('w-c')); } } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
+  else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, Math.max(0, maxDiaAg(correo) - (cfg.modo === 'semanah' ? 6 : cfg.modo === 'dias' ? VistasAg.nDias(cfg.ndias) - 1 : 0))); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel, vivo: true }, etiq, new Date()); if (h !== ultH) { ultH = h; morph($('w-c'), h); colorea($('w-c')); } centraAhora(); } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
   else if (tipo === 'mini') { // cuadrado de una cifra; con el campo del «+» en uso no se repinta (conserva texto y foco)
     if ($('mini-texto')) return;
     const h = VistasAg.htmlMini(cfg.que, { correo, meteo, ciudad: cfg.ciudad || ciudadSel, tareas, etiquetas: etiq, leido: correo && correo.leido, abre: miniAbre }, new Date());
