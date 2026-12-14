@@ -29,5 +29,6 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 
 ## Agenda y Alarmas
 - Los widgets de Agenda y Alarmas leen el canal `correo` (Outlook). El horizonte lo marca `diasWidgets()` en `main.js`: 364 días si hay un widget de Alarmas abierto; los modos de cuentas atrás, próximos, Mes, Etiquetas y Días leen 45.
+- Modo «Por horas»: opción «Horario» Vertical/Horizontal (`cfg.horiz`, falso por defecto). En horizontal (`.wh.hz` dentro de `.wh-sc`, que desplaza de lado) `colorea` intercambia los ejes de `data-y/h/x/w`; no usa la banda viva del móvil. Los widgets Tareas y Notas limitan su zoom a 1,6 y el de alto a 1,4× el de ancho.
 - El widget de Alarmas muestra todo evento cuya categoría contenga «alarma» o «atención» (minúsculas, sin tildes). Recibe también los datos del motor `alarmas.js`.
 - «Importante» = categoría entre las etiquetas de la pestaña Alarmas (lista vacía: todos). Urgencia por días: <2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul (`Tiempo.urgenciaDias`).

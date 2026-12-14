@@ -243,7 +243,8 @@ const colorea = raiz => { // CSP sin style inline: los colores (data-c), el nº 
   raiz.querySelectorAll('[data-col]').forEach(e => { e.style.color = e.dataset.col; }); // color de la cuenta atrás de Alarmas (Tiempo.color)
   raiz.querySelectorAll('[data-cu]').forEach(e => { e.style.setProperty('--cu', e.dataset.cu); e.style.setProperty('--ti', e.dataset.ti + '%'); }); // urgencia y tinte de las filas de Alarmas
   raiz.querySelectorAll('[data-nh]').forEach(e => e.style.setProperty('--nh', e.dataset.nh));
-  raiz.querySelectorAll('.wh [data-y]').forEach(e => { const d = e.dataset; e.style.top = d.y + '%'; if (d.h) e.style.height = d.h + '%'; if (d.x) { e.style.left = d.x + '%'; e.style.width = d.w + '%'; } });
+  raiz.querySelectorAll('.wh [data-y]').forEach(e => { const d = e.dataset, hz = !!e.closest('.wh.hz'); // horizontal: la hora (y/h) manda en left/width y las columnas de solapados (x/w) en top/height
+    e.style[hz ? 'left' : 'top'] = d.y + '%'; if (d.h) e.style[hz ? 'width' : 'height'] = d.h + '%'; if (d.x) { e.style[hz ? 'top' : 'left'] = d.x + '%'; e.style[hz ? 'height' : 'width'] = d.w + '%'; } });
 };
 const maxDiaAg = r => clamp(((r && r.dias) || 14) - 1, 0, 13); // último día al que se puede ir con las flechas (el widget guarda el día elegido y lo ajusta con esto)
 function htmlAgenda(r, o = {}, ahora = new Date()) {
@@ -265,13 +266,14 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
     const rej = Array.from({ length: nh }, (_, k) => `<div class="wh-l" data-y="${pc(h0 + k)}"><span class="wh-h">${String(h0 + k).padStart(2, '0')}:00</span></div>`).join('');
     const bloques = con.map(e => {
       const hora = hhmm2(new Date(e.i)) + '–' + hhmm2(new Date(e.f)), dur = e.t - e.s, lug = o.lugar !== false && e.lugar ? `<small>${esc(e.lugar)}</small>` : '';
-      const V = o.vivo && typeof VistasAg !== 'undefined' ? VistasAg.vivoDe(e) : null, hp = dur / nh * 100; // widget: banda sólida con el color vivo del móvil, título + rango + duración según el alto
+      const V = o.vivo && !o.horiz && typeof VistasAg !== 'undefined' ? VistasAg.vivoDe(e) : null, hp = dur / nh * 100; // widget: banda sólida con el color vivo del móvil, título + rango + duración según el alto
       return `<div class="wh-b${e.f < now ? ' pas' : ''}${e.i <= now && e.f > now ? ' cur' : ''}${dur < .75 ? ' corto' : ''}${V || HEX.test(e.color) ? '' : ' sc'}"${V ? ` data-c="${V.c}" data-k="${V.k}"` : cdata(e)} data-y="${pc(e.s)}" data-h="${hp.toFixed(3)}" data-x="${(e.c / e.n * 100).toFixed(3)}" data-w="${(100 / e.n).toFixed(3)}" title="${esc(hora + ' · ' + e.titulo + (e.lugar ? ' · ' + e.lugar : ''))}">` +
         `<div class="wh-in">${V ? VistasAg.textoBanda(e, hp, nh * 48) : `<span class="tt">${esc(e.titulo)}</span><span class="s">${hora}</span>`}${lug}</div></div>`;
     }).join('');
     const ya = nowH >= h0 && nowH <= h1 ? `<div class="wh-ya" data-y="${pc(nowH)}"></div>` : '';
     const chips = o.todo !== false && todos.length ? `<div class="wtodo">${todos.map(e => `<span class="wchip"${cdata(e)}>${esc(e.titulo)}</span>`).join('')}</div>` : '';
-    return nav + cifra + chips + `<div class="wh" data-nh="${nh}" role="img" aria-label="Agenda de ${esc(nom(sel).toLowerCase())}, de ${h0} a ${h1} h">${rej}<div class="wh-ev">${bloques}</div>${ya}</div>`;
+    const cuadro = `<div class="wh${o.horiz ? ' hz' : ''}" data-nh="${nh}" role="img" aria-label="Agenda de ${esc(nom(sel).toLowerCase())}, de ${h0} a ${h1} h">${rej}<div class="wh-ev">${bloques}</div>${ya}</div>`;
+    return nav + cifra + chips + (o.horiz ? `<div class="wh-sc">${cuadro}</div>` : cuadro); // horizontal: el eje de horas va de izquierda a derecha y, si no cabe, se desplaza de lado
   }
   const nd = Number.isInteger(o.ndias) && o.ndias >= 1 && o.ndias <= 7 ? o.ndias : 3;
   let h = '';

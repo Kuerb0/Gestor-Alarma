@@ -288,6 +288,16 @@ select.campo option { background: #111; color: #fff; }
 @container (max-height: 76px) { .wh-b .tt { -webkit-line-clamp: 2; } } @container (max-height: 61px) { .wh-b small { display: none; } } @container (max-height: 45px) { .wh-b .tt { -webkit-line-clamp: 1; } }
 .wh-b.corto .wh-in { flex-direction: row; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; } .wh-b.corto .tt { display: block; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; } .wh-b.corto small { display: none; } .wh-b.corto .s { order: -1; }
 .wh-ya { position: absolute; left: 40px; right: 0; height: 0; border-top: 2px solid #ff6b5b; z-index: 2; pointer-events: none; } .wh-ya::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #ff6b5b; }
+/* agenda por horas en horizontal (.wh.hz): las horas van de izquierda a derecha; los solapados se apilan en filas. Si no cabe a lo ancho, se desplaza de lado */
+.wh-sc { overflow-x: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 2px 0 4px; }
+.wh.hz { --hr: 34px; height: 190px; width: 100%; min-width: calc(var(--nh, 12) * var(--hr)); margin: 0; }
+.wh.hz .wh-l { top: 0; bottom: 0; right: auto; height: auto; width: 0; border-top: 0; border-left: 1px solid var(--rej, var(--b2)); }
+.wh.hz .wh-h { top: 0; left: 3px; width: auto; font-size: 9px; }
+.wh.hz .wh-ev { top: 16px; bottom: 0; left: 0; right: 0; }
+.wh.hz .wh-ya { top: 0; bottom: 0; left: auto; right: auto; height: auto; width: 0; border-top: 0; border-left: 2px solid #ff6b5b; } .wh.hz .wh-ya::before { left: -5px; top: -4px; }
+.wh.hz .wh-b.corto .wh-in { flex-direction: column; align-items: stretch; gap: 1px; padding: 2px 4px; } .wh.hz .wh-b.corto .tt { white-space: normal; } .wh.hz .wh-b.corto .s { order: 0; }
+.wh.hz .wh-in { padding: 3px 5px; font-size: 11px; } .wh.hz .wh-b .tt { -webkit-line-clamp: 4; }
+#w.fijo #w-c:has(> .wh-sc) { display: flex; flex-direction: column; } #w.fijo .wh-sc { flex: 1; min-height: 0; } #w.fijo .wh.hz { height: 100%; min-height: 150px; }
 .etq select.campo { width: auto; padding: 3px 6px; }
 #al-etq-b { margin: 6px 0 4px; padding: 5px 10px; } .etq[hidden] { display: none; }
 /* uso */
@@ -330,7 +340,7 @@ select.campo option { background: #111; color: #fff; }
 .wn-nota { padding: 7px 10px; margin-bottom: 5px; border-radius: 16px; background: var(--vidrio);  }
 .wn-t { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.4; } .wn-nota time { display: block; margin-top: 3px; color: var(--sec); font-size: 11px; }
 /* widget de Tareas: cabecera con contador de puntos, filas con casilla redonda (se rellena de rojo al marcarla) y × */
-.wt-cab { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; } .wt-n { font-size: 26px; font-weight: 700; line-height: 1; } .wt-l { font-size: 11px; letter-spacing: .12em; color: var(--sec); flex: 1; }
+.wt-cab { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; } .wt-n { font-size: 22px; font-weight: 700; line-height: 1; } .wt-l { font-size: 11px; letter-spacing: .12em; color: var(--sec); flex: 1; }
 .wt-lim { width: auto; height: auto; flex: none; background: none; border: 1px solid var(--b2); color: var(--sec); border-radius: 12px; padding: 2px 9px; font-size: 10px; letter-spacing: .1em; cursor: pointer; } .wt-lim:hover { color: var(--txt); border-color: var(--acento); }
 .wt-lista { overflow-y: auto; overscroll-behavior: contain; } .wt-p { max-height: 220px; } .wt-m { max-height: 320px; } .wt-g { max-height: 460px; }
 #w-c > .campo + .wt-lista { margin-top: 8px; } #wt-texto { width: 100%; display: block; font-size: 12.5px; }

@@ -70,7 +70,7 @@ function pintaCfg() {
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
   const clasico = tipo !== 'mini' && tipo !== 'alarmas' && (tipo !== 'agenda' || cfg.modo === 'eventos' || cfg.modo === 'horas'); // en los modos nuevos no aplican Detalle ni Todo el día / Lugar
   const nn = ['cuentas', 'proximos'].includes(cfg.modo) ? `<div class="cfg-f"><span>Cuántos</span>${[3, 5].map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div>` : '';
-  const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
+  const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${cfg.modo === 'horas' ? `<div class="cfg-f"><span>Horario</span><button class="cfg-b" data-hz="0" aria-pressed="${!cfg.horiz}">Vertical</button><button class="cfg-b" data-hz="1" aria-pressed="${!!cfg.horiz}">Horizontal</button></div>` : ''}${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
   const mi = tipo !== 'mini' ? '' : `<div class="cfg-f"><span>Mini</span><select class="cfg-s" id="w-que" aria-label="Qué enseña el mini">${VistasAg.MINIS.map(([k, n]) => `<option value="${k}"${k === cfg.que ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
   const selTema = `<div class="cfg-f"><span>Tema</span><select class="cfg-s" id="w-tema" aria-label="Tema de contraste" title="${tema === 'auto' ? 'Automático: mide el fondo del escritorio (ahora: ' + nombreTema(temaEf).toLowerCase() + ')' : nombreTema(tema)}">${TEMAS.map(([k, n]) => `<option value="${k}"${k === tema ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
   $('w-cfg').innerHTML = `${mi}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
@@ -83,6 +83,7 @@ document.addEventListener('contextmenu', e => { // clic derecho: abre el panel d
 $('w-cfg').addEventListener('click', e => {
   const b = e.target.closest('.cfg-b'); if (!b) return;
   if (b.dataset.tam) { cfg.tam = b.dataset.tam; $('w').classList.remove('fijo'); } // elegir un tamaño vuelve al automático
+  else if (b.dataset.hz) cfg.horiz = b.dataset.hz === '1';
   else if (b.dataset.nd) cfg.ndias = +b.dataset.nd;
   else if (b.dataset.na) cfg.n = +b.dataset.na;
   else if (b.dataset.solo !== undefined) cfg.solo = b.dataset.solo;
@@ -116,11 +117,12 @@ document.querySelectorAll('[data-d]').forEach(g => {
 const ANCHO_BASE = { sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 } };
 function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
-  const c = $('w-c'), MIN = .75, MAX = 2.5, paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
+  const c = $('w-c'), MIN = .75, MAX = tipo === 'tareas' || tipo === 'notas' ? 1.6 : 2.5, paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
   let z = paso(window.innerWidth / (b[cfg.tam] || b.m));
   if ($('w').classList.contains('fijo')) { // alto a mano: se busca el mayor zoom con el que todo el contenido cabe también en vertical (si ni al mínimo cabe, se desplaza)
     const cabe = x => { c.style.zoom = x; return c.scrollHeight <= c.clientHeight + 1; };
-    let lo = MIN, hi = MAX; if (!cabe(lo)) hi = lo; else for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (cabe(m)) lo = m; else hi = m; }
+    let lo = MIN, hi = Math.min(MAX, z * 1.4); // el alto solo agranda hasta un 40 % más que el ancho: con pocas filas no se vuelve un cartel
+    if (hi < lo) hi = lo; if (!cabe(lo)) hi = lo; else for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (cabe(m)) lo = m; else hi = m; }
     z = paso(lo); if (!cabe(z) && z > MIN) z = paso(z - .02); // el redondeo puede pasarse un poco
   }
   if (String(c.style.zoom || 1) !== String(z)) c.style.zoom = z;
