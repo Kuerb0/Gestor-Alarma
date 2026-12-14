@@ -59,7 +59,7 @@ function aplicaTema() {
 }
 aplicaTema();
 api.on('widget:tema', t => { if (!t) return; if (TEMAS.some(([k]) => k === t.tema)) tema = t.tema; if (TEMAS_EF.includes(t.efectivo)) temaEf = t.efectivo; aplicaTema(); if (!$('w-cfg').hidden) pintaCfg(); });
-const guardaCfg = () => { api.widgetCfg(cfg); pinta(); pintaCfg(); };
+const guardaCfg = () => { api.widgetCfg(cfg); pinta(); pintaCfg(); if (typeof escala === 'function') setTimeout(escala, 300); }; // tras cambiar de tamaño, la ventana tarda en ajustarse
 function pintaCfg() {
   const tam = [['p', 'Pequeño'], ['m', 'Mediano'], ['g', 'Grande']].map(([k, n]) => `<button class="cfg-b" data-tam="${k}" aria-pressed="${cfg.tam === k}">${n}</button>`).join('');
   const niv = Object.keys(NIVELES).map(n => `<button class="cfg-b" data-niv="${n}">${n}</button>`).join('');
@@ -112,6 +112,14 @@ document.querySelectorAll('[data-d]').forEach(g => {
   });
   g.addEventListener('dblclick', () => { $('w').classList.remove('fijo'); api.widgetTam(null); });
 });
+// Escala con el ancho: el contenido (barras, cifras, agenda, filas…) crece o encoge según lo ancha que esté la ventana respecto a su ancho de serie (main.js, WIDGETS.ancho). El Tiempo y el mini ya se escalan solos (viewBox / cqmin).
+const ANCHO_BASE = { sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 } };
+function escala() {
+  const b = ANCHO_BASE[tipo]; if (!b) return;
+  const z = Math.round(Math.min(2.5, Math.max(.75, window.innerWidth / (b[cfg.tam] || b.m))) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
+  if (String($('w-c').style.zoom || 1) !== String(z)) $('w-c').style.zoom = z;
+}
+window.addEventListener('resize', escala); escala();
 let alto = 0;
 new ResizeObserver(() => { if ($('w').classList.contains('fijo')) return; const h = Math.ceil($('w').getBoundingClientRect().height) + 20; if (h !== alto) { alto = h; api.widgetAlto(h); } }).observe($('w'));
 const ESTILOS = ['nothing', 'consumo', 'cristal', 'fino', 'flotante', 'liquido', 'solido'];
