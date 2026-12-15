@@ -355,6 +355,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n), n.solo = c.solo === 'atencion' ? 'atencion' : ''; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); n.horiz = c.horiz === true; }
   { const d0 = tipo === 'agenda' ? 8 : 0, d1 = tipo === 'agenda' ? 20 : 24; if (tipo === 'tiempo' || tipo === 'agenda') { n.h0 = Number.isInteger(c.h0) ? Math.max(0, Math.min(22, c.h0)) : d0; n.h1 = Math.max(n.h0 + 2, Math.min(24, Number.isInteger(c.h1) ? c.h1 : d1)); } } // rango de horas editable: eje del gráfico del Tiempo / línea de tiempo de la Agenda
+  Object.assign(n, require('./ajustes_widget').limpiaVisual(c)); // letra (null = automática), opac, acento (null = el general)
   return n;
 }
 // Tamaño a mano (arrastrando bordes o esquinas): ancho/alto guardados en ajustes.widgets[id]; sin ellos, el ancho sale del tamaño p/m/g y el alto del contenido
@@ -410,7 +411,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   if (!tipoDe(id)) return;
   const w0 = widgets.get(id);
   if (v && c && typeof c === 'object') {
-    ponGw(id, { cfg: cfgWidget(id, c) }); guardarAjustes();
+    ponGw(id, { cfg: cfgWidget(id, { ...require('./ajustes_widget').limpiaVisual(gw(id).cfg), ...c }) }); guardarAjustes(); // una variante de la galería solo cambia el contenido: letra, opacidad y acento se conservan
     if (pide45(id) && !HUMO) leerCorreo(); // desde la galería: estos modos necesitan 45 días ya
     if (w0 && !w0.isDestroyed()) { const b = w0.getBounds(); w0.setBounds({ x: b.x, y: b.y, width: anchoWidget(id), height: b.height }); cargarWidget(w0, id); pintarWidgets(); return; }
   }
@@ -850,7 +851,19 @@ ipcMain.on('actualizacion:tarde', () => { if (nueva && !ocupado) { ajustes.masTa
 app.whenReady().then(async () => {
   if (!(await bloqueoListo)) return; // relanzando fuera del paquete, o ya hay otra instancia
   AJUSTES = path.join(app.getPath('userData'), 'ajustes.json');
-  try { ajustes = { ...ajustes, ...JSON.parse(fs.readFileSync(AJUSTES, 'utf8')) }; } catch {}
+  let leidoOk = false;
+  try { ajustes = { ...ajustes, ...JSON.parse(fs.readFileSync(AJUSTES, 'utf8')) }; leidoOk = true; } catch {}
+  if (leidoOk) { // migración del esquema de ajustes: antes de guardar, copia de seguridad que nunca se sobrescribe
+    try {
+      const m = require('./ajustes_widget').migrar(ajustes);
+      if (m.cambiado) {
+        const bak = AJUSTES + '.bak-esquema' + m.desde;
+        if (!fs.existsSync(bak)) fs.copyFileSync(AJUSTES, bak, fs.constants.COPYFILE_EXCL);
+        ajustes = m.ajustes; guardarAjustes();
+        log('ajustes migrados del esquema ' + m.desde + ' al ' + m.ajustes.esquema + ' (copia: ' + path.basename(bak) + ')');
+      }
+    } catch (e) { log('ajustes: migración omitida, sin copia de seguridad (' + e.message + ')'); }
+  }
   crearVentana();
   fichasOcultas = !HUMO && ['ocultas', 'nunca'].includes(ajustes.fichas);
   Alarmas.iniciar({ app, log, HUMO, oculto: () => fichasOcultas || fichasNunca(), alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id)), ...abiertosDe('mini').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor

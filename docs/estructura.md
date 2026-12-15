@@ -15,6 +15,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `graficos.js`, `graficos_uso.js` | HTML/SVG compartido por panel y widgets; `morph()` repinta sin perder hover ni scroll; `WVARIANTES` es la galería. |
 | `burbujas.js` | aspecto de las fichas del overlay (valores permitidos y saneado). |
 | `tema_fondo.js` | decide el tema de contraste a partir de una captura del fondo. |
+| `ajustes_widget.js` | controles visuales por widget (letra, opacidad, acento) y migración del esquema de `ajustes.json`. |
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |

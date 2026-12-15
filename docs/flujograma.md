@@ -116,3 +116,5 @@ flowchart TD
     R --> AC[actualizar.js<br/>en cada PC]
     AC -->|asset Instalador.exe<br/>con /S| N[versión nueva instalada]
 ```
+
+> `ajustes_widget.js`: valida `letra`, `opac` y `acento` de cada widget y migra `ajustes.json` (esquema 2, con copia `.bak-esquema1`); lo usa `main.js` al arrancar y al guardar la configuración de un widget.

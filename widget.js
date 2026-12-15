@@ -62,6 +62,17 @@ const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { 
   ? { Mínimo: { ciu: 0, graf: 1, ico: 0, lluvia: 0, tmp: 0, res: 0, det: 0, dias: 0 }, Normal: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 0, dias: 1 }, Completo: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 1, dias: 1 } }
   : { Mínimo: { cpu: 1, ram: 1, disco: 0, disp: 0, bat: 0 }, Normal: { cpu: 1, ram: 1, disco: 1, disp: 0, bat: 1 }, Completo: { cpu: 1, ram: 1, disco: 1, disp: 1, bat: 1 } };
 let cfg = { tam: 'm', que: 'hoy', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
+// ---- controles visuales: letra (zoom fijo), opacidad (solo el fondo, variable --wop) y acento propio (null = el del panel)
+const ACENTOS = [['rojo', '#e5322d', 'Rojo'], ['naranja', '#f08a24', 'Naranja'], ['amarillo', '#f2c230', 'Amarillo'], ['verde', '#2fb36b', 'Verde'], ['azul', '#3b82f6', 'Azul'], ['violeta', '#8b5cf6', 'Violeta'], ['rosa', '#ec4899', 'Rosa'], ['blanco', '#f2f2f2', 'Blanco']]; // = ACENTOS de ajustes_widget.js (una prueba lo vigila)
+const CON_LETRA = ['sistema', 'agenda', 'notas', 'tareas', 'alarmas'].includes(tipo), LETRA_MIN = 70, LETRA_MAX = 200, LETRA_PASO = 5;
+let acentoPanel = '';
+const letraFija = () => CON_LETRA && Number.isInteger(cfg.letra) && cfg.letra >= LETRA_MIN && cfg.letra <= LETRA_MAX;
+const opacCfg = () => Number.isFinite(cfg.opac) ? Math.max(30, Math.min(100, cfg.opac)) : 85;
+function aplicaVisual() {
+  const r = document.documentElement.style, propio = ACENTOS.some(x => x[1] === cfg.acento) && !(cfg.acento === '#f2f2f2' && $('w').dataset.tema === 'oscuro'), a = propio ? cfg.acento : acentoPanel; // el blanco no se ve sobre fondo claro
+  if (a) r.setProperty('--acento', a); else r.removeProperty('--acento');
+  $('w').style.setProperty('--wop', String(opacCfg() / 100)); $('w').classList.toggle('letra-f', letraFija());
+}
 if (cfg.ciudad) ciudadSel = cfg.ciudad; // cada widget del Tiempo guarda su ciudad (dos widgets pueden enseñar ciudades distintas)
 // ---- tema de contraste: automático (main.js mide el fondo del escritorio y manda el tema efectivo) o elegido a mano. data-tema en #w; los colores de cada tema están en panel.css
 const TEMAS = [['auto', 'Automático'], ['claro', 'Claro (fondo oscuro)'], ['oscuro', 'Oscuro (fondo claro)'], ['claroscuro', 'Claroscuro (fondo mixto)'], ['velado', 'Velado'], ['contraste', 'Alto contraste']];
@@ -72,9 +83,9 @@ function aplicaTema() {
   const ef = tema === 'auto' ? temaEf : tema; $('w').dataset.tema = ef;
   $('w-g').title = 'Tamaño, contenido y tema · Tema: ' + (tema === 'auto' ? 'Automático (' + nombreTema(ef).toLowerCase() + ')' : nombreTema(tema));
 }
-aplicaTema();
-api.on('widget:tema', t => { if (!t) return; if (TEMAS.some(([k]) => k === t.tema)) tema = t.tema; if (TEMAS_EF.includes(t.efectivo)) temaEf = t.efectivo; aplicaTema(); if (!$('w-cfg').hidden) pintaCfg(); });
-const guardaCfg = () => { api.widgetCfg(cfg); pinta(); pintaCfg(); if (typeof escala === 'function') setTimeout(escala, 300); }; // tras cambiar de tamaño, la ventana tarda en ajustarse
+aplicaTema(); aplicaVisual();
+api.on('widget:tema', t => { if (!t) return; if (TEMAS.some(([k]) => k === t.tema)) tema = t.tema; if (TEMAS_EF.includes(t.efectivo)) temaEf = t.efectivo; aplicaTema(); aplicaVisual(); if (!$('w-cfg').hidden && document.activeElement?.id !== 'w-opac') pintaCfg(); });
+const guardaCfg = () => { api.widgetCfg(cfg); aplicaVisual(); pinta(); pintaCfg(); if (typeof escala === 'function') { escala(); setTimeout(escala, 300); } }; // tras cambiar de tamaño, la ventana tarda en ajustarse
 function pintaCfg() {
   const tam = [['p', 'Pequeño'], ['m', 'Mediano'], ['g', 'Grande']].map(([k, n]) => `<button class="cfg-b" data-tam="${k}" aria-pressed="${cfg.tam === k}">${n}</button>`).join('');
   const niv = Object.keys(NIVELES).map(n => `<button class="cfg-b" data-niv="${n}">${n}</button>`).join('');
@@ -88,7 +99,12 @@ function pintaCfg() {
   const ag = tipo !== 'agenda' ? '' : `<div class="cfg-f"><span>Ver</span><select class="cfg-s" id="w-modo" aria-label="Qué enseña la agenda">${VistasAg.MODOS.map(([k, n]) => `<option value="${k}"${k === cfg.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></div>${cfg.modo === 'horas' ? `<div class="cfg-f"><span>Horario</span><button class="cfg-b" data-hz="0" aria-pressed="${!cfg.horiz}">Vertical</button><button class="cfg-b" data-hz="1" aria-pressed="${!!cfg.horiz}">Horizontal</button></div>` : ''}${['horas', 'semanah', 'dias'].includes(cfg.modo) ? selHoras + (cfg.modo === 'dias' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '') : cfg.modo === 'eventos' ? `<div class="cfg-f"><span>Días</span>${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : nn}`;
   const mi = tipo !== 'mini' ? '' : `<div class="cfg-f"><span>Mini</span><select class="cfg-s" id="w-que" aria-label="Qué enseña el mini">${VistasAg.MINIS.map(([k, n]) => `<option value="${k}"${k === cfg.que ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
   const selTema = `<div class="cfg-f"><span>Tema</span><select class="cfg-s" id="w-tema" aria-label="Tema de contraste" title="${tema === 'auto' ? 'Automático: mide el fondo del escritorio (ahora: ' + nombreTema(temaEf).toLowerCase() + ')' : nombreTema(tema)}">${TEMAS.map(([k, n]) => `<option value="${k}"${k === tema ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
-  $('w-cfg').innerHTML = `${mi}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
+  const lt = letraFija() ? cfg.letra + ' %' : 'Auto';
+  const letra = !CON_LETRA ? '' : `<div class="cfg-f"><span>Letra</span><button class="cfg-b" data-letra="auto" aria-pressed="${!letraFija()}">Auto</button><button class="cfg-b" data-letra="-" aria-label="Letra más pequeña">−</button><output class="cfg-v">${lt}</output><button class="cfg-b" data-letra="+" aria-label="Letra más grande">+</button></div>`;
+  const sinFondo = ['consumo', 'flotante'].includes(estilo) || ['velado', 'contraste'].includes($('w').dataset.tema); // ahí el fondo no usa --wop: el control no haría nada
+  const opac = sinFondo ? '' : `<div class="cfg-f"><span>Opacidad</span><input type="range" class="cfg-r" id="w-opac" min="30" max="100" step="5" value="${opacCfg()}" aria-label="Opacidad del fondo"><output class="cfg-v" id="w-opac-v">${opacCfg()} %</output></div>`;
+  const acento = `<div class="cfg-f cfg-fa"><span>Acento</span>${ACENTOS.map(([k, c, n]) => `<button class="cfg-ac ac-${k}" data-ac="${c}" aria-pressed="${cfg.acento === c}" aria-label="${n}" title="${n}"></button>`).join('')}<button class="cfg-b" data-ac="" aria-pressed="${!ACENTOS.some(x => x[1] === cfg.acento)}">General</button></div>`;
+  $('w-cfg').innerHTML = `${mi}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${letra}${opac}${acento}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
 }
 $('w-g').onclick = () => { const h = $('w-cfg').hidden; $('w-cfg').hidden = !h; $('w-g').setAttribute('aria-expanded', h); if (h) pintaCfg(); };
 document.addEventListener('contextmenu', e => { // clic derecho: abre el panel de ajustes (con el rango de horas) y lo deja a la vista
@@ -96,8 +112,13 @@ document.addEventListener('contextmenu', e => { // clic derecho: abre el panel d
   const s = $('w-cfg').querySelector('[data-hh]'); if (s) s.focus();
 });
 $('w-cfg').addEventListener('click', e => {
-  const b = e.target.closest('.cfg-b'); if (!b) return;
+  const b = e.target.closest('.cfg-b, .cfg-ac'); if (!b) return;
   if (b.dataset.tam) { cfg.tam = b.dataset.tam; $('w').classList.remove('fijo'); } // elegir un tamaño vuelve al automático
+  else if (b.dataset.letra) {
+    const z = Math.round(parseFloat($('w-c').style.zoom || 1) * 100 / LETRA_PASO) * LETRA_PASO, ya = letraFija() ? cfg.letra : Math.max(LETRA_MIN, Math.min(LETRA_MAX, z));
+    cfg.letra = b.dataset.letra === 'auto' ? null : Math.max(LETRA_MIN, Math.min(LETRA_MAX, ya + (b.dataset.letra === '+' ? LETRA_PASO : -LETRA_PASO)));
+  }
+  else if (b.dataset.ac !== undefined) cfg.acento = b.dataset.ac || null;
   else if (b.dataset.hz) cfg.horiz = b.dataset.hz === '1';
   else if (b.dataset.nd) cfg.ndias = +b.dataset.nd;
   else if (b.dataset.na) cfg.n = +b.dataset.na;
@@ -105,7 +126,11 @@ $('w-cfg').addEventListener('click', e => {
   else if (b.dataset.niv) Object.entries(NIVELES[b.dataset.niv]).forEach(([k, v]) => cfg[k] = !!v);
   guardaCfg();
 });
-$('w-cfg').addEventListener('change', e => { // desplegables «Desde» / «Hasta»: siempre quedan al menos 2 h entre uno y otro
+$('w-cfg').addEventListener('input', e => { // opacidad en vivo mientras se arrastra (solo el fondo); se guarda al soltar (change)
+  if (e.target.id !== 'w-opac') return; $('w').style.setProperty('--wop', String(+e.target.value / 100)); $('w-opac-v').textContent = e.target.value + ' %';
+});
+$('w-cfg').addEventListener('change', e => {
+  if (e.target.id === 'w-opac') { cfg.opac = +e.target.value; api.widgetCfg(cfg); return; } // sin repintar el engranaje: el deslizador conserva el foco // desplegables «Desde» / «Hasta»: siempre quedan al menos 2 h entre uno y otro
   if (e.target.id === 'w-que') { cfg.que = e.target.value; miniAbre = false; ultH = ''; guardaCfg(); return; }
   if (e.target.id === 'w-modo') { cfg.modo = e.target.value; guardaCfg(); return; }
   if (e.target.id === 'w-tema') { tema = TEMAS.some(([k]) => k === e.target.value) ? e.target.value : 'auto'; aplicaTema(); api.widgetTema(tema); pintaCfg(); return; } // el tema no es parte de cfg: va por su propio canal
@@ -134,6 +159,7 @@ function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
   const c = $('w-c'), MIN = .75, MAX = 1.6, // mismo tope para todos: así el texto de unos widgets no se dispara frente al de otros
      paso = x => Math.round(Math.min(MAX, Math.max(MIN, x)) * 50) / 50; // pasos de 0,02: sin repintados por un píxel
+  if (letraFija()) { const f = cfg.letra / 100; if (String(c.style.zoom || 1) !== String(f)) c.style.zoom = f; return; } // letra a mano: zoom fijo, no sigue al ancho ni al alto (lo que no cabe se desplaza)
   let z = paso(window.innerWidth / (b[cfg.tam] || b.m));
   if ($('w').classList.contains('fijo')) { // alto a mano: se busca el mayor zoom con el que todo el contenido cabe también en vertical (si ni al mínimo cabe, se desplaza)
     const cabe = x => { c.style.zoom = x; return c.scrollHeight <= c.clientHeight + 1; };
@@ -221,7 +247,7 @@ $('w-c').addEventListener('click', e => {
   if (b && !b.disabled) { diaSel += +b.dataset.d; pinta(); }
   else if (c) { ciudadSel = c.dataset.c; try { localStorage.setItem('wciudad', ciudadSel); } catch {} cfg.ciudad = ciudadSel; api.widgetCfg(cfg); pinta(); }
 });
-api.on('tema', t => t && /^#[0-9a-f]{6}$/i.test(t.acento) && document.documentElement.style.setProperty('--acento', t.acento));
+api.on('tema', t => { if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { acentoPanel = t.acento; aplicaVisual(); } }); // con acento propio, el del panel no lo pisa (aplicaVisual)
 if (tipo === 'tiempo') { api.on('meteo', r => { meteo = r; meteoT = Date.now(); pinta(); }); setInterval(pinta, 6e4); } // la rayita de ahora avanza sola
 else if (tipo === 'notas') api.on('notas', l => { notas = l; pinta(); });
 else if (tipo === 'tareas') api.on('tareas', l => { tareas = l; pinta(); });

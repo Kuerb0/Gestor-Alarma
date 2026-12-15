@@ -1,10 +1,10 @@
 /* Widget del escritorio: ventana transparente. Dos ejes independientes: el ESTILO (data-estilo en #w: consumo, cristal, fino, flotante, solido; el botón 🎨 los recorre) pone el marco,
    y el TEMA (data-tema en #w; variables en panel.css) pone los colores de texto, halos y trazos. El claro/oscuro ya no sigue prefers-color-scheme: lo decide el tema
    (elegido a mano o «automático», que mide el fondo del escritorio: tema_fondo.js). Las variables de marco van por polaridad: por defecto para texto claro, y con data-tema=oscuro las de texto oscuro. */
-#w { --wfondo: rgba(18,22,32,.28); --wborde: rgba(255,255,255,.22); --vidrio: rgba(255,255,255,.05); --vidrio-h: rgba(255,255,255,.14); --b1: rgba(255,255,255,.3); --b2: rgba(255,255,255,.1); --sombra: rgba(0,0,0,.28); --brillo: rgba(255,255,255,.1); }
+#w { --wop: .85; --wfondo: rgba(18,22,32,.28); --wborde: rgba(255,255,255,.22); --vidrio: rgba(255,255,255,.05); --vidrio-h: rgba(255,255,255,.14); --b1: rgba(255,255,255,.3); --b2: rgba(255,255,255,.1); --sombra: rgba(0,0,0,.28); --brillo: rgba(255,255,255,.1); }
 #w[data-tema=oscuro] { --wfondo: rgba(255,255,255,.34); --wborde: rgba(255,255,255,.7); --vidrio: rgba(255,255,255,.22); --vidrio-h: rgba(255,255,255,.55); --b1: rgba(255,255,255,.9); --b2: rgba(255,255,255,.4); --sombra: rgba(30,40,70,.16); --brillo: rgba(255,255,255,.5); }
 body { padding: 10px; height: auto; overflow: hidden; }
-#w { position: relative; padding: 12px; border-radius: 28px; background: linear-gradient(180deg, var(--brillo), transparent 28%), var(--wfondo); box-shadow: 0 8px 24px var(--sombra), inset 0 0 0 1px var(--wborde); cursor: grab; touch-action: none; }
+#w { position: relative; padding: 12px; border-radius: 28px; background: linear-gradient(180deg, var(--brillo), transparent 28%), color-mix(in srgb, var(--wfondo) calc(var(--wop) * 100%), transparent); box-shadow: 0 8px 24px var(--sombra), inset 0 0 0 1px var(--wborde); cursor: grab; touch-action: none; }
 #w.moviendo { cursor: grabbing; } #w button, #w input, #w textarea, #w select, #w label { cursor: pointer; } #w textarea, #w input { cursor: text; } #w {  transition: background .2s, box-shadow .2s; }
 #w button { -webkit-app-region: no-drag; }
 #w-bar { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
@@ -39,7 +39,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 /* líquido: «liquid glass». Una ventana transparente no puede refractar el escritorio (el CSS solo ve lo que hay dentro de la ventana), así que la lente se simula:
    reborde con bisel (luz arriba-izquierda, sombra abajo-derecha), halo interior, canto con descomposición de color (rojo a un lado, azul al otro) y reflejo diagonal. */
 #w[data-estilo=liquido] { border-radius: 30px; --wfondo: rgba(255,255,255,.06); --wborde: transparent; --vidrio: rgba(255,255,255,.07); --vidrio-h: rgba(255,255,255,.18); --b1: rgba(255,255,255,.42); --b2: rgba(255,255,255,.14); --sombra: rgba(0,0,0,.22); --brillo: rgba(255,255,255,.2);
-  background: linear-gradient(125deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 34%, rgba(255,255,255,0) 62%, rgba(255,255,255,.1) 100%), var(--wfondo);
+  background: linear-gradient(125deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 34%, rgba(255,255,255,0) 62%, rgba(255,255,255,.1) 100%), color-mix(in srgb, var(--wfondo) calc(var(--wop) * 100%), transparent);
   box-shadow: inset 2px 2px 1px -1px rgba(255,255,255,.75), inset -2px -2px 1px -1px rgba(255,255,255,.32), inset 0 0 18px rgba(255,255,255,.14),
     inset 7px 0 10px -6px rgba(255,92,92,.45), inset -7px 0 10px -6px rgba(88,150,255,.5), inset 0 7px 10px -6px rgba(255,255,255,.3), 0 14px 34px rgba(0,0,0,.28), 0 2px 6px rgba(0,0,0,.18); }
 #w[data-estilo=liquido]::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 4;
@@ -89,7 +89,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo .wn-lista::-webkit-scrollbar, #w.fijo .wt-lista::-webkit-scrollbar { display: none; }
 #wn-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
 /* nothing (por defecto): negro casi puro, borde 1 px #222, tarjetas planas #111 y acento rojo. Con el tema «oscuro» (texto oscuro) pasa a blanco para que se lea */
-#w[data-estilo=nothing] { border-radius: 24px; --wfondo: rgba(0,0,0,.88); --wborde: #222; --vidrio: #111; --vidrio-h: #1c1c1c; --b1: #333; --b2: #222; --brillo: transparent; --sombra: transparent; background: var(--wfondo); box-shadow: inset 0 0 0 1px var(--wborde); }
+#w[data-estilo=nothing] { border-radius: 24px; --wfondo: rgba(0,0,0,.88); --wborde: #222; --vidrio: #111; --vidrio-h: #1c1c1c; --b1: #333; --b2: #222; --brillo: transparent; --sombra: transparent; background: color-mix(in srgb, var(--wfondo) calc(var(--wop) * 100%), transparent); box-shadow: inset 0 0 0 1px var(--wborde); }
 #w[data-tema=oscuro][data-estilo=nothing] { --wfondo: rgba(255,255,255,.92); --wborde: #cfcfcf; --vidrio: #f0f0f0; --vidrio-h: #e2e2e2; --b1: #bdbdbd; --b2: #d6d6d6; }
 #w[data-estilo=nothing] #w-c *::after { display: none; }
 #w[data-estilo=nothing] #w-c * { box-shadow: none; }
@@ -173,3 +173,19 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .vacio.esq i:nth-of-type(2) { width: 72%; animation-delay: .15s; } .vacio.esq i:nth-of-type(3) { width: 86%; animation-delay: .3s; }
 @keyframes late { 0%, 100% { opacity: .08; } 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .vacio.esq i { animation: none; } }
+
+/* Controles del engranaje: letra, opacidad y acento (medidas en px normales: con el texto de Windows al 120 % Electron ya las escala) */
+.cfg-v { flex: 0 0 44px; text-align: center; font-size: 12px; color: var(--txt); font-variant-numeric: tabular-nums; }
+.cfg-r { flex: 1; min-width: 0; height: 16px; margin: 0; accent-color: var(--acento); cursor: pointer; }
+.cfg-fa { flex-wrap: wrap; gap: 6px 5px; } .cfg-fa .cfg-b { flex: 0 0 auto; }
+.cfg-ac { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(128,128,128,.6); cursor: pointer; }
+.cfg-ac[aria-pressed=true] { box-shadow: 0 0 0 2px var(--txt); }
+.ac-rojo { background: #e5322d; } .ac-naranja { background: #f08a24; } .ac-amarillo { background: #f2c230; } .ac-verde { background: #2fb36b; }
+.ac-azul { background: #3b82f6; } .ac-violeta { background: #8b5cf6; } .ac-rosa { background: #ec4899; } .ac-blanco { background: #f2f2f2; }
+/* Letra a mano (zoom fijo): lo que no cabe en el ancho se ajusta con salto de línea en vez de cortarse; en alto fijo ya se desplaza con la rueda (sin barra) */
+#w.letra-f .wa-cn { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+#w.letra-f .wa-pil { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+#w.letra-f .wa-s { flex-wrap: wrap; } #w.letra-f .wa-f, #w.letra-f .wt-f, #w.letra-f .wt-t, #w.letra-f .evento, #w.letra-f .wn-lista > * { min-width: 0; overflow-wrap: anywhere; }
+#w.letra-f .evento * { white-space: normal; text-overflow: clip; }
+/* Tareas con alto a mano: la lista mide lo que sus filas y el espacio libre queda debajo (no se estira); si no cabe, se desplaza */
+#w.fijo.t-tareas .wt-lista { flex: 0 1 auto; }
