@@ -4,7 +4,7 @@ Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlo
 
 ## Dónde se guarda (no se versiona)
 - `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, versión descartada…), `panel.log`, `tareas.json`, `notas.json` y `sync_movil.json` (borrados locales). Desde 1.30 al arrancar se borran los restos de la antigua sync por GitHub (`github.bin` y `githubRepo`).
-- `%APPDATA%\gestor-alarmas`: `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas`, `burbujas`), `categorias.json` y `outlook-pendiente.json`.
+- `%APPDATA%\gestor-alarmas`: `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas`), `categorias.json` y `outlook-pendiente.json`.
 - `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json`: estado compartido de Ctrl+Alt+J.
 - Con `--humo` todo va a una carpeta temporal y no se sincroniza con el móvil.
 

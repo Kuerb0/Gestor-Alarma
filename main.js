@@ -6,7 +6,7 @@ const PosW = require('./posicion_widgets'); // posición/tamaño guardados de lo
 const Ocultos = require('./ocultos'); // estado compartido «widgets escondidos» (Ctrl+Alt+J) con Consumo y Bancos: fichero %LOCALAPPDATA%\Kuerb0\widgets-ocultos.json
 const TemaFondo = require('./tema_fondo'); // tema de contraste automático de los widgets (mide el fondo del escritorio)
 const SM = require('./sync_movil'); // tareas y notas con la app del móvil por una carpeta de OneDrive
-const Alarmas = require('./alarmas'); // motor del antiguo Gestor-Alarmas (overlay, datos, Post-It/Outlook)
+const Alarmas = require('./alarmas'); // motor del antiguo Gestor-Alarmas (datos, Post-It/Outlook)
 
 const HUMO = process.argv.includes('--humo'); // prueba: userData temporal, datos inventados, captura y salir
 const ICONO = path.join(__dirname, 'assets', 'icon.png');
@@ -91,40 +91,13 @@ const cargar = n => { try { return require('./' + n); } catch (e) { log('sin mó
 const Correo = HUMO ? null : cargar('correo'), Meteo = HUMO ? null : cargar('meteo'), Sistema = HUMO ? null : cargar('sistema');
 
 const guardarAjustes = () => { try { fs.writeFileSync(AJUSTES, JSON.stringify(ajustes)); } catch (e) { log('ajustes ' + e.message); } };
-const enviar = (canal, dato) => { cache[canal] = dato; if (canal === 'meteo') guardarCacheWidgets(dato); win && !win.isDestroyed() && win.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); if (canal === 'correo') agendaAlOverlay(); };
-// agenda para el overlay: pinta como rectángulo el evento en curso (con hora) y colorea las alarmas
-const eventosOverlay = () => ((cache.correo && cache.correo.agenda) || []).map(e => ({ titulo: e.titulo, inicio: e.inicio, fin: e.fin, todoDia: e.todoDia, color: e.color, ...Alarmas.cuadroArriba(e.categoria) })); // también los de todo el día: dan color a las alarmas del mismo nombre
-function agendaAlOverlay() { const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) ov.webContents.send('agenda', eventosOverlay()); }
-ipcMain.handle('agenda:lista', eventosOverlay);
-
-// ---- no molestar: silencia los pitidos del overlay (las tarjetas siguen viéndose). Solo en memoria: al reiniciar se quita.
-let silencioHasta = 0;
-const silenciando = () => Date.now() < silencioHasta;
-const horaSilencio = () => new Date(silencioHasta).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-function silenciar(minutos) {
-  silencioHasta = minutos ? Date.now() + minutos * 6e4 : 0;
-  const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) ov.webContents.send('silencio', silencioHasta);
-  tray && tray.setContextMenu(menu());
-}
-ipcMain.handle('silencio:hasta', () => silencioHasta);
+const enviar = (canal, dato) => { cache[canal] = dato; if (canal === 'meteo') guardarCacheWidgets(dato); win && !win.isDestroyed() && win.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); };
 // ---- seguimiento de uso (uso.js): la pausa solo vive en memoria; al reiniciar vuelve a recoger
 let tPausaUso = null;
 function pausarUso(hasta) {
   uso && uso.pausar(hasta); tray && tray.setContextMenu(menu());
   clearTimeout(tPausaUso); if (hasta && Number.isFinite(hasta)) tPausaUso = setTimeout(() => tray && tray.setContextMenu(menu()), Math.max(0, hasta - Date.now()) + 1e3); // al caducar, el menú deja de decir «en pausa»
 }
-// ---- Ctrl+Alt+H: oculta o enseña las fichas de alarmas y eventos (el overlay), en memoria.
-// Si con ellas ocultas empieza a sonar una alarma nueva, vuelven a salir solas (lo que ya sonaba al ocultarlas no cuenta).
-// ajustes.fichas (menú de la bandeja): 'ver' (por defecto), 'ocultas' (arrancan ocultas; salen al sonar) o 'nunca' (desactivadas: no salen ni al sonar; el aviso suena igual)
-let fichasOcultas = false, sonabanAlOcultar = new Set();
-const fichasNunca = () => ajustes.fichas === 'nunca';
-function verFichas() { const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) completa || fichasOcultas || fichasNunca() ? ov.hide() : ov.showInactive(); }
-function modoFichas(m) { ajustes.fichas = m; guardarAjustes(); ocultarFichas(m !== 'ver'); }
-function ocultarFichas(v = !fichasOcultas) {
-  fichasOcultas = v; sonabanAlOcultar = new Set(v ? Alarmas.sonando() : []);
-  verFichas(); tray && tray.setContextMenu(menu());
-}
-function vigilarFichas() { if (fichasOcultas && !fichasNunca() && Alarmas.sonando().some(id => !sonabanAlOcultar.has(id))) ocultarFichas(false); }
 const estado = () => enviar('estado', { abierto, fijado: ajustes.fijado });
 
 // ---- lecturas (si falla, se conserva el último dato bueno y se marca `obsoleto`)
@@ -176,7 +149,7 @@ async function leerCorreo() { // nunca dos lecturas de Outlook a la vez; si lleg
     const r = await Correo.leer({ dias: Math.max(diasAgenda, 14, diasWidgets()) }), c = r.ok ? { ...limpiar({ ...r, dias: diasAgenda }), leido: Date.now() } : r; // leido: para el mini «Sincronizar»
     conservar('correo', c);
     if (c.ok && Array.isArray(c.agenda)) try { Alarmas.seguirOutlook(c.agenda); } catch (e) { log('seguir Outlook ' + (e && e.stack || e)); } // las alarmas ligadas a un evento siguen sus cambios en Outlook
-  } // se leen ≥14 días (el overlay colorea alarmas lejanas); la pestaña pinta solo `dias`
+  } // se leen ≥14 días; la pestaña pinta solo `dias`
   catch (e) { log('correo ' + e.message); conservar('correo', { ok: false, motivo: 'error' }); }
   finally { leyendoCorreo = false; ultCorreo = Date.now(); if (pendienteCorreo) { pendienteCorreo = false; leerCorreo(); } }
 }
@@ -261,10 +234,9 @@ function poner(v) { // abre/cierra de verdad
   vigilarSistema();
   if (v && !HUMO && Date.now() - ultCorreo > 15e3) leerCorreo();
 }
-// estilo Nothing: acento rojo fijo (ya no se lee el de Windows); va al panel, widgets y overlay
+// estilo Nothing: acento rojo fijo (ya no se lee el de Windows); va al panel y widgets
 function enviarTema() {
   enviar('tema', { acento });
-  const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) ov.webContents.send('tema', { acento });
   if (raya && !raya.isDestroyed()) raya.loadURL(rayaUrl());
 }
 const abrir = () => poner(true);
@@ -288,12 +260,11 @@ function sondear() {
   if (!fuera) fuera = Date.now(); else if (Date.now() - fuera >= 700) poner(false);
 }
 
-// ---- pantalla completa (juego, vídeo, presentación): ni la rayita ni las fichas, y el borde no abre el panel (los atajos sí)
+// ---- pantalla completa (juego, vídeo, presentación): ni la rayita, y el borde no abre el panel (los atajos sí)
 let completa = false, vigia = null, uso = null;
 function aplicarCompleta() {
   if (completa && abierto && !ajustes.fijado) poner(false);
   if (raya && !raya.isDestroyed()) completa || abierto ? raya.hide() : raya.showInactive();
-  verFichas();
   widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // al salir de pantalla completa se vuelve a medir el fondo y se devuelven a su sitio (los juegos cambian la resolución)
   if (!completa) { medirTodos(); programarRecolocar(); }
   pintarAct();
@@ -609,8 +580,6 @@ const menu = () => Menu.buildFromTemplate([
   { label: 'Abrir Outlook al iniciar', type: 'checkbox', checked: ajustes.abrirOutlook !== false, click: i => { ajustes.abrirOutlook = i.checked; guardarAjustes(); } },
   { type: 'separator' },
   ...Alarmas.menuItems(),
-  { label: 'Ocultar alarmas y eventos (Ctrl+Alt+H)', type: 'checkbox', checked: fichasOcultas || fichasNunca(), enabled: !fichasNunca(), click: i => ocultarFichas(i.checked) },
-  { label: 'Alarmas arriba a la derecha', submenu: [['ver', 'Mostrar siempre'], ['ocultas', 'Ocultas al arrancar (salen al sonar)'], ['nunca', 'Desactivadas']].map(([m, l]) => ({ label: l, type: 'radio', checked: (ajustes.fichas || 'ver') === m, click: () => modoFichas(m) })) },
   { label: 'Tareas y notas con el móvil', submenu: [
     { label: smCarpeta() ? 'Carpeta: ' + smCarpeta() : 'Sin carpeta (OneDrive no encontrado)', enabled: false },
     { label: 'Estado: ' + smEstadoTxt + (smUlt ? ' · ' + new Date(smUlt).toLocaleTimeString() : ''), enabled: false },
@@ -620,12 +589,6 @@ const menu = () => Menu.buildFromTemplate([
   ] },
   { label: 'Esconder widgets (Ctrl+Alt+J)', type: 'checkbox', checked: widgetsOcultos, click: i => ponerOcultos(i.checked) },
   { type: 'separator' },
-  { label: silenciando() ? `No molestar · hasta las ${horaSilencio()}` : 'No molestar', submenu: [
-    { label: '30 minutos', click: () => silenciar(30) },
-    { label: '1 hora', click: () => silenciar(60) },
-    { label: '2 horas', click: () => silenciar(120) },
-    ...(silenciando() ? [{ type: 'separator' }, { label: 'Quitar', click: () => silenciar(0) }] : []),
-  ] },
   { label: uso && uso.pausado() ? 'Seguimiento de uso · en pausa' : 'Seguimiento de uso', submenu: [
     { label: 'Pausar 1 hora', click: () => pausarUso(Date.now() + 36e5) },
     { label: 'Pausar hasta reanudar', click: () => pausarUso(Infinity) },
@@ -889,8 +852,7 @@ app.whenReady().then(async () => {
     } catch (e) { log('ajustes: migración omitida, sin copia de seguridad (' + e.message + ')'); }
   }
   crearVentana();
-  fichasOcultas = !HUMO && ['ocultas', 'nunca'].includes(ajustes.fichas);
-  Alarmas.iniciar({ app, log, HUMO, oculto: () => fichasOcultas || fichasNunca(), alAbrir: abrirAlarmas, alEtiquetas: agendaAlOverlay, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id)), ...abiertosDe('mini').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
+  Alarmas.iniciar({ app, log, HUMO, alAbrir: abrirAlarmas, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id)), ...abiertosDe('mini').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
   uso = require('./uso').crear({ dir: path.join(app.getPath('userData'), 'uso') }); uso.limpiar(); setInterval(() => uso.limpiar(), 864e5);
   if (HUMO) { // datos de uso inventados de ayer y hoy, para que los gráficos tengan algo que enseñar
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const H = 36e5, M = 6e4, udir = path.join(app.getPath('userData'), 'uso'); fs.mkdirSync(udir, { recursive: true });
@@ -906,8 +868,6 @@ app.whenReady().then(async () => {
   if (!globalShortcut.register('CommandOrControl+Alt+D', Alarmas.descartar)) log('no se pudo registrar Ctrl+Alt+D');
   if (!globalShortcut.register('Alt+C', nuevoEvento)) log('no se pudo registrar Alt+C');
   if (!globalShortcut.register('CommandOrControl+Alt+N', notasAlFrente)) log('no se pudo registrar Ctrl+Alt+N');
-  if (!globalShortcut.register('CommandOrControl+Alt+H', () => ocultarFichas())) log('no se pudo registrar Ctrl+Alt+H');
-  setInterval(vigilarFichas, 1000);
   screen.on('display-metrics-changed', colocar);
   ['display-added', 'display-removed', 'display-metrics-changed'].forEach(ev => screen.on(ev, programarRecolocar));
   powerMonitor.on('resume', programarRecolocar); powerMonitor.on('unlock-screen', programarRecolocar);
@@ -939,7 +899,7 @@ async function humo() {
     categorias: [{ nombre: 'Trabajo', color: '#e5533d' }, { nombre: 'Salud', color: '#3a86ff' }, { nombre: 'Proyectos', color: '#3fa34d' }, { nombre: 'Urgente', color: '#f08c2e' }, { nombre: 'Personal', color: '#a06bff' }],
     agenda: [ // 9 eventos en 7 días: hoy 3 (uno de todo el día), mañana 1, +2 vacío, +3 2, +4 1, +5 vacío, +6 2
       { titulo: 'Cumpleaños de Marta', inicio: iso(h0), fin: iso(h0 + d), todoDia: true, lugar: '' },
-      { titulo: 'Reunión de equipo', inicio: iso(ahora - h / 3), fin: iso(ahora + 35 * 6e4), /* en curso: sale como cuadrado en el overlay */ todoDia: false, lugar: '', categoria: 'Trabajo', color: '#e5533d' },
+      { titulo: 'Reunión de equipo', inicio: iso(ahora - h / 3), fin: iso(ahora + 35 * 6e4), todoDia: false, lugar: '', categoria: 'Trabajo', color: '#e5533d' },
       { titulo: 'Llamada con el banco', inicio: iso(h0 + 0 * d + 17 * h), fin: iso(h0 + 0 * d + 18 * h), todoDia: false, lugar: '' },
       { titulo: 'Dentista', inicio: iso(h0 + 1 * d + 10 * h), fin: iso(h0 + 1 * d + 11 * h), todoDia: false, lugar: 'Clínica', categoria: 'Salud', color: '#3a86ff' },
       { titulo: 'Revisión de proyecto', inicio: iso(h0 + 3 * d + 9 * h), fin: iso(h0 + 3 * d + 10.5 * h), todoDia: false, lugar: 'Sala 2', categoria: 'Proyectos', color: '#3fa34d' },
@@ -989,17 +949,7 @@ async function humo() {
       if (!guardado || guardado.alarma !== true || guardado.antes !== 4320) fallos.push('etiquetas: no se guardan en disco (' + nombreE + ' → ' + JSON.stringify(guardado) + ')');
       const vuelta = await js(win, `(() => { const f = document.querySelector('#al-etq-l .etq'); return f ? [f.querySelector('.e-al').checked, f.querySelector('.e-an').value, f.querySelector('.e-au').value].join() : 'sin filas'; })()`);
       if (vuelta !== 'true,3,1440') fallos.push('etiquetas: la lista no conserva lo elegido (' + vuelta + ')');
-      await js(win, `window.alarmas.syncEtiquetas([])`); await esp(200); // deja las etiquetas como estaban: si no, ese evento dejaría de salir como cuadro en el overlay
-      // aspecto de las burbujas: la sección existe, y cambiar la forma pone la clase en el overlay y se guarda
-      if (!await js(win, `!!document.querySelector('#al-asp summary') && /Aspecto de las burbujas/.test(document.querySelector('#al-asp summary').textContent)`)) fallos.push('falta la sección «Aspecto de las burbujas» en el panel');
-      else {
-        await js(win, `document.querySelector('#al-asp .asp-f[data-k="forma"] button[data-v="cuadrada"]').click()`); await esp(400);
-        if (!await js(Alarmas.overlay(), `document.body.classList.contains('f-cuadrada')`)) fallos.push('burbujas: la forma no llega al overlay');
-        let gb = null; try { gb = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'ajustes.json'), 'utf8')).burbujas; } catch {}
-        if (!gb || gb.forma !== 'cuadrada') fallos.push('burbujas: no se guardan en disco (' + JSON.stringify(gb) + ')');
-        await js(win, `document.getElementById('as-reset').click()`); await esp(400);
-        if (await js(Alarmas.overlay(), `document.body.classList.contains('f-cuadrada')`)) fallos.push('burbujas: Restablecer no vuelve a la píldora');
-      }
+      await js(win, `window.alarmas.syncEtiquetas([])`); await esp(200); // deja las etiquetas como estaban
     }
     if (t === 'uso' && !tema) { // los gráficos con datos de uso inventados (escritos en el userData temporal antes de abrir la ventana)
       await esp(500);
@@ -1015,7 +965,6 @@ async function humo() {
     }
     await esp(700); await captura('panel-' + t + tema, win); // 700: deja acabar la gota de la pestaña
   }
-  await captura('overlay', Alarmas.overlay());
   const n = (w, s) => js(w, `document.querySelectorAll('${s}').length`);
   for (const [s, esperadas] of [['.fila', 12], ['.fila-correo', 3], ['.evento', 9]]) { const v = await n(win, s); if (v !== esperadas) fallos.push(`${s}: ${v} (esperadas ${esperadas})`); }
   await js(win, `document.getElementById('c-ocultar').click()`); await esp(150); // el interruptor enseña también los leídos
@@ -1069,12 +1018,6 @@ async function humo() {
   completa = true; pintarAct(); await esp(200);
   if (await js(win, `document.getElementById('nueva')?.hidden`) !== true) fallos.push('la pastilla sigue en pantalla completa');
   completa = false;
-  ocultarFichas(true); if (Alarmas.overlay().isVisible()) fallos.push('Ctrl+Alt+H no oculta las fichas');
-  vigilarFichas(); if (!fichasOcultas) fallos.push('las fichas vuelven a salir por una alarma que ya sonaba al ocultarlas');
-  sonabanAlOcultar.clear(); vigilarFichas(); if (fichasOcultas || !Alarmas.overlay().isVisible()) fallos.push('una alarma nueva sonando no vuelve a enseñar las fichas');
-  const cuadros = await n(Alarmas.overlay(), '.cuadro'); if (cuadros < 1) fallos.push('cuadros de agenda en el overlay: ' + cuadros + ' (esperado al menos 1: el evento en curso)');
-  const cu = await js(Alarmas.overlay(), `document.querySelector('.cuadro .hora').textContent`); if (!/^−\d\d:\d\d$/.test(cu)) fallos.push('cuenta atrás del cuadro: ' + cu);
-  await captura('overlay-cuadros', Alarmas.overlay());
   await js(win, `document.querySelector('button[data-tab="tiempo"]').click()`); await esp(300);
   await js(win, `document.querySelector('.fr-b[data-d="1"]').click()`); await esp(200);
   if (await n(win, '.fr-hoy') !== 1) fallos.push('mañana: falta la curva translúcida de hoy');
@@ -1237,8 +1180,6 @@ async function humo() {
   await js(win, `document.querySelector('.ciu:not(.on) .ciu-n').click()`); await esp(150);
   await js(win, `document.querySelector('.ciu.on .ciu-q').click()`); await esp(400);
   if (await n(win, '.ciu') !== 0) fallos.push('ciudades: no se quita');
-  const tarjetas = await n(Alarmas.overlay(), '.tarjeta');
-  if (tarjetas !== 5) fallos.push('tarjetas visibles: ' + tarjetas + ' (esperadas 5)');
   // nuevo: borrar un evento de la agenda (con confirmación), marcar todo el buzón y la página de notas
   await js(win, `document.querySelector('button[data-tab="agenda"]').click()`); await esp(300);
   const evAntes = await n(win, '.evento');

@@ -118,3 +118,5 @@ flowchart TD
 ```
 
 > `ajustes_widget.js`: valida `letra`, `opac` y `acento` de cada widget y migra `ajustes.json` (esquema 2, con copia `.bak-esquema1`); lo usa `main.js` al arrancar y al guardar la configuración de un widget.
+
+Fase 3: se quita el overlay (overlay.*, burbujas.js) y sus ajustes; el widget Notas edita por notas:editar -> guardarNotas -> sync movil.

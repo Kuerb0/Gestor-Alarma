@@ -1,5 +1,5 @@
 // Lógica pura del gestor: leer lo que escribe la persona, formatear el tiempo y decidir en qué fase está cada alarma.
-// Nada lee el reloj: todas las funciones reciben `ahora` (ms). Sirve en Node (main, pruebas) y en el navegador (overlay, formulario).
+// Nada lee el reloj: todas las funciones reciben `ahora` (ms). Sirve en Node (main, pruebas) y en el navegador (formulario).
 (function (raiz) {
   const SUENA_MS = 30e3;     // el sonido dura 30 s desde que llega a cero
   const VISIBLE_MS = 60e3;   // la tarjeta sigue 60 s (parpadeando) y luego se elimina (o salta a la siguiente, si es recurrente)

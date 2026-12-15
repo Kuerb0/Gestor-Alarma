@@ -1,12 +1,10 @@
-// Motor de alarmas (antes Gestor-Alarmas): estado, disco, tic, sincronización con Post-It/Outlook, overlay split-flap e IPC.
-const { BrowserWindow, ipcMain, screen } = require('electron');
+// Motor de alarmas (antes Gestor-Alarmas): estado, disco, tic, sincronización con Post-It/Outlook e IPC.
+const { ipcMain } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const T = require('./tiempo'), Puente = require('./puente'), Salida = require('./outlook_salida'), Burbujas = require('./burbujas');
+const T = require('./tiempo'), Puente = require('./puente'), Salida = require('./outlook_salida');
 
-const ICONO = path.join(__dirname, 'assets', 'icon.png');
-const W = 260, H = 480, ANCHO = { pequeno: 240, mediano: 260, grande: 320 }; // ancho del overlay según el tamaño de las burbujas // el overlay es transparente y click-through: tener más espacio del necesario no estorba
-let app, log, HUMO, ventanas = () => [], alAbrir = () => {}, alEtiquetas = () => {}, oculto = () => false;
-let DIR, DATOS, AJUSTES, alarmas = [], externas = [], descartadasExt = new Set(), sincronizando = false, promesaSync = null, ultimoSync = null, exportando = false, pendientesBorrar = [], proximoIntentoOutlook = 0, categorias = {}, ajustes = { formato: 'adaptativo', ventanaDias: 14, calendarioOutlook: '' }, overlay;
+let app, log, HUMO, ventanas = () => [], alAbrir = () => {};
+let DIR, DATOS, AJUSTES, alarmas = [], externas = [], descartadasExt = new Set(), sincronizando = false, promesaSync = null, ultimoSync = null, exportando = false, pendientesBorrar = [], proximoIntentoOutlook = 0, categorias = {}, ajustes = { formato: 'adaptativo', ventanaDias: 14, calendarioOutlook: '' };
 
 // ---- disco: escritura atómica con copia .bak de la versión anterior
 const leer = (f, def) => { for (const x of [f, f + '.bak']) try { return JSON.parse(fs.readFileSync(x, 'utf8')); } catch {} return def; };
@@ -18,7 +16,7 @@ function escribir(f, obj) {
 }
 const guardar = () => { escribir(DATOS, alarmas); enviar(); };
 const todas = () => [...alarmas, ...Salida.sinDuplicadas(alarmas, externas)]; // propias + las traídas de Post-It y Outlook (solo lectura, en memoria; sin repetir lo que se mandó a Outlook)
-const destinos = () => [overlay, ...ventanas()].filter(w => w && !w.isDestroyed());
+const destinos = () => ventanas().filter(w => w && !w.isDestroyed());
 const enviar = () => destinos().forEach(w => w.webContents.send('alarmas', todas()));
 
 // ---- ciclo de vida: marca las alarmas vistas sonando y elimina las que ya acabaron (cada segundo)
@@ -37,7 +35,6 @@ function tic() {
   });
   if (cambio) guardar();
 }
-const sonando = () => { const ahora = Date.now(); return todas().filter(a => T.fase(a, ahora).fase === 'sonando').map(a => a.id); }; // ids de lo que está sonando ahora (para enseñar las fichas si estaban ocultas)
 function descartar() { // Ctrl+Alt+D: silencia y descarta lo que suena y lo que se perdió
   const ahora = Date.now();
   let n = 0;
@@ -53,7 +50,6 @@ const ventanaMs = () => Math.min(365, Math.max(1, Math.round(ajustes.ventanaDias
 const etiquetas = () => Array.isArray(ajustes.etiquetas) ? ajustes.etiquetas : [{ nombre: Puente.ETIQUETA, dias: ventanaMs() / 864e5, alarma: true, evento: false, antes: 60 }];
 const normE = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 // ¿Sale el evento de esa categoría como cuadro arriba, y desde cuántos minutos antes de empezar? (`antes`, por etiqueta; 60 por defecto)
-function cuadroArriba(categoria) { const t = etiquetas().find(x => normE(x.nombre) === normE(categoria)); return t ? { cuadro: !!t.evento && !t.alarma, antes: t.antes, listada: true } : { cuadro: true, antes: 60, listada: false }; } // los de todo el día solo salen si su etiqueta está en la lista
 function limpiarEtiquetas(l) {
   const vistas = new Set(), out = [];
   for (const e of Array.isArray(l) ? l : []) {
@@ -125,26 +121,6 @@ async function exportarOutlook() {
   finally { exportando = false; }
 }
 
-// ---- overlay: fichas split-flap en la esquina elegida (por defecto arriba a la derecha), click-through
-const burbujas = () => Burbujas.limpiar(ajustes.burbujas);
-function colocarOverlay() {
-  const a = (HUMO ? screen.getAllDisplays().find(d => d.bounds.x < 0) || screen.getPrimaryDisplay() : screen.getPrimaryDisplay()).workArea; // en la prueba de humo: pantalla de la izquierda
-  const b = burbujas(), hor = b.orientacion === 'horizontal', w = hor ? a.width - 24 : ANCHO[b.tamano] || W, h = hor ? Math.min(150, a.height - 24) : Math.min(H, a.height - 24); // horizontal: franja a lo ancho
-  overlay.setBounds({ x: b.esquina.endsWith('izq') ? a.x + 12 : a.x + a.width - w - 12, y: b.esquina.startsWith('abajo') ? a.y + a.height - h - 12 : a.y + 12, width: w, height: h });
-}
-function crearOverlay() {
-  overlay = new BrowserWindow({
-    width: W, height: H, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true,
-    hasShadow: false, show: false, icon: ICONO,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
-  });
-  overlay.setAlwaysOnTop(true, 'screen-saver');
-  overlay.setIgnoreMouseEvents(true);
-  colocarOverlay();
-  overlay.loadFile(path.join(__dirname, 'overlay.html'), HUMO ? { query: { humo: '1' } } : {}); // en la prueba de humo no suena
-  overlay.once('ready-to-show', () => { if (!oculto()) overlay.showInactive(); }); // main decide si las fichas arrancan ocultas
-}
-
 // ---- IPC: el renderer solo puede pedir estas operaciones
 const ok = rec => ({ ok: true, rec });
 ipcMain.handle('alarmas:lista', () => todas());
@@ -157,7 +133,7 @@ ipcMain.handle('sync:ventana', async (_, d) => {
   await promesaSync; return sincronizar(); // una lectura ya en marcha usaba la ventana vieja
 });
 ipcMain.handle('sync:etiquetas', async (_, l) => { // elegir qué etiquetas de Outlook suenan como alarma y hasta cuántos días por delante
-  ajustes.etiquetas = limpiarEtiquetas(l); escribir(AJUSTES, ajustes); alEtiquetas();
+  ajustes.etiquetas = limpiarEtiquetas(l); escribir(AJUSTES, ajustes);
   if (HUMO) return estadoSync();
   await promesaSync; return sincronizar();
 });
@@ -175,12 +151,6 @@ ipcMain.handle('alarmas:editar', (_, id, r) => {
   const ant = alarmas[i], nueva = { id, creada: Date.now(), ...v.rec, ...(ant.color && { color: ant.color }), ...enlace(ant), ...(ant.deAgenda && { deAgenda: true }) };
   if (ant.outlookId) { if (nueva.tipo === 'fecha') { nueva.outlookId = ant.outlookId; nueva.outlookHuella = ant.outlookHuella; } else borrarEnOutlook(ant.outlookId); }
   alarmas[i] = nueva; guardar(); exportarOutlook(); return ok();
-});
-ipcMain.handle('burbujas:leer', () => burbujas());
-ipcMain.handle('burbujas:guardar', (_, b) => { // aspecto de las fichas: se sanea, se guarda, se recoloca el overlay y se avisa a overlay y panel
-  const n = Burbujas.limpiar(b); ajustes.burbujas = n; escribir(AJUSTES, ajustes);
-  if (overlay && !overlay.isDestroyed()) colocarOverlay();
-  destinos().forEach(w => w.webContents.send('burbujas', n)); return n;
 });
 ipcMain.handle('alarmas:ocultar', (_, id) => {
   if (typeof id !== 'string' || !id.startsWith('outlook:') || id.length > 400) return { ok: false, error: 'No se puede quitar' };
@@ -203,20 +173,17 @@ const menuItems = () => [
 ];
 
 function iniciar(o) { // llamar con la app lista; `ventanas()` devuelve las ventanas del panel que también reciben los envíos
-  ({ app, log, HUMO } = o); if (o.ventanas) ventanas = o.ventanas; if (o.alAbrir) alAbrir = o.alAbrir; if (o.alEtiquetas) alEtiquetas = o.alEtiquetas; if (o.oculto) oculto = o.oculto;
+  ({ app, log, HUMO } = o); if (o.ventanas) ventanas = o.ventanas; if (o.alAbrir) alAbrir = o.alAbrir;
   DIR = HUMO ? app.getPath('userData') : path.join(app.getPath('appData'), 'gestor-alarmas'); // los datos del Gestor, para no perder nada
   fs.mkdirSync(DIR, { recursive: true });
   DATOS = path.join(DIR, 'alarmas.json'); AJUSTES = path.join(DIR, 'ajustes.json');
   const aj = leer(AJUSTES, {}); // de ahí solo lo nuestro; iniciarConWindows se ignora
   ['formato', 'ventanaDias', 'calendarioOutlook'].forEach(k => { if (aj[k] !== undefined) ajustes[k] = aj[k]; });
-  if (aj.burbujas && typeof aj.burbujas === 'object') ajustes.burbujas = Burbujas.limpiar(aj.burbujas);
   if (Array.isArray(aj.ocultas)) ajustes.ocultas = aj.ocultas.filter(x => typeof x === 'string');
   if (Array.isArray(aj.etiquetas)) ajustes.etiquetas = limpiarEtiquetas(aj.etiquetas);
   categorias = leer(path.join(DIR, 'categorias.json'), {});
   pendientesBorrar = leer(PEND(), []).filter(x => typeof x === 'string');
   alarmas = leer(DATOS, []).filter(a => a && a.id && T.fase(a, 0)); // descarta registros dañados
-  crearOverlay();
-  screen.on('display-metrics-changed', colocarOverlay);
   tic(); setInterval(tic, 1000);
   if (!HUMO) { sincronizar(); setInterval(sincronizar, 3e4); }
 }
@@ -243,4 +210,4 @@ function datosHumo() {
   guardar();
 }
 
-module.exports = { seguirOutlook, cuadroArriba, iniciar, descartar, sonando, sincronizar, menuItems, datosHumo, overlay: () => overlay };
+module.exports = { seguirOutlook, iniciar, descartar, sincronizar, menuItems, datosHumo };

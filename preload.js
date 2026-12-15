@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('api', {
   instalarActualizacion: () => ipcRenderer.send('actualizacion:instalar'),
   masTarde: () => ipcRenderer.send('actualizacion:tarde'),
 });
-// API del motor de alarmas (la usan la pestaña Alarmas y el overlay)
+// API del motor de alarmas (la usa la pestaña Alarmas)
 contextBridge.exposeInMainWorld('alarmas', {
   lista: () => ipcRenderer.invoke('alarmas:lista'),
   crear: r => ipcRenderer.invoke('alarmas:crear', r),
@@ -66,13 +66,6 @@ contextBridge.exposeInMainWorld('alarmas', {
   syncEtiquetas: l => ipcRenderer.invoke('sync:etiquetas', l),
   alSync: cb => ipcRenderer.on('sync', (_, s) => cb(s)),
   alCambiar: cb => ipcRenderer.on('alarmas', (_, l) => cb(l)),
-  agenda: () => ipcRenderer.invoke('agenda:lista'), // eventos de la agenda (los que están pasando salen como cuadrados en el overlay)
-  alAgenda: cb => ipcRenderer.on('agenda', (_, l) => cb(l)),
-  burbujas: () => ipcRenderer.invoke('burbujas:leer'), // aspecto de las fichas del overlay (forma, tamaño, cuántas, esquina)
-  guardarBurbujas: b => ipcRenderer.invoke('burbujas:guardar', b),
-  alBurbujas: cb => ipcRenderer.on('burbujas', (_, b) => cb(b)),
-  silencioHasta: () => ipcRenderer.invoke('silencio:hasta'), // no molestar: hasta cuándo (ms desde 1970; 0 = no)
-  alSilencio: cb => ipcRenderer.on('silencio', (_, h) => cb(h)),
 });
 
 // Etiqueta de versión siempre visible (para identificarla en capturas). El número lo pasa el proceso principal (app.getVersion → package.json).
