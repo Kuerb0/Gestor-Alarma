@@ -177,13 +177,13 @@ body { padding: 10px; height: auto; overflow: hidden; }
 /* Controles del engranaje: letra, opacidad y acento (medidas en px normales: con el texto de Windows al 120 % Electron ya las escala) */
 .cfg-v { flex: 0 0 44px; text-align: center; font-size: 12px; color: var(--txt); font-variant-numeric: tabular-nums; }
 .cfg-r { flex: 1; min-width: 0; height: 16px; margin: 0; accent-color: var(--acento); cursor: pointer; }
-.cfg-fa { flex-wrap: wrap; gap: 6px 5px; } .cfg-fa .cfg-b { flex: 0 0 auto; }
+.cfg-fa { flex-wrap: wrap; gap: 6px 5px; } .cfg-fa .cfg-b { flex: 0 0 auto; width: auto; min-width: 64px; align-self: center; padding: 4px 10px; white-space: nowrap; }
 .cfg-ac { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(128,128,128,.6); cursor: pointer; }
 .cfg-ac[aria-pressed=true] { box-shadow: 0 0 0 2px var(--txt); }
 .ac-rojo { background: #e5322d; } .ac-naranja { background: #f08a24; } .ac-amarillo { background: #f2c230; } .ac-verde { background: #2fb36b; }
 .ac-azul { background: #3b82f6; } .ac-violeta { background: #8b5cf6; } .ac-rosa { background: #ec4899; } .ac-blanco { background: #f2f2f2; }
 /* Letra a mano (zoom fijo): lo que no cabe en el ancho se ajusta con salto de línea en vez de cortarse; en alto fijo ya se desplaza con la rueda (sin barra) */
-#w.letra-f .wa-cn { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+#w.letra-f .wa-cn { white-space: normal; text-overflow: clip; overflow-wrap: break-word; }
 #w.letra-f .wa-pil { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 #w.letra-f .wa-s { flex-wrap: wrap; } #w.letra-f .wa-f, #w.letra-f .wt-f, #w.letra-f .wt-t, #w.letra-f .evento, #w.letra-f .wn-lista > * { min-width: 0; overflow-wrap: anywhere; }
 #w.letra-f .evento * { white-space: normal; text-overflow: clip; }
