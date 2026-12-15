@@ -8,7 +8,7 @@ const ESQ = '<div class="vacio esq">Cargando…<i></i><i></i><i></i></div>'; // 
 let nEntra = 0;
 const quieto = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function entra(n) {
-  if (n.nodeType !== 1 || !n.animate || quieto() || n.classList.contains('esq')) return;
+  if (n.nodeType !== 1 || !n.animate || quieto() || window.__primerPintado || n.classList.contains('esq')) return;
   n.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 55 * Math.min(nEntra++, 8), easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
 }
 function morphHijos(a, b) {

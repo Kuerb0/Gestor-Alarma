@@ -61,3 +61,55 @@ Objetivo: los widgets de escritorio quedan siempre por debajo de todas las venta
 3. Quitar el apagón de `medirFondo`.
 4. `npm test` y `npm run humo`; actualizar `docs/widgets.md` («No van siempre encima» + orden).
 5. Reinstalar y comprobar en el escritorio; versión si se pide.
+
+
+# Plan: reforma de los widgets del escritorio (2026-12-15)
+
+Alcance: solo widgets de Gestor-Alarma en PC. El panel lateral no se rompe. Sincronización con el móvil, datos de Outlook y ajustes guardados (posición, tamaño, tema) quedan intactos.
+
+## Problemas a resolver
+1. Tras actualizar/reinstalar se quedan delante de otras ventanas hasta mover la ventana que se quiere ver (el `.ps1` corre, así que falla algo más).
+2. Parpadeo al aparecer nuevas versiones de los widgets (reinstalar/actualizar).
+3. El tema automático no sigue al fondo.
+4. El contenido se corta al redimensionar; letra sin tamaño unificado ni control propio.
+5. Sin estilo unificado (7 estilos, 43 variantes); falta personalización.
+6. Tareas: la letra no escala y con pocas tareas ocupa todo el widget.
+
+## Decisiones
+| Decisión | Elegida | Motivo |
+|---|---|---|
+| Forma ideal | Pegado al escritorio, nunca encima de ventanas | Es lo que se espera de un widget |
+| Éxito | Una semana de uso sin tocarlos; cada fase se da por buena con capturas y pruebas | Criterio práctico y verificable |
+| Widgets que usa | Horario por horas de 3 días (vertical y horizontal), eventos de atención, Tareas, Tiempo; Notas nuevo | Uso real |
+| Mecanismo de fondo | Diagnosticar primero; si no basta, incrustar en el escritorio (WorkerW/Progman) | Fijo al escritorio, no tapa |
+| Actualizar | Reaparecen colocados donde estaban, con el último contenido guardado | Sin saltos ni esqueleto |
+| Tema auto | Medir, guardar y revisar cada 30 min o al cambiar el fondo; sin apagar el widget | Fondo fijo; sin parpadeo |
+| Letra | Control de tamaño de texto por widget, independiente de la ventana; en DIP (Windows al 120 %) | Falta personalización |
+| Estilo | Sistema de tokens con base Nothing; acento por widget, urgencia fija igual en todos | Coherencia |
+| Opacidad | 30-100 %, por defecto 85 % | Nunca ilegible |
+| Controles | Engranaje en el propio widget; la pestaña Widgets queda como catálogo para añadir | Cada cosa en su sitio |
+| Tareas | Mantienen tamaño de letra; sobra espacio abajo | La letra la manda el control |
+| Variantes | Migrar las 43; primero los widgets que usa, luego el resto | Evitar rehacer a ciegas |
+| Overlay de alarmas | Borrar `overlay.*` y sus ajustes; las alarmas y avisos siguen en el panel | No se usa |
+| Notas | Varios widgets: árbol (clic abre la nota) y última nota; edición fuera del panel; atajo global Ctrl+Alt+N los sube al frente y vuelven al fondo al perder el foco | El panel es incómodo para editar |
+| Clics | Interactivos siempre, sin subir de nivel | Marcar tareas, abrir notas |
+| Pantalla completa | Se esconden y vuelven a su sitio sin parpadeo | Como ahora, sin destello |
+| Ajustes | Copia de `ajustes.json` y migración automática al abrir | No perder la colocación |
+| Verificación | `npm test`, `npm run humo` y `--capturar` (PNG de cada widget con `capturePage`) en la instalada | Veo los widgets aunque estén tapados |
+| Entrega | Una versión publicada por fase (1.38, 1.39…), reinstalo y mando capturas | Vuelta fácil |
+| Aceptación | Cuando mis capturas y pruebas lo confirmen | Decidido en la entrevista |
+| Carga | Hasta 8-10 widgets abiertos a la vez | Presupuesto de repintado |
+
+## Fases
+1. Bugs: orden Z (diagnóstico y, si hace falta, WorkerW/Progman), arranque sin parpadeo, `medirFondo` sin apagar el widget y con caché, modo `--capturar`.
+2. Sistema unificado + letra/opacidad/acento + engranaje en los widgets que usa (horario, atención, Tareas, Tiempo); migración de ajustes con copia.
+3. Notas: widgets árbol y última nota, edición propia, atajo Ctrl+Alt+N; quitar overlay.
+4. Resto de variantes migradas al sistema.
+
+## Riesgos y puntos abiertos
+- El orden Z solo se ve en el escritorio real: el humo no lo detecta; lo cubro con `--capturar` y lo digo si no basta.
+- Incrustar en el escritorio puede cambiar cómo funcionan clic y foco; probar con Win+D y pantalla completa.
+- El tema automático depende de la captura de pantalla: no se prueba con datos de humo.
+- Las 43 variantes migradas son mucho trabajo: la fase 4 puede dividirse.
+- Todo `.js` o `.ps1` nuevo debe entrar en `app.json` o el instalador no lo lleva.
+- Editar notas desde el widget debe respetar la regla de sincronización con el móvil (`mod` más reciente por id).

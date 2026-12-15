@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   anadirCiudad: l => ipcRenderer.invoke('lugares:anadir', l),
   quitarCiudad: k => ipcRenderer.invoke('lugares:quitar', k),
   widget: (tipo, poner, cfg) => ipcRenderer.send('widget:poner', tipo, !!poner, cfg), // widgets del escritorio
+  widgetListo: () => ipcRenderer.send('widget:listo'),
   widgetAlto: h => ipcRenderer.send('widget:alto', h),
   widgetTam: (ancho, alto, fin, ancla) => ipcRenderer.send('widget:tam', ancho, alto, fin === true, ancla),
   widgetMover: (dx, dy, fin) => ipcRenderer.send('widget:mover', dx, dy, fin === true),

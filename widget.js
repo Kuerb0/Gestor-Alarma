@@ -13,7 +13,14 @@ function centraAhora() {
   const m = sc.querySelector('.wh-ya') || sc.querySelector('.wh-b:not(.pas)') || sc.querySelector('.wh-b'); if (!m) return;
   sc.scrollLeft = Math.max(0, m.offsetLeft - sc.clientWidth / 3);
 }
-function pinta() {
+window.__primerPintado = true; // hasta que el widget pinta datos reales por primera vez, graficos.js no anima la entrada
+function pinta() { // pinta y, la primera vez que hay contenido real (no el esqueleto), avisa a main para que muestre la ventana ya hecha
+  pintaVista();
+  if (!window.__primerPintado) return;
+  const c = $('w-c'); if (!c.firstChild || c.querySelector('.esq')) return;
+  window.__primerPintado = false; api.widgetListo();
+}
+function pintaVista() {
   if (tipo === 'tiempo') { const o = htmlCiudades(meteo, ciudadSel, diaSel, meteoT, false, cfg); diaSel = o.dia; ciudadSel = o.sel; morph($('w-c'), o.html); }
   else if (tipo === 'agenda') { diaSel = clamp(diaSel, 0, Math.max(0, maxDiaAg(correo) - (cfg.modo === 'semanah' ? 6 : cfg.modo === 'dias' ? VistasAg.nDias(cfg.ndias) - 1 : 0))); const h = VistasAg.htmlAgendaModo(correo, { ...cfg, dia: diaSel, vivo: true }, etiq, new Date()); if (h !== ultH) { ultH = h; morph($('w-c'), h); colorea($('w-c')); } centraAhora(); } // sin repintar si no cambia nada (el reloj y la cuenta atrás se comprueban a menudo)
   else if (tipo === 'mini') { // cuadrado de una cifra; con el campo del «+» en uso no se repinta (conserva texto y foco)

@@ -27,8 +27,18 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 - **Automático**: `medirFondo` (en `main.js`) captura la pantalla con `desktopCapturer` y `decidirTema` (`tema_fondo.js`, pura) divide el fondo en 4×4 celdas: todas oscuras → claro, todas claras → oscuro, mezcla → claroscuro, mucho detalle → velado; con histéresis de 0,05. Se mide al abrir, 600 ms tras mover o redimensionar y periódicamente; no en pantalla completa ni en el humo. Si la captura falla, claroscuro y una línea en `panel.log`.
 - Ojo: si otro widget tapa parte del fondo, cuenta como fondo. La medida se salta si no se movió más de 8 px.
 
+## Capturar widgets
+- `scripts\capturar.ps1 [-Carpeta ruta]` (por defecto `scripts\capturas`, ignorada en git) pide a la app **en marcha** que guarde `<id>.png` de cada widget visible aunque lo tapen otras ventanas, y `capturas.json` (versión, fecha, bounds, pantalla, tema, opacidad y `fallos`; se escribe el último, es la señal de «listo»). Solo funciona con la app ya arrancada (si no, avisa y sale con código 2) y con una versión que entienda `--capturar=`.
+- Después usa `scripts\orden_z.ps1` y escribe `orden-z.json` (los títulos de otras ventanas salen como «(otra ventana)») e imprime `ORDEN OK` si todos los widgets están por debajo de las 3 primeras ventanas normales, o `ORDEN MAL`.
+- `scripts\orden_z.ps1 [-Filtro texto] [-Max n]` imprime en JSON las ventanas visibles en orden Z real (títulos a 40 caracteres, nunca a disco). No cambia ajustes, ni mueve ni cierra nada, y no va en el instalador.
+
 ## Agenda y Alarmas
 - Los widgets de Agenda y Alarmas leen el canal `correo` (Outlook). El horizonte lo marca `diasWidgets()` en `main.js`: 364 días si hay un widget de Alarmas abierto; los modos de cuentas atrás, próximos, Mes, Etiquetas y Días leen 45.
 - Modo «Por horas»: opción «Horario» Vertical/Horizontal (`cfg.horiz`, falso por defecto). En horizontal (`.wh.hz` dentro de `.wh-sc`, que desplaza de lado) `colorea` intercambia los ejes de `data-y/h/x/w`; no usa la banda viva del móvil. Todos los widgets escalados (Sistema, Agenda, Notas, Tareas, Alarmas) usan la misma base de ancho (260/320/420) y el mismo tope de zoom 1,6 (alto: 1,4× el de ancho), para que a igual ancho el texto tenga el mismo tamaño.
 - El widget de Alarmas muestra todo evento cuya categoría contenga «alarma» o «atención» (minúsculas, sin tildes). Recibe también los datos del motor `alarmas.js`.
 - «Importante» = categoría entre las etiquetas de la pestaña Alarmas (lista vacía: todos). Urgencia por días: <2 rojo, <5 naranja, <10 amarillo, <15 verde, <30 azul (`Tiempo.urgenciaDias`).
+
+## Fase 1 (1.38.0): fondo, tema y reapertura
+- `widgets_fondo.ps1` se lee como ANSI (sin BOM) en PowerShell 5.1: dentro del código solo ASCII (`·` para «·»); una prueba lo vigila. Si no, los widgets nunca bajan al fondo.
+- `medirFondo` no apaga la ventana: usa `setContentProtection(true)` (+80 ms) solo durante `desktopCapturer` y lo quita en el `finally`. El tema medido se guarda en `ajustes.widgets.<id>.temaMedido` y se reaplica al abrir; el fondo de escritorio (`TranscodedWallpaper`) se vigila cada 30 s y, si cambia, se mide de nuevo.
+- Reapertura sin parpadeo: cada widget se muestra al recibir `widget:listo` (primer pintado con datos reales) o a los 1,5 s; `aplicarOcultos`/`aplicarCompleta` no lo muestran antes (`mostrarW`). La meteo se guarda en `widgets-cache.json` (userData) y se carga antes de abrir; sistema (CPU/RAM) no se guarda.

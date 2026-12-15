@@ -15,6 +15,7 @@ let widgetsOcultos = false; // Ctrl+Alt+J: los widgets del escritorio están esc
 const widgets = new Map(); // widgets del escritorio abiertos: id -> BrowserWindow (varios por tipo; ver tipoDe)
 let AJUSTES, ajustes = { fijado: false, iniciarConWindows: true, lugar: null }, win, raya, tray, anim = 0, acento = '#d71921';
 nativeTheme.themeSource = HUMO && process.env.PANEL_TEMA === 'light' ? 'light' : 'system'; // el CSS sigue prefers-color-scheme
+const mostrarW = new Map(); // id del webContents de cada widget -> función que lo muestra la primera vez
 let diasAgenda = 7, cerradoDesde = 0, extraHumo = [], abierto = false, fuera = 0, ultCorreo = 0, leyendoCorreo = false, tSistema = null, bueno = {}, cache = {};
 
 if (HUMO) app.setPath('userData', fs.mkdtempSync(path.join(require('os').tmpdir(), 'panel-humo-')));
@@ -52,14 +53,37 @@ if (!relanzandoFuera) {
 // Instancia única. La copia relanzada reintenta ~5 s: la instancia anterior puede estar terminando de salir.
 const bloqueoListo = relanzandoFuera ? Promise.resolve(false) : new Promise(res => {
   if (app.requestSingleInstanceLock()) return res(true);
-  if (!RELANZADO) { log('ya hay otra instancia: salgo'); app.quit(); return res(false); }
+  if (!RELANZADO || process.argv.some(a => a.startsWith('--capturar='))) { log('ya hay otra instancia: salgo'); app.quit(); return res(false); }
   let n = 0;
   const t = setInterval(() => {
     if (app.requestSingleInstanceLock()) { clearInterval(t); res(true); }
     else if (++n >= 10) { clearInterval(t); log('ya hay otra instancia (tras reintentar): salgo'); app.quit(); res(false); }
   }, 500);
 });
-app.on('second-instance', () => abrir());
+// Captura de widgets para el desarrollador: `GestorAlarma.exe --capturar=<carpeta absoluta>` (lo recibe la instancia en marcha). No cambia ajustes ni mueve ventanas.
+async function capturarWidgets(carpeta) {
+  const fallos = [], lista = [];
+  try {
+    fs.mkdirSync(carpeta, { recursive: true });
+    for (const [id, w] of widgets) {
+      if (w.isDestroyed() || !w.isVisible()) continue;
+      try {
+        fs.writeFileSync(path.join(carpeta, id + '.png'), (await w.webContents.capturePage()).toPNG());
+        const b = w.getBounds();
+        lista.push({ id, tipo: tipoDe(id), bounds: b, pantalla: screen.getDisplayMatching(b).id, tema: temaEf.get(id) || null, opacidad: w.getOpacity() });
+      } catch (e) { fallos.push(id + ': ' + (e && e.message)); }
+    }
+  } catch (e) { fallos.push('general: ' + (e && e.message)); }
+  try { fs.writeFileSync(path.join(carpeta, 'capturas.json'), JSON.stringify({ version: app.getVersion(), fecha: new Date().toISOString(), widgets: lista, fallos }, null, 2)); }
+  catch (e) { log('capturar: no pude escribir capturas.json: ' + (e && e.message)); }
+}
+app.on('second-instance', (_e, argv) => {
+  const a = (argv || []).find(x => typeof x === 'string' && x.startsWith('--capturar='));
+  if (!a) return abrir();
+  const carpeta = a.slice('--capturar='.length).replace(/^"|"$/g, '');
+  if (!path.isAbsolute(carpeta)) return log('capturar: ruta no absoluta, la ignoro');
+  capturarWidgets(carpeta);
+});
 app.on('window-all-closed', () => {}); // vive en la bandeja
 
 // fuentes: protegidas para que la app arranque aunque falte alguna
@@ -67,7 +91,7 @@ const cargar = n => { try { return require('./' + n); } catch (e) { log('sin mó
 const Correo = HUMO ? null : cargar('correo'), Meteo = HUMO ? null : cargar('meteo'), Sistema = HUMO ? null : cargar('sistema');
 
 const guardarAjustes = () => { try { fs.writeFileSync(AJUSTES, JSON.stringify(ajustes)); } catch (e) { log('ajustes ' + e.message); } };
-const enviar = (canal, dato) => { cache[canal] = dato; win && !win.isDestroyed() && win.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); if (canal === 'correo') agendaAlOverlay(); };
+const enviar = (canal, dato) => { cache[canal] = dato; if (canal === 'meteo') guardarCacheWidgets(dato); win && !win.isDestroyed() && win.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); if (canal === 'correo') agendaAlOverlay(); };
 // agenda para el overlay: pinta como rectángulo el evento en curso (con hora) y colorea las alarmas
 const eventosOverlay = () => ((cache.correo && cache.correo.agenda) || []).map(e => ({ titulo: e.titulo, inicio: e.inicio, fin: e.fin, todoDia: e.todoDia, color: e.color, ...Alarmas.cuadroArriba(e.categoria) })); // también los de todo el día: dan color a las alarmas del mismo nombre
 function agendaAlOverlay() { const ov = Alarmas.overlay(); if (ov && !ov.isDestroyed()) ov.webContents.send('agenda', eventosOverlay()); }
@@ -111,6 +135,17 @@ let cacheCorreoTxt = '';
 function guardarCacheCorreo(r) {
   if (HUMO) return;
   try { const d = JSON.stringify(r); if (d === cacheCorreoTxt) return; cacheCorreoTxt = d; fs.writeFile(CACHE_CORREO(), JSON.stringify({ guardado: Date.now(), datos: r }), e => e && log('caché correo ' + e.message)); } catch (e) { log('caché correo ' + e.message); }
+}
+// Último tiempo (meteo) en widgets-cache.json, en los datos de la app: al arrancar los widgets nacen ya con contenido y no hay esqueleto ni parpadeo. El sistema (CPU/RAM en vivo) no se guarda: un valor viejo engañaría; tareas y notas ya salen de su fichero.
+const CACHE_WIDGETS = () => path.join(app.getPath('userData'), 'widgets-cache.json');
+let cacheWidgetsTxt = '';
+function guardarCacheWidgets(meteo) {
+  if (HUMO || !meteo || !Array.isArray(meteo.lista) || !meteo.lista.some(x => x && x.r && x.r.ok)) return;
+  try { const d = JSON.stringify(meteo); if (d === cacheWidgetsTxt) return; cacheWidgetsTxt = d; fs.writeFile(CACHE_WIDGETS(), JSON.stringify({ guardado: Date.now(), meteo }), e => e && log('caché widgets ' + e.message)); } catch (e) { log('caché widgets ' + e.message); }
+}
+function cargarCacheWidgets() {
+  if (HUMO || cache.meteo) return; // sin pisar datos más nuevos
+  try { const m = JSON.parse(fs.readFileSync(CACHE_WIDGETS(), 'utf8')).meteo; if (m && Array.isArray(m.lista) && !cache.meteo) { cache.meteo = m; cacheWidgetsTxt = JSON.stringify(m); m.lista.forEach(x => x && x.r && x.r.ok && !bueno['meteo:' + x.clave] && (bueno['meteo:' + x.clave] = x.r)); } } catch { /* sin caché todavía */ }
 }
 function cargarCacheCorreo() {
   if (!Correo || HUMO) return;
@@ -259,7 +294,7 @@ function aplicarCompleta() {
   if (completa && abierto && !ajustes.fijado) poner(false);
   if (raya && !raya.isDestroyed()) completa || abierto ? raya.hide() : raya.showInactive();
   verFichas();
-  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : w.showInactive())); // al salir de pantalla completa se vuelve a medir el fondo y se devuelven a su sitio (los juegos cambian la resolución)
+  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // al salir de pantalla completa se vuelve a medir el fondo y se devuelven a su sitio (los juegos cambian la resolución)
   if (!completa) { medirTodos(); programarRecolocar(); }
   pintarAct();
 }
@@ -339,7 +374,7 @@ function guardarPosWidget(id) { const w = widgets.get(id); if (!w || w.isDestroy
 // ---- Ctrl+Alt+J: esconde o devuelve los widgets del escritorio a la vez que los de Consumo y Bancos (lo que se comparte es el estado, en un fichero)
 function aplicarOcultos(v) { // poner (no alternar): idempotente
   widgetsOcultos = !!v;
-  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : w.showInactive()));
+  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // los que aún esperan su primer pintado los muestra `mostrar`
   if (!widgetsOcultos && !completa) medirTodos();
   tray && tray.setContextMenu(menu());
 }
@@ -391,8 +426,13 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   widgets.set(id, w);
   cargarWidget(w, id);
-  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); medirLuego(id, 900); });
-  w.once('ready-to-show', () => { if (!completa && !widgetsOcultos) w.showInactive(); });
+  if (!HUMO && temaDe(id) === 'auto' && gw(id).temaMedido && TEMAS.includes(gw(id).temaMedido)) temaEf.set(id, gw(id).temaMedido); // abrir ya con el último tema medido
+  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
+  // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
+  const wcId = w.webContents.id; let tSeg = null;
+  const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); if (!w.isDestroyed() && !completa && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
+  tSeg = setTimeout(mostrar, 1500); mostrarW.set(wcId, mostrar);
+  w.once('closed', () => { clearTimeout(tSeg); mostrarW.delete(wcId); });
   w.on('moved', () => { if (widgets.get(id) === w) medirLuego(id); }); // no se guarda: puede haberla movido Windows; el arrastre del usuario se guarda en widget:mover
   w.on('resized', () => { if (widgets.get(id) === w) medirLuego(id); });
   w.on('closed', () => { if (widgets.get(id) === w) { widgets.delete(id); pintarWidgets(); } });
@@ -450,19 +490,20 @@ ipcMain.on('widget:mover', (e, dx, dy, fin) => {
   const o = origenMov.get(id); w.setBounds({ ...o, x: Math.round(o.x + dx), y: Math.round(o.y + dy) }); // setPosition agranda la ventana con el escalado de pantalla
   if (fin === true) { origenMov.delete(id); guardarPosWidget(id); medirLuego(id); }
 });
+ipcMain.on('widget:listo', e => { const f = mostrarW.get(e.sender.id); if (f) f(); });
 ipcMain.on('widget:cerrar', e => { const id = idWidget(e.sender); if (id) ponerWidget(id, false); });
 ipcMain.on('widget:alto', (e, h) => { // el widget mide su contenido; la ventana se ajusta (80–900 px)
   const id = idWidget(e.sender); if (!id || !Number.isFinite(h) || altoFijo(id)) return; // con alto a mano, no se ajusta al contenido
   const w = widgets.get(id), b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, width: anchoWidget(id), height: Math.round(Math.min(900, Math.max(80, h))) });
 });
 
-// ---- tema automático: mide el escritorio detrás del widget. Se pone la ventana del widget a opacidad 0 (si no, se vería a sí mismo), se captura la pantalla donde está,
-// se recorta el rectángulo del cuadro y TemaFondo.decidirTema elige el tema (con histéresis respecto al anterior). Cuándo: al abrirse, al terminar de moverlo o cambiarle
-// el tamaño (600 ms de calma), y cada 5 min (escalonados). No en pantalla completa ni en la prueba de humo. Si algo falla: claroscuro, el tema que se lee sobre cualquier fondo.
-const pausaMs = ms => new Promise(r => setTimeout(r, ms));
-let midiendo = Promise.resolve(); // las mediciones van de una en una (comparten la captura de pantalla y la opacidad de las ventanas)
+// ---- tema automático: mide el escritorio detrás del widget. Durante la captura la ventana del widget se excluye con setContentProtection (si no, se vería a sí mismo) sin apagarla,
+// se captura la pantalla donde está, se recorta el rectángulo del cuadro y TemaFondo.decidirTema elige el tema (con histéresis respecto al anterior). Cuándo: al abrirse, al terminar
+// de moverlo o cambiarle el tamaño (600 ms de calma), cada 30 min (escalonados) y al cambiar el fondo de pantalla. El tema medido se guarda (temaMedido) para abrir con el bueno.
+// No en pantalla completa ni en la prueba de humo. Si la captura falla: se conserva el tema anterior (o claroscuro, que se lee sobre cualquier fondo) y no se guarda nada.
+let midiendo = Promise.resolve(); // las mediciones van de una en una (comparten la captura de pantalla y la protección de contenido de las ventanas)
 const cercano = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 8);
-function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo los que están en automático. Medir apaga el widget un instante (parpadeo): si no se movió respecto a la última medida, se salta (salvo `forzar`)
+function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo los que están en automático. si no se movió respecto a la última medida, se salta (salvo `forzar`)
   clearTimeout(medirT.get(id));
   if (HUMO || widgetsOcultos || temaDe(id) !== 'auto') { medirT.delete(id); return; } // escondidos no se miden (medir los enseñaría un instante)
   medirT.set(id, setTimeout(() => { medirT.delete(id); const w = widgets.get(id), m = medido.get(id); if (!forzar && m && w && !w.isDestroyed() && cercano(m, w.getBounds())) return; midiendo = midiendo.then(() => medirFondo(id)).catch(e => log('tema: ' + (e && e.message || e))); }, ms));
@@ -470,11 +511,12 @@ function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo
 async function medirFondo(id) {
   const w = widgets.get(id);
   if (HUMO || completa || widgetsOcultos || !w || w.isDestroyed() || temaDe(id) !== 'auto' || !w.isVisible()) return;
-  let tema = 'claroscuro', apagado = false;
+  let tema = null;
   try {
-    // los widgets SÍ salen en los recortes de pantalla; para medir el fondo se apaga este un instante (opacidad 0) y se devuelve en el finally
+    // los widgets SÍ salen en los recortes de pantalla; solo durante la captura se activa la protección de contenido (la ventana queda fuera de la captura, sin parpadear) y se quita en el finally
     const b = w.getBounds(); medido.set(id, b); const d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
-    w.setOpacity(0); apagado = true; await pausaMs(120);
+    w.setContentProtection(true);
+    await new Promise(res => setTimeout(res, 80)); // DWM aplica la exclusión en la siguiente composición
     const fuentes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
     const f = fuentes.find(s => s.display_id === String(d.id)) || (fuentes.length === pantallas.length ? fuentes[pantallas.findIndex(x => x.id === d.id)] : null) || (fuentes.length === 1 ? fuentes[0] : null);
     if (!f || f.thumbnail.isEmpty()) throw new Error('sin captura de la pantalla ' + d.id);
@@ -484,14 +526,20 @@ async function medirFondo(id) {
     if (x1 - x0 < 4 || y1 - y0 < 4) throw new Error('widget fuera de la pantalla');
     const trozo = f.thumbnail.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }), { width, height } = trozo.getSize();
     tema = TemaFondo.decidirTema(trozo.toBitmap(), width, height, temaEf.get(id)).tema;
-  } catch (e) { log('tema: no se pudo medir el fondo de «' + id + '» (' + (e && e.message || e) + '); claroscuro'); }
-  finally { if (apagado && !w.isDestroyed()) w.setOpacity(1); }
+  } catch (e) { log('tema: no se pudo medir el fondo de «' + id + '» (' + (e && e.message || e) + '); se conserva el tema anterior'); }
+  finally { if (!w.isDestroyed()) w.setContentProtection(false); }
   if (!widgets.has(id) || temaDe(id) !== 'auto') return; // lo quitaron o cambió a mano mientras se medía
-  const antes = temaEf.get(id); temaEf.set(id, tema); enviarTemaW(id);
+  const antes = temaEf.get(id), ok = tema !== null;
+  if (!ok) tema = antes || gw(id).temaMedido || 'claroscuro';
+  if (ok && gw(id).temaMedido !== tema) { ponGw(id, { temaMedido: tema }); guardarAjustes(); }
+  temaEf.set(id, tema); enviarTemaW(id);
   if (antes !== tema) { log('tema de «' + id + '»: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
 }
 function medirTodos() { [...widgets.keys()].filter(id => temaDe(id) === 'auto').forEach((id, i) => medirLuego(id, 1000 + i * 8000, true)); } // cada 30 min (por si cambia el fondo de pantalla), uno cada 8 s
 setInterval(medirTodos, 18e5);
+if (!HUMO && process.env.APPDATA) { // cambio de fondo de pantalla: Windows reescribe este fichero; si no existe, watchFile no da error
+  fs.watchFile(path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Themes', 'TranscodedWallpaper'), { interval: 30000, persistent: false }, (a, b) => { if (b.mtimeMs && a.mtimeMs !== b.mtimeMs) medirTodos(); });
+}
 
 // ---- actualización: pastilla en el panel y entradas en la bandeja; en pantalla completa no se enseña nada nuevo
 let nueva = null, estAct = 'disponible', msgAct = '', ocupado = false;
@@ -827,13 +875,14 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', programarRecolocar); powerMonitor.on('unlock-screen', programarRecolocar);
   setInterval(recolocarWidgets, 30000);
   setInterval(sondear, 80);
+  cargarCacheWidgets(); cargarCacheCorreo(); // lo guardado, antes de abrir los widgets (no pisa datos más nuevos)
   cache.tareas = leerTareas(); cache.notas = leerNotas(); // para que los widgets de Notas la tengan al abrirse
   if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
   vigilarCompleta(); vigilarFondoWidgets();
   Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
   aplicarOcultos(Ocultos.leer()); iniciarOcultos(); // tras restaurar los widgets: si el estado compartido está en «escondidos», salen escondidos
   estado(); if (ajustes.fijado) abrir();
-  cargarCacheCorreo(); asegurarOutlook(); // primero lo guardado, luego se abre Outlook si hace falta (esa función ya hace la primera lectura al terminar)
+  asegurarOutlook(); // lo guardado ya se cargó arriba; ahora se abre Outlook si hace falta (esa función ya hace la primera lectura al terminar)
   actualizar();
   setTimeout(() => buscar(false), 20e3); setInterval(() => buscar(false), 6 * 36e5);
   setInterval(leerCorreo, 6e4); setInterval(leerMeteo, 18e5);

@@ -16,7 +16,7 @@ public static class WF {
     var hs = new List<IntPtr>();
     EnumWindows((h, l) => {
       uint p; GetWindowThreadProcessId(h, out p);
-      if (p == pid && IsWindowVisible(h)) { var s = new StringBuilder(64); GetWindowText(h, s, 64); if (s.ToString().StartsWith("Widget ·")) hs.Add(h); }
+      if (p == pid && IsWindowVisible(h)) { var s = new StringBuilder(64); GetWindowText(h, s, 64); if (s.ToString().StartsWith("Widget \u00B7")) hs.Add(h); }
       return true;
     }, IntPtr.Zero);
     foreach (var h in hs) SetWindowPos(h, (IntPtr)1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);  // HWND_BOTTOM; NOSIZE | NOMOVE | NOACTIVATE
