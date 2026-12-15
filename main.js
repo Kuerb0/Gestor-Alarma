@@ -1030,6 +1030,17 @@ async function humo() {
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
   if (await js(win, `document.querySelectorAll('.wg').length`) !== 43 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
+  { // auditoría: cada una de las 43 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
+    const vs = JSON.parse(await js(win, `JSON.stringify(WVARIANTES)`)); const cortes = [];
+    for (const v of vs) {
+      const id = nuevoWidget(v.tipo, v.cfg); await esp(1100); const w = widgets.get(id); if (!w || w.isDestroyed()) { cortes.push(v.nombre + ': no abre'); continue; }
+      const r = await js(w, `(() => { const c = document.getElementById('w-c'), W = document.getElementById('w').getBoundingClientRect(); let fuera = 0; c.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > W.right + 2 || b.left < W.left - 2)) fuera++; }); return { ax: c.scrollWidth - c.clientWidth, fuera }; })()`);
+      if (r.ax > 2 || r.fuera) cortes.push(v.nombre + ' (ancho ' + r.ax + ', fuera ' + r.fuera + ')');
+      if (process.env.HUMO_VARIANTES) await captura('var-' + v.nombre.replace(/[^a-z0-9]+/gi, '_'), w);
+      ponerWidget(id, false); await esp(150);
+    }
+    if (cortes.length) fallos.push('variantes que cortan su contenido: ' + cortes.join(' | '));
+  }
   await js(win, `document.querySelectorAll('.wg')[0].click()`); await esp(1200);
   if (!widgets.has('tiempo') || cfgWidget('tiempo').dias !== false || cfgWidget('tiempo').tam !== 'p') fallos.push('galería: pulsar una variante no abre el widget con su configuración');
   else if (await js(win, `document.querySelectorAll('.wg')[0].getAttribute('aria-pressed')`) !== 'true') fallos.push('galería: no marca la variante abierta');

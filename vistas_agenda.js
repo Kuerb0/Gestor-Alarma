@@ -185,7 +185,7 @@
   }
   function htmlMini(que, d = {}, ahora = new Date()) {
     const r = d.correo, ok = !!(r && r.ok), now = +ahora, D = dia0(now), l = ok ? lista(r) : [];
-    const M = (et, big, sub = '', cls = '', extra = '') => `<div class="mini mini-${que}${cls ? ' ' + cls : ''}"><div class="mini-et">${esc(et)}</div><div class="mini-big puntos${String(big).length > 5 ? ' mini-l' : ''}">${esc(big)}</div><div class="mini-s">${esc(sub)}</div>${extra}</div>`;
+    const M = (et, big, sub = '', cls = '', extra = '') => `<div class="mini mini-${que}${cls ? ' ' + cls : ''}"><div class="mini-et">${esc(et)}</div><div class="mini-big puntos${String(big).length > 5 || /^[A-ZÁÉÍÓÚÑ]{5}$/.test(big) ? ' mini-l' : ''}">${esc(big)}</div><div class="mini-s">${esc(sub)}</div>${extra}</div>`;
     const sin = (et, sub = 'Sin datos') => M(et, '—', sub), pg = n => `<progress class="mini-pg" max="100" value="${Math.round(n)}"></progress>`;
     const sg = l.filter(e => !e.todoDia && e.f > now)[0], coma = n => String(Math.round(n * 10) / 10).replace('.', ',');
     if (que === 'siguiente2') return !ok ? sin('SIGUIENTE') : !sg ? sin('SIGUIENTE', 'Sin eventos') : M(sg.i <= now ? 'AHORA' : 'SIGUIENTE', hhmm(sg.i), sg.titulo);

@@ -196,3 +196,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .wn-mas { width: 10px; font-style: normal; opacity: .6; flex: none; } .wn-t1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wn-nv1 { padding-left: 16px; } .wn-nv2 { padding-left: 28px; } .wn-nv3 { padding-left: 40px; } .wn-nv4 { padding-left: 52px; }
 #wn-edit { width: 100%; box-sizing: border-box; margin-bottom: 6px; border: 1px solid var(--acento, rgba(128,128,128,.6)); border-radius: 12px; padding: 6px 9px; resize: vertical; }
+
+/* fase 4: el texto de la derecha de «Ahora» se parte en vez de salirse del widget */
+#w .ahora .x { min-width: 0; overflow-wrap: anywhere; }
+#w[data-estilo] .ahora .x { letter-spacing: .4px; overflow-wrap: break-word; hyphens: auto; }
