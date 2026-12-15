@@ -20,7 +20,7 @@ while ((Get-Date) -lt $limite) {
 }
 if (-not $listo) { Write-Host 'No aparecio capturas.json en 20 s.'; exit 1 }
 $info = Get-Content $json -Raw | ConvertFrom-Json
-$todos = @(& (Join-Path $PSScriptRoot 'orden_z.ps1') | ConvertFrom-Json)
+$todos = @(& (Join-Path $PSScriptRoot 'orden_z.ps1') | ConvertFrom-Json | ForEach-Object { $_ })
 $esW = { param($v) $v.titulo -like 'Widget*' }
 $widgets = @($todos | Where-Object { & $esW $_ })
 $normales = @($todos | Where-Object { -not (& $esW $_) -and -not $_.topmost } | Select-Object -First 3)
