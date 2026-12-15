@@ -195,6 +195,13 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .wn-fila:hover, .wn-nota[data-nota]:hover { background: rgba(128,128,128,.18); }
 .wn-mas { width: 10px; font-style: normal; opacity: .6; flex: none; } .wn-t1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wn-nv1 { padding-left: 16px; } .wn-nv2 { padding-left: 28px; } .wn-nv3 { padding-left: 40px; } .wn-nv4 { padding-left: 52px; }
+/* vista Burbujas: cuatro tonos por grupo vía --h; el texto usa --txt para valer en todos los temas */
+.wb { display: block; width: 100%; height: auto; } .wb-c0 { --h: #7F77DD; } .wb-c1 { --h: #1D9E75; } .wb-c2 { --h: #D85A30; } .wb-c3 { --h: #BA7517; }
+.wb-g { fill: color-mix(in srgb, var(--h) 9%, transparent); stroke: color-mix(in srgb, var(--h) 55%, transparent); stroke-width: .6; cursor: pointer; }
+.wb-gt { fill: var(--sec); font-size: 11px; } .wb-b { cursor: pointer; }
+.wb-b circle { fill: color-mix(in srgb, var(--h) 24%, var(--vidrio)); stroke: var(--h); stroke-width: .6; transition: fill .15s; }
+.wb-b:hover circle { fill: color-mix(in srgb, var(--h) 42%, var(--vidrio)); } .wb-b text { fill: var(--txt); font-size: 10.5px; pointer-events: none; }
+.wb-mas circle { stroke-dasharray: 3 2; } .wb-mas text { fill: var(--sec); }
 #wn-edit { width: 100%; box-sizing: border-box; margin-bottom: 6px; border: 1px solid var(--acento, rgba(128,128,128,.6)); border-radius: 12px; padding: 6px 9px; resize: vertical; }
 
 /* fase 4: el texto de la derecha de «Ahora» se parte en vez de salirse del widget */

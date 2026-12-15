@@ -27,6 +27,7 @@ flowchart TD
         US[uso.js]
         SY[sync_movil.js]
         NA[notas_arbol.js]
+        NB[notas_burbujas.js]
         CC[clasificador_correo.js]
         EC[etiquetas_correo.js]
         OS[outlook_salida.js]
@@ -41,6 +42,8 @@ flowchart TD
     PL --> WI[widget.js]
     PL --> OV[overlay.js]
     NA --> PA
+    NA --> NB
+    NB --> GR
     GR --> PA
     GR --> WI
     VA --> WI

@@ -17,6 +17,12 @@ const l2 = [{ id: 'a', texto: 'vieja', creada: '2026-01-01T10:00:00' }, { id: 'b
 assert(vm2.htmlNotas(l2, { vista: 'arbol' }).includes('data-nota="c"'), 'árbol: salen también las hijas');
 const u = vm2.htmlNotas(l2, { vista: 'ultima' }); assert(u.includes('hija') && !u.includes('vieja'), 'última: solo la más reciente');
 assert(vm2.htmlNotas([{ ...l2[0], mod: 5 }, l2[1]], { vista: 'ultima' }).includes('vieja'), 'última: gana el mod más reciente');
+// burbujas: sin el módulo cae a la lista; con él, un SVG con una burbuja por nota y el texto escapado
+assert(!htmlNotas(l, { vista: 'burbujas' }).includes('<svg'), 'burbujas: sin NotasBurbujas cae a la lista');
+const vm3 = vm.runInNewContext(['notas_arbol.js', 'notas_burbujas.js', 'graficos.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n') + '\n({ htmlNotas })', { module: undefined });
+const hb = vm3.htmlNotas([...l2, { id: 'x', texto: '<i>mal</i>', creada: '2026-04-01T10:00:00' }], { vista: 'burbujas' });
+assert(hb.includes('<svg class="wb"') && ['a', 'b', 'c', 'x'].every(id => hb.includes(`data-nota="${id}"`)), 'burbujas: una por nota, clicables');
+assert(!hb.includes('<i>mal</i>') && hb.includes('&lt;i&gt;'), 'burbujas: escapa el texto');
 assert(vm2.htmlNotas(l2, { edita: 'b' }).includes('id="wn-edit"'), 'edición: cuadro con la nota');
 assert(!vm2.htmlNotas(l2, { edita: 'zzz' }).includes('wn-edit'), 'edición: id desconocido no abre nada');
 console.log('test_notas_widget OK');

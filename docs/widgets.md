@@ -52,6 +52,6 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 - Reapertura sin parpadeo: cada widget se muestra al recibir `widget:listo` (primer pintado con datos reales) o a los 1,5 s; `aplicarOcultos`/`aplicarCompleta` no lo muestran antes (`mostrarW`). La meteo se guarda en `widgets-cache.json` (userData) y se carga antes de abrir; sistema (CPU/RAM) no se guarda.
 
 ## Notas (fase 3)
-- `cfg.vista`: `lista` (por defecto), `arbol` (filas con sangría de `NotasArbol.filas`) o `ultima` (la nota con `mod` más reciente). Se elige en el engranaje.
+- `cfg.vista`: `lista` (por defecto), `arbol` (filas con sangría de `NotasArbol.filas`), `burbujas` (un círculo por nota con hijos y una burbuja por descendiente, máx. 8 por grupo con «+N más»; la disposición es `NotasBurbujas.disponer`, el SVG lo pinta `htmlNotas`; clic en una burbuja la edita) o `ultima` (la nota con `mod` más reciente). Se elige en el engranaje.
 - Clic en una nota la edita en el propio widget (`#wn-edit`): Intro guarda, Esc cancela, perder el foco guarda. Va por `notas:editar` → `guardarNotas` → `smRegistrar`, así que `mod` y la regla de sincronización con el móvil son las de siempre.
 - Ctrl+Alt+N (`notasAlFrente`, main.js): los widgets de Notas suben al frente y el primero toma el foco; mientras tanto su título es «Escribiendo · Notas» para que `widgets_fondo.ps1` (solo mueve «Widget ·») no los devuelva al fondo. Al perder el foco vuelven al fondo y recuperan el título.

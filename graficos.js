@@ -294,6 +294,13 @@ function htmlNotas(lista, o = {}) {
   let cuerpo;
   if (o.vista === 'arbol' && lista && lista.length && typeof NotasArbol !== 'undefined') { // árbol: cada fila lleva su sangría; clic = abrir la nota en su ventana
     cuerpo = NotasArbol.filas(lista).map(f => `<button class="wn-fila wn-nv${Math.min(f.nivel, 4)}" data-nota="${esc(f.nota.id)}">${f.hijos ? '<i class="wn-mas">▸</i>' : '<i class="wn-mas"></i>'}<span class="wn-t1">${esc(NotasArbol.titulo(f.nota))}</span></button>`).join('');
+  } else if (o.vista === 'burbujas' && lista && lista.length && typeof NotasBurbujas !== 'undefined') { // burbujas: un círculo por nota con hijos (notas_burbujas.js); clic en una burbuja = editarla
+    const d = NotasBurbujas.disponer(lista), f = v => Math.round(v * 10) / 10;
+    cuerpo = `<svg class="wb" viewBox="0 0 ${d.ancho} ${d.alto}" role="img" aria-label="Notas en burbujas">` + d.grupos.map((g, i) => {
+      const c = 'wb-c' + (i % 4);
+      const grupo = g.solo ? '' : `<circle class="wb-g ${c}" data-nota="${esc(g.id)}" cx="${f(g.cx)}" cy="${f(g.cy)}" r="${f(g.r)}"/><text class="wb-gt" x="${f(g.cx)}" y="${f(g.cy + g.r + 12)}" text-anchor="middle">${esc(g.etiqueta)}</text>`;
+      return grupo + g.burbujas.map(b => `<g class="wb-b ${c}${b.mas ? ' wb-mas' : ''}" data-nota="${esc(b.id)}"><title>${esc(b.titulo)}</title><circle cx="${f(b.cx)}" cy="${f(b.cy)}" r="${f(b.r)}"/>${b.lineas.map((l, k) => `<text x="${f(b.cx)}" y="${f(b.cy + (k - (b.lineas.length - 1) / 2) * 12)}" text-anchor="middle" dominant-baseline="central">${esc(l)}</text>`).join('')}</g>`).join('');
+    }).join('') + '</svg>';
   } else if (o.vista === 'ultima' && lista && lista.length) { // la nota más reciente (por modificación o creación), entera
     const u = [...lista].sort((a, b) => (b.mod || 0) - (a.mod || 0) || String(b.creada).localeCompare(String(a.creada)))[0];
     cuerpo = `<article class="wn-nota wn-u" data-nota="${esc(u.id)}"><div class="wn-t">${esc(u.titulo ? u.titulo + (u.texto ? '\n' + u.texto : '') : u.texto)}</div>${fe(u)}</article>`;

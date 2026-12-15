@@ -322,7 +322,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   const n = { tam: ['p', 'm', 'g'].includes(c.tam) ? c.tam : 'm' };
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
-  if (tipo === 'notas') n.vista = ['lista', 'arbol', 'ultima'].includes(c.vista) ? c.vista : 'lista';
+  if (tipo === 'notas') n.vista = ['lista', 'arbol', 'burbujas', 'ultima'].includes(c.vista) ? c.vista : 'lista';
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
   if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n), n.solo = c.solo === 'atencion' ? 'atencion' : ''; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); n.horiz = c.horiz === true; }
