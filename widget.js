@@ -33,10 +33,15 @@ function pintaVista() {
   else if (tipo === 'alarmas') pintaAlarmasW();
   else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : ESQ);
 }
+let notaEd = null; // id de la nota que se edita en el widget
+function cierraNotaEd(guardar) { const t = $('wn-edit'); if (!t || !notaEd) return; const id = notaEd; notaEd = null; if (guardar && t.value !== t.defaultValue) api.notasEditar(id, t.value); t.id = ''; pintaNotasW(); }
+$('w-c').addEventListener('click', e => { const f = e.target.closest('[data-nota]'); if (!f || e.target.closest('#wn-edit')) return; if (notaEd) cierraNotaEd(true); notaEd = f.dataset.nota; pintaNotasW(); const t = $('wn-edit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
+$('w-c').addEventListener('focusout', e => { if (e.target.id === 'wn-edit') setTimeout(() => cierraNotaEd(true), 0); });
 function pintaNotasW() { // si se está escribiendo una nota, solo se repinta la lista (el cuadro conserva texto y foco)
   const t = $('wn-texto'), l = $('w-c').querySelector('.wn-lista');
   if (t && l && cfg.nueva !== false && (t.value || document.activeElement === t)) { const tmp = document.createElement('div'); tmp.innerHTML = htmlNotas(notas, cfg); l.replaceWith(tmp.querySelector('.wn-lista')); return; }
-  morph($('w-c'), htmlNotas(notas, cfg));
+  if (document.activeElement && document.activeElement.id === 'wn-edit') return; // no se pisa lo que se está escribiendo
+  morph($('w-c'), htmlNotas(notas, { ...cfg, edita: notaEd }));
 }
 function pintaTareasW() { // como en Notas: con el campo en uso o una edición en línea, el campo no se toca (la lista tampoco mientras se edita)
   const t = $('wt-texto'), l = $('w-c').querySelector('.wt-lista'), ed = $('wt-edit');
@@ -91,6 +96,7 @@ function pintaCfg() {
   const niv = Object.keys(NIVELES).map(n => `<button class="cfg-b" data-niv="${n}">${n}</button>`).join('');
   const sw = SEC.map(([k, n]) => `<label class="cfg-c"><input type="checkbox" data-k="${k}"${cfg[k] !== false ? ' checked' : ''}> ${n}</label>`).join('');
   const na = tipo === 'alarmas' ? `<div class="cfg-f"><span>Eventos</span>${VistasAg.NUM_EVENTOS.map(n => `<button class="cfg-b" data-na="${n}" aria-pressed="${cfg.n === n}">${n}</button>`).join('')}</div><div class="cfg-f"><span>Etiqueta</span><button class="cfg-b" data-solo="" aria-pressed="${cfg.solo !== 'atencion'}">Alarma + Atención</button><button class="cfg-b" data-solo="atencion" aria-pressed="${cfg.solo === 'atencion'}">Solo Atención</button></div>` : '';
+  const nv = tipo === 'notas' ? `<div class="cfg-f"><span>Vista</span>${[['lista', 'Lista'], ['arbol', 'Árbol'], ['ultima', 'Última']].map(([k, n]) => `<button class="cfg-b" data-vista="${k}" aria-pressed="${(cfg.vista || 'lista') === k}">${n}</button>`).join('')}</div>` : '';
   const nd = tipo === 'tiempo' ? `<div class="cfg-f"><span>Próx. días</span>${[3, 5, 7].map(n => `<button class="cfg-b" data-nd="${n}" aria-pressed="${cfg.ndias === n}">${n}</button>`).join('')}</div>` : '';
   const hop = (de, a, v) => Array.from({ length: a - de + 1 }, (_, k) => de + k).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join(''); // rango de horas editable (mín. 2 h entre Desde y Hasta)
   const selHoras = `<div class="cfg-f"><span>Horas</span><select class="cfg-s" data-hh="h0" aria-label="Hora inicial">${hop(0, 22, cfg.h0)}</select><span>a</span><select class="cfg-s" data-hh="h1" aria-label="Hora final">${hop(Math.min(cfg.h0 + 2, 24), 24, cfg.h1)}</select></div>`;
@@ -104,7 +110,7 @@ function pintaCfg() {
   const sinFondo = ['consumo', 'flotante'].includes(estilo) || ['velado', 'contraste'].includes($('w').dataset.tema); // ahí el fondo no usa --wop: el control no haría nada
   const opac = sinFondo ? '' : `<div class="cfg-f"><span>Opacidad</span><input type="range" class="cfg-r" id="w-opac" min="30" max="100" step="5" value="${opacCfg()}" aria-label="Opacidad del fondo"><output class="cfg-v" id="w-opac-v">${opacCfg()} %</output></div>`;
   const acento = `<div class="cfg-f cfg-fa"><span>Acento</span>${ACENTOS.map(([k, c, n]) => `<button class="cfg-ac ac-${k}" data-ac="${c}" aria-pressed="${cfg.acento === c}" aria-label="${n}" title="${n}"></button>`).join('')}<button class="cfg-b" data-ac="" aria-pressed="${!ACENTOS.some(x => x[1] === cfg.acento)}">General</button></div>`;
-  $('w-cfg').innerHTML = `${mi}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${letra}${opac}${acento}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
+  $('w-cfg').innerHTML = `${mi}${nv}${ag}${tipo === 'tiempo' && cfg.graf !== false ? selHoras : ''}<div class="cfg-f"><span>Tamaño</span>${tam}</div>${clasico ? `<div class="cfg-f"><span>Detalle</span>${niv}</div>` : ''}${selTema}${letra}${opac}${acento}${clasico ? `<div class="cfg-g">${sw}</div>` : ''}${nd}${na}`;
 }
 $('w-g').onclick = () => { const h = $('w-cfg').hidden; $('w-cfg').hidden = !h; $('w-g').setAttribute('aria-expanded', h); if (h) pintaCfg(); };
 document.addEventListener('contextmenu', e => { // clic derecho: abre el panel de ajustes (con el rango de horas) y lo deja a la vista
@@ -121,6 +127,7 @@ $('w-cfg').addEventListener('click', e => {
   else if (b.dataset.ac !== undefined) cfg.acento = b.dataset.ac || null;
   else if (b.dataset.hz) cfg.horiz = b.dataset.hz === '1';
   else if (b.dataset.nd) cfg.ndias = +b.dataset.nd;
+  else if (b.dataset.vista) cfg.vista = b.dataset.vista;
   else if (b.dataset.na) cfg.n = +b.dataset.na;
   else if (b.dataset.solo !== undefined) cfg.solo = b.dataset.solo;
   else if (b.dataset.niv) Object.entries(NIVELES[b.dataset.niv]).forEach(([k, v]) => cfg[k] = !!v);
@@ -180,6 +187,7 @@ const aplicaEstilo = () => { $('w').dataset.estilo = estilo; $('w-e').title = 'E
 aplicaEstilo();
 $('w-e').onclick = () => { estilo = ESTILOS[(ESTILOS.indexOf(estilo) + 1) % ESTILOS.length]; aplicaEstilo(); api.widgetEstilo(estilo); };
 $('w-c').addEventListener('keydown', e => { // Intro guarda la nota nueva; Mayús+Intro = salto de línea
+  if (e.target.id === 'wn-edit') { if (e.key === 'Escape') { e.preventDefault(); e.target.value = e.target.defaultValue; cierraNotaEd(false); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); cierraNotaEd(true); } return; }
   if (e.target.id !== 'wn-texto' || e.key !== 'Enter' || e.shiftKey) return;
   e.preventDefault(); const v = e.target.value.trim(); if (!v) return; e.target.value = ''; api.notasAnadir(v);
 });

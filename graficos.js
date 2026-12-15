@@ -290,9 +290,18 @@ function htmlAgenda(r, o = {}, ahora = new Date()) {
 const fechaNotaW = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', ''); };
 function htmlNotas(lista, o = {}) {
   const nueva = o.nueva !== false && !o.uid ? '<textarea id="wn-texto" class="campo" rows="2" maxlength="5000" aria-label="Nueva nota" placeholder="Nueva nota… (Intro para guardar)"></textarea>' : '';
-  const cuerpo = !lista ? ESQ : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
-    : lista.filter(n => !n.padre || !lista.some(m => m.id === n.padre)).map(n => `<article class="wn-nota"><div class="wn-t">${esc(n.titulo ? n.titulo + (n.texto ? '\n' + n.texto : '') : n.texto)}</div>${o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : ''}</article>`).join('');
-  return nueva + `<div class="wn-lista wn-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
+  const fe = n => o.fecha !== false && fechaNotaW(n.creada) ? `<time>${esc(fechaNotaW(n.creada))}</time>` : '';
+  let cuerpo;
+  if (o.vista === 'arbol' && lista && lista.length && typeof NotasArbol !== 'undefined') { // árbol: cada fila lleva su sangría; clic = abrir la nota en su ventana
+    cuerpo = NotasArbol.filas(lista).map(f => `<button class="wn-fila wn-nv${Math.min(f.nivel, 4)}" data-nota="${esc(f.nota.id)}">${f.hijos ? '<i class="wn-mas">▸</i>' : '<i class="wn-mas"></i>'}<span class="wn-t1">${esc(NotasArbol.titulo(f.nota))}</span></button>`).join('');
+  } else if (o.vista === 'ultima' && lista && lista.length) { // la nota más reciente (por modificación o creación), entera
+    const u = [...lista].sort((a, b) => (b.mod || 0) - (a.mod || 0) || String(b.creada).localeCompare(String(a.creada)))[0];
+    cuerpo = `<article class="wn-nota wn-u" data-nota="${esc(u.id)}"><div class="wn-t">${esc(u.titulo ? u.titulo + (u.texto ? '\n' + u.texto : '') : u.texto)}</div>${fe(u)}</article>`;
+  } else cuerpo = !lista ? ESQ : !lista.length ? '<div class="vacio">Sin notas todavía</div>'
+    : lista.filter(n => !n.padre || !lista.some(m => m.id === n.padre)).map(n => `<article class="wn-nota" data-nota="${esc(n.id)}"><div class="wn-t">${esc(n.titulo ? n.titulo + (n.texto ? '\n' + n.texto : '') : n.texto)}</div>${fe(n)}</article>`).join('');
+  const ed = o.edita && lista ? lista.find(n => n.id === o.edita) : null; // edición en el propio widget: un cuadro arriba con el texto de la nota
+  const editor = ed ? `<textarea id="wn-edit" class="campo" rows="4" maxlength="5000" data-id="${esc(ed.id)}" aria-label="Editar nota">${esc(ed.texto)}</textarea>` : '';
+  return nueva + editor + `<div class="wn-lista wn-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 
 // Tareas (widget y galería). `lista` = [{ id, texto, hecha, creada }] (null = sin cargar). Pendientes primero (por creación), hechas al final tachadas; hechas = false las oculta;

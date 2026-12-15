@@ -191,3 +191,8 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo.t-tareas .wt-lista { flex: 0 1 auto; }
 .cfg-f .cfg-b[data-letra] { min-width: 0; flex: 0 0 auto; padding: 4px 10px; }
 .cfg-f .cfg-v { flex: 1 1 auto; text-align: center; min-width: 40px; }
+.wn-fila { display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 3px 4px; border-radius: 6px; cursor: pointer; }
+.wn-fila:hover, .wn-nota[data-nota]:hover { background: rgba(128,128,128,.18); }
+.wn-mas { width: 10px; font-style: normal; opacity: .6; flex: none; } .wn-t1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-nv1 { padding-left: 16px; } .wn-nv2 { padding-left: 28px; } .wn-nv3 { padding-left: 40px; } .wn-nv4 { padding-left: 52px; }
+#wn-edit { width: 100%; box-sizing: border-box; margin-bottom: 6px; border: 1px solid var(--acento, rgba(128,128,128,.6)); border-radius: 12px; padding: 6px 9px; resize: vertical; }

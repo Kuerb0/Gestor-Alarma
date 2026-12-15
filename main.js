@@ -351,6 +351,7 @@ function cfgWidget(id, c = gw(id).cfg) { // configuración saneada: tamaño (p/m
   const n = { tam: ['p', 'm', 'g'].includes(c.tam) ? c.tam : 'm' };
   CFG_BOOL[tipo].forEach(k => n[k] = c[k] !== false);
   if (tipo === 'mini') { n.que = MINIS.includes(c.que) ? c.que : 'hoy'; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); }
+  if (tipo === 'notas') n.vista = ['lista', 'arbol', 'ultima'].includes(c.vista) ? c.vista : 'lista';
   if (tipo === 'tiempo') { n.ndias = [3, 5, 7].includes(c.ndias) ? c.ndias : 5; if (typeof c.ciudad === 'string' && c.ciudad) n.ciudad = c.ciudad.slice(0, 120); } // cada widget del Tiempo recuerda su ciudad
   if (tipo === 'alarmas') n.n = require('./vistas_agenda').numEventos(c.n), n.solo = c.solo === 'atencion' ? 'atencion' : ''; // cuántos eventos se enseñan (los valores viejos crear/externas se ignoran)
   if (tipo === 'agenda') { n.modo = MODOS_AG.includes(c.modo) ? c.modo : 'eventos'; n.n = [3, 5].includes(c.n) ? c.n : 5; n.ndias = require('./vistas_agenda').nDias(c.ndias); n.horiz = c.horiz === true; }
@@ -440,6 +441,22 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   const g = gw(id); // al abrir solo se marca «abierto»; la posición solo si no había ninguna guardada (una guardada no válida no se pisa: recolocar la llevará a su sitio)
   ponGw(id, Number.isFinite(g.x) && Number.isFinite(g.y) || HUMO ? { abierto: true } : { abierto: true, x: p.x, y: p.y }); guardarAjustes();
   pintarWidgets(); vigilarSistema();
+}
+// Ctrl+Alt+N: los widgets de Notas suben al frente y toman el foco para escribir; al perderlo vuelven al fondo.
+// widgets_fondo.ps1 solo manda al fondo las ventanas cuyo título empieza por «Widget ·»: mientras escriben llevan otro título.
+const TITULO_W = 'Widget · Gestor-Alarma';
+function notasAlFrente() {
+  const ws = [...widgets].filter(([id, w]) => tipoDe(id) === 'notas' && !w.isDestroyed());
+  if (!ws.length) return;
+  ws.forEach(([, w], i) => {
+    w.setTitle('Escribiendo · Notas'); if (!w.isVisible()) w.showInactive(); w.setAlwaysOnTop(true, 'floating'); w.moveTop();
+    if (i === 0) { w.focus(); w.webContents.executeJavaScript("(document.getElementById('wn-texto')||{focus(){}}).focus()").catch(() => {}); }
+    const volver = () => setTimeout(() => { // el foco pasó a otra ventana que no es un widget de Notas
+      if (w.isDestroyed() || [...widgets].some(([id, x]) => tipoDe(id) === 'notas' && !x.isDestroyed() && x.isFocused())) return;
+      ws.forEach(([, x]) => { if (!x.isDestroyed()) { x.setAlwaysOnTop(false); x.setTitle(TITULO_W); } });
+    }, 150);
+    w.once('blur', volver);
+  });
 }
 function nuevoWidget(tipo, c, desde) { // añade otro widget de `tipo`; `desde`: id del que se duplica (copia ajustes, estilo y tamaño, y sale desplazado)
   if (!WIDGETS[tipo]) return;
@@ -790,6 +807,12 @@ function guardarNotas(lista) {
 }
 ipcMain.handle('notas:leer', leerNotas);
 ipcMain.handle('notas:guardar', (_, lista) => { const r = guardarNotas(lista); if (r.ok) enviar('notas', leerNotas()); return r; });
+ipcMain.handle('notas:editar', (_, id, texto) => { // edición desde el widget: solo cambia el texto; smRegistrar pone `mod` y gana el más reciente al sincronizar
+  if (typeof id !== 'string' || typeof texto !== 'string') return { ok: false, motivo: 'no válido' };
+  const l = leerNotas(), n = l.find(x => x.id === id); if (!n) return { ok: false, motivo: 'no existe' };
+  texto = texto.slice(0, 5000); if (texto === n.texto) return { ok: true }; n.texto = texto;
+  const r = guardarNotas(l); if (r.ok) enviar('notas', leerNotas()); return r;
+});
 ipcMain.handle('notas:anadir', (_, texto) => { // desde el widget de Notas: la nota nueva va la primera
   if (typeof texto !== 'string') return { ok: false, motivo: 'texto no válido' };
   texto = texto.trim().slice(0, 5000); if (!texto) return { ok: false, motivo: 'vacía' };
@@ -882,6 +905,7 @@ app.whenReady().then(async () => {
   if (!globalShortcut.register('CommandOrControl+Alt+A', atajoAlarmas)) log('no se pudo registrar Ctrl+Alt+A');
   if (!globalShortcut.register('CommandOrControl+Alt+D', Alarmas.descartar)) log('no se pudo registrar Ctrl+Alt+D');
   if (!globalShortcut.register('Alt+C', nuevoEvento)) log('no se pudo registrar Alt+C');
+  if (!globalShortcut.register('CommandOrControl+Alt+N', notasAlFrente)) log('no se pudo registrar Ctrl+Alt+N');
   if (!globalShortcut.register('CommandOrControl+Alt+H', () => ocultarFichas())) log('no se pudo registrar Ctrl+Alt+H');
   setInterval(vigilarFichas, 1000);
   screen.on('display-metrics-changed', colocar);
@@ -1247,6 +1271,10 @@ async function humo() {
       await js(wn, `(t => { t.value = 'Nota desde el widget'; t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })(document.getElementById('wn-texto'))`); await esp(500);
       if (await n(win, '.nt-fila') !== 2) fallos.push('widget Notas: la nota escrita no llega al panel');
       if (await n(wn, '.wn-nota') !== 2) fallos.push('widget Notas: no se actualiza tras añadir');
+      await js(wn, `document.querySelector('.wn-nota').click()`); await esp(200); // editar en el propio widget: clic abre el cuadro, Intro guarda
+      if (await n(wn, '#wn-edit') !== 1) fallos.push('widget Notas: el clic no abre la edición');
+      else { await js(wn, `(t => { t.value = 'Editada en el widget'; t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })(document.getElementById('wn-edit'))`); await esp(500);
+        if (!(await js(wn, `document.getElementById('w-c').textContent.includes('Editada en el widget')`)) || await n(wn, '#wn-edit') !== 0) fallos.push('widget Notas: la edición no se guarda'); }
     }
     ponerWidget('notas', false); await esp(200); }
   // widget de Tareas: añadir una (Intro), marcarla (sale tachada) y verlo en el widget
