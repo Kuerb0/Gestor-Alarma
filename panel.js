@@ -528,8 +528,24 @@ const ntLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 const ntGuardaLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let ntPlegadas = new Set(ntLS('nt-plegadas', [])), ntVisto = ntLS('nt-visto', {}), ntOrdenRaiz = ntLS('nt-orden', NotasArbol.ORDEN_DEF);
 const ntOrdenOpc = (sel, cls) => `<select class="campo ${cls}" aria-label="Orden">${[['crea', 'Creación'], ['mod', 'Modificación'], ['visto', 'Última vez abierta'], ['alfa', 'Alfabético']].map(([c, t]) => ['desc', 'asc'].map(d => `<option value="${c}-${d}"${NotasArbol.parseOrden(sel).c === c && NotasArbol.parseOrden(sel).d === d ? ' selected' : ''}>${t} ${d === 'asc' ? '↑' : '↓'}</option>`).join('')).join('')}</select>`;
+// Borrador de la nota abierta { id, titulo, bloques }: se toma del DOM en cada repintado (no se pierde lo escrito al mover o añadir filas); ntAbrir lo vacía.
+// Cada nota es una lista de bloques: texto y tablas (notas_tablas.js; en el fichero siguen siendo texto Markdown).
+let ntBorr = null, ntSalta = false, ntFoco = { b: 0, pos: 0 };
+const ntLee = art => ({ titulo: art.querySelector('.nt-titulo').value, bloques: [...art.querySelectorAll('.nt-bloques > [data-b]')].map(el => el.classList.contains('nt-tabla')
+  ? { tipo: 'tabla', filas: [...el.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('input')].map(i => i.value)) } : { tipo: 'texto', texto: el.value }) });
+function ntBloquesDe(n) { // siempre empieza y acaba en un cuadro de texto, para poder escribir antes y después de una tabla
+  const b = ntBorr && ntBorr.id === n.id ? ntBorr.bloques.map(x => ({ ...x })) : NotasTablas.dividir(n.texto);
+  if (b[0].tipo === 'tabla') b.unshift({ tipo: 'texto', texto: '' });
+  if (b[b.length - 1].tipo === 'tabla') b.push({ tipo: 'texto', texto: '' });
+  return b;
+}
+const ntBloquesHtml = b => b.map((x, i) => x.tipo === 'tabla'
+  ? `<div class="nt-tabla" data-b="${i}"><div class="nt-tscroll"><table>${x.filas.map((f, r) => `<tr>${f.map((c, k) => `<${r ? 'td' : 'th'}><input class="campo nt-cel" value="${esc(c)}" aria-label="Fila ${r + 1}, columna ${k + 1}"></${r ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table></div><div class="nt-tb"><button class="btn-sec" data-act="t-fila">+ Fila</button><button class="btn-sec" data-act="t-nfila">− Fila</button><button class="btn-sec" data-act="t-col">+ Col.</button><button class="btn-sec" data-act="t-ncol">− Col.</button><button class="btn-sec" data-act="t-quitar">Quitar tabla</button></div></div>`
+  : `<textarea class="campo nt-bt" data-b="${i}" rows="${b.length === 1 ? 5 : 2}" maxlength="5000" aria-label="Texto de la nota">${esc(x.texto)}</textarea>`).join('');
 function pintaNotas() {
   if (!notas) return;
+  const ab = $('nt-lista').querySelector('.nota');
+  if (ntSalta) ntSalta = false; else if (ab && notaEdit && ab.dataset.id === notaEdit) ntBorr = { id: notaEdit, ...ntLee(ab) };
   $('nt-n').textContent = notas.length ? '· ' + notas.length : '';
   if (!notas.length) { $('nt-lista').innerHTML = '<div class="vacio">Sin notas todavía</div>'; return; }
   const filas = NotasArbol.filas(notas, { plegadas: ntPlegadas, ordenRaiz: ntOrdenRaiz, visto: ntVisto });
@@ -541,14 +557,14 @@ function pintaNotas() {
     const desc = new Set(NotasArbol.descendientes(notas, n.id)), ef = NotasArbol.padres(notas);
     const opciones = `<option value="">(Raíz)</option>` + NotasArbol.filas(notas, { ordenRaiz: ntOrdenRaiz, visto: ntVisto }).filter(f => f.nota.id !== n.id && !desc.has(f.nota.id)).map(f => `<option value="${esc(f.nota.id)}"${ef.get(n.id) === f.nota.id ? ' selected' : ''}>${'· '.repeat(f.nivel)}${esc(NotasArbol.titulo(f.nota))}</option>`).join('');
     const total = desc.size + 1, borrando = notaBorrar === n.id;
-    return fila + `<article class="nota n${Math.min(nivel, 8)}" data-id="${esc(n.id)}"><input class="campo nt-titulo" maxlength="200" placeholder="Título (si lo dejas vacío, la primera línea)" value="${esc(n.titulo || '')}" aria-label="Título"><textarea class="campo" rows="5" maxlength="5000" aria-label="Texto de la nota">${esc(n.texto)}</textarea>
+    return fila + `<article class="nota n${Math.min(nivel, 8)}" data-id="${esc(n.id)}"><input class="campo nt-titulo" maxlength="200" placeholder="Título (si lo dejas vacío, la primera línea)" value="${esc(ntBorr && ntBorr.id === n.id ? ntBorr.titulo : n.titulo || '')}" aria-label="Título"><div class="nt-bloques">${ntBloquesHtml(ntBloquesDe(n))}</div>
 <div class="nt-barra"><span>Sus notas</span>${ntOrdenOpc(n.orden, 'nt-orden-hijos')}</div>
 <div class="nt-barra"><span>Mover a</span><select class="campo nt-mover" aria-label="Mover a">${opciones}</select></div>
 <footer><time>${esc(fechaNota(n.creada))}</time></footer>
-<div class="ev-fila"><button class="btn-txt" data-act="guardar">Guardar</button><button class="btn-sec" data-act="cancelar">Cerrar</button><button class="btn-sec" data-act="sub">+ Nota dentro</button><button class="btn-sec${borrando ? ' peligro' : ''}" data-act="borrar">${borrando ? (total > 1 ? `¿Borrar ${total} notas?` : '¿Borrar?') : 'Borrar'}</button></div></article>`;
+<div class="ev-fila"><button class="btn-txt" data-act="guardar">Guardar</button><button class="btn-sec" data-act="cancelar">Cerrar</button><button class="btn-sec" data-act="t-nueva">+ Tabla</button><button class="btn-sec" data-act="sub">+ Nota dentro</button><button class="btn-sec${borrando ? ' peligro' : ''}" data-act="borrar">${borrando ? (total > 1 ? `¿Borrar ${total} notas?` : '¿Borrar?') : 'Borrar'}</button></div></article>`;
   }).join('');
 }
-function ntAbrir(id) { notaEdit = id; notaBorrar = null; if (id) { ntVisto[id] = Date.now(); ntGuardaLS('nt-visto', ntVisto); } }
+function ntAbrir(id) { notaEdit = id; notaBorrar = null; ntBorr = null; if (id) { ntVisto[id] = Date.now(); ntGuardaLS('nt-visto', ntVisto); } }
 function ntMover(id, destino) { const l = NotasArbol.mover(notas, id, destino); if (l === notas) return false; notas = l; if (destino) ntPlegadas.delete(destino); ntGuardaLS('nt-plegadas', [...ntPlegadas]); notasGuardar(); return true; }
 $('nt-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -564,8 +580,17 @@ $('nt-lista').addEventListener('click', e => {
   if (act === 'plegar') { ntPlegadas.has(n.id) ? ntPlegadas.delete(n.id) : ntPlegadas.add(n.id); ntGuardaLS('nt-plegadas', [...ntPlegadas]); }
   else if (act === 'abrir') ntAbrir(notaEdit === n.id ? null : n.id);
   else if (act === 'cancelar') notaEdit = null;
+  else if (act.startsWith('t-')) { // tablas: se lee el DOM, se cambia el bloque y se repinta con ese borrador
+    const art = b.closest('.nota'), lee = ntLee(art), bl = lee.bloques, tb = b.closest('.nt-tabla'), i = tb ? +tb.dataset.b : -1;
+    if (act === 't-nueva') {
+      const i0 = ntFoco.b < bl.length && bl[ntFoco.b].tipo === 'texto' ? ntFoco.b : bl.length - 1, tx = bl[i0].texto, pos = Math.min(ntFoco.pos, tx.length);
+      bl.splice(i0, 1, { tipo: 'texto', texto: tx.slice(0, pos) }, NotasTablas.tablaNueva(2, 2), { tipo: 'texto', texto: tx.slice(pos) });
+    } else if (act === 't-quitar') bl.splice(i, 1);
+    else if (bl[i]) bl[i] = ({ 't-fila': NotasTablas.conFila, 't-nfila': NotasTablas.sinFila, 't-col': NotasTablas.conColumna, 't-ncol': NotasTablas.sinColumna })[act](bl[i]);
+    ntBorr = { id: n.id, ...lee, bloques: bl }; ntSalta = true;
+  }
   else if (act === 'guardar') { // título y texto: algo de los dos
-    const art = b.closest('.nota'), v = art.querySelector('textarea').value.trim(), ti = art.querySelector('.nt-titulo').value.trim();
+    const art = b.closest('.nota'), lee = ntLee(art), v = NotasTablas.unir(lee.bloques).trim(), ti = lee.titulo.trim();
     if (v || ti) { n.texto = v; if (ti) n.titulo = ti; else delete n.titulo; }
     notaEdit = null; notasGuardar();
   } else if (act === 'sub') {
@@ -578,13 +603,15 @@ $('nt-lista').addEventListener('click', e => {
   pintaNotas();
 });
 $('nt-lista').addEventListener('change', e => {
-  const t = e.target; if (!notas) return;
+  const t = e.target; if (!notas || t.matches('.nt-cel, .nt-bt, .nt-titulo')) return; // escribir no repinta (se perdería el foco al saltar de celda)
   if (t.classList.contains('nt-orden-raiz')) { ntOrdenRaiz = t.value; ntGuardaLS('nt-orden', ntOrdenRaiz); }
   else { const art = t.closest('.nota'), n = art && notas.find(x => x.id === art.dataset.id); if (!n) return;
     if (t.classList.contains('nt-orden-hijos')) { n.orden = t.value; notasGuardar(); }
     else if (t.classList.contains('nt-mover')) { ntMover(n.id, t.value || null); } }
   pintaNotas();
 });
+$('nt-lista').addEventListener('focusout', e => { const t = e.target; if (t.classList && t.classList.contains('nt-bt')) ntFoco = { b: +t.dataset.b, pos: t.selectionStart }; }); // dónde insertar «+ Tabla»
+$('nt-ampliar').onclick = () => api.notasAbrir(); // ventana grande de Notas
 // arrastrar: soltar sobre una nota la mete dentro; soltar en el hueco de la lista la lleva a la raíz
 let ntArrastre = null;
 $('nt-lista').addEventListener('dragstart', e => { const f = e.target.closest('.nt-fila'); if (!f) return; ntArrastre = f.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ntArrastre); });

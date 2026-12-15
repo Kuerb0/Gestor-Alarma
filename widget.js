@@ -35,7 +35,11 @@ function pintaVista() {
 }
 let notaEd = null; // id de la nota que se edita en el widget
 function cierraNotaEd(guardar) { const t = $('wn-edit'); if (!t || !notaEd) return; const id = notaEd; notaEd = null; if (guardar && t.value !== t.defaultValue) api.notasEditar(id, t.value); t.id = ''; pintaNotasW(); }
-$('w-c').addEventListener('click', e => { const f = e.target.closest('[data-nota]'); if (!f || e.target.closest('#wn-edit')) return; if (notaEd) cierraNotaEd(true); notaEd = f.dataset.nota; pintaNotasW(); const t = $('wn-edit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
+$('w-c').addEventListener('click', e => { const f = e.target.closest('[data-nota]'); if (!f || e.target.closest('#wn-edit')) return; if (cfg.vista === 'burbujas') return; if (notaEd) cierraNotaEd(true); notaEd = f.dataset.nota; pintaNotasW(); const t = $('wn-edit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
+// Burbujas: el clic abre la nota en el panel. Se hace con pointerdown/pointerup (no `click`): el arrastre del widget captura el puntero y el clic llega al contenedor, no a la burbuja.
+let notaDown = null;
+$('w-c').addEventListener('pointerdown', e => { const f = e.button === 0 && e.target.closest('[data-nota]'); notaDown = f ? { id: f.dataset.nota, x: e.screenX, y: e.screenY } : null; });
+$('w').addEventListener('pointerup', e => { const d = notaDown; notaDown = null; if (d && cfg.vista === 'burbujas' && Math.abs(e.screenX - d.x) + Math.abs(e.screenY - d.y) < 4) api.notasAbrir(d.id); });
 $('w-c').addEventListener('focusout', e => { if (e.target.id === 'wn-edit') setTimeout(() => cierraNotaEd(true), 0); });
 function pintaNotasW() { // si se está escribiendo una nota, solo se repinta la lista (el cuadro conserva texto y foco)
   const t = $('wn-texto'), l = $('w-c').querySelector('.wn-lista');

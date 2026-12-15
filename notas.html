@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Notas · Gestor-Alarma</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<link rel="stylesheet" href="notas.css"></head>
+<body>
+<div id="app">
+  <aside id="arbol" aria-label="Árbol de notas">
+    <header><h1>Notas <span id="n-cuenta"></span></h1><button id="n-nueva" class="b pri" title="Nota nueva en la raíz (Ctrl+N)">+ Nota</button></header>
+    <div class="orden"><span>Orden</span><select id="n-orden" class="campo" aria-label="Orden de la raíz"></select></div>
+    <div id="n-lista"></div>
+  </aside>
+  <main>
+    <section id="burb" aria-label="Burbujas">
+      <header><h2>Burbujas</h2><span class="sec">Clic: abrir la nota · «+»: añadir dentro</span><button id="b-sub" class="b" title="Añadir una nota dentro de la seleccionada">+ Dentro de la seleccionada</button></header>
+      <div id="b-svg"></div>
+    </section>
+    <section id="edit" aria-label="Editar nota"></section>
+  </main>
+</div>
+<script src="notas_arbol.js"></script>
+<script src="notas_burbujas.js"></script>
+<script src="notas_tablas.js"></script>
+<script src="notas.js"></script>
+</body></html>

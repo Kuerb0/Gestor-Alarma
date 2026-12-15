@@ -452,3 +452,12 @@ select.campo option { background: #111; color: #fff; }
 #etq-de { font-weight: 600; } #etq-as { font-size: 13px; } #etq-fe { font-size: 11px; opacity: .7; }
 #etq-bt, #etq-pie { display: flex; flex-wrap: wrap; gap: 6px; }
 #etq-res { font-size: 12px; line-height: 1.4; } #etq-res ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* tablas dentro de una nota: cuadrícula de celdas editables (notas_tablas.js); se desplaza de lado si no cabe */
+.nt-bloques { display: flex; flex-direction: column; gap: 6px; }
+.nt-tscroll { overflow-x: auto; }
+.nt-tabla table { border-collapse: separate; border-spacing: 3px; width: 100%; }
+.nt-tabla .nt-cel { width: 100%; min-width: 64px; box-sizing: border-box; padding: 4px 6px; font-size: 12px; border-radius: 8px; }
+.nt-tabla th .nt-cel { font-weight: 600; box-shadow: inset 0 0 0 1px var(--b2); }
+.nt-tb { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.nt-tb .btn-sec { padding: 3px 8px; font-size: 11px; }

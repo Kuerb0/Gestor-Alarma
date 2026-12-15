@@ -18,6 +18,8 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
+| `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
+| `notas.html`, `notas.js`, `notas.css` | ventana grande de Notas (`abrirNotasApp` en `main.js`): árbol, burbujas y editor con tablas y autoguardado; usa `notas_arbol`, `notas_burbujas` y `notas_tablas`. |
 | `notas_burbujas.js` | vista «Burbujas» del widget Notas: coloca cada nota raíz como círculo con una burbuja por descendiente (puro; lo dibuja `htmlNotas`). |
 | `sync_movil.js` | fusión de tareas y notas con el móvil (formato v1). |
 | `clasificador_correo.js` | decide qué correos son importantes: puntúa por señales de Outlook (importancia, bandera), VIP, silenciados, palabras de urgencia y envíos automáticos; solo marca, nunca borra (puro). |

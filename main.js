@@ -91,7 +91,7 @@ const cargar = n => { try { return require('./' + n); } catch (e) { log('sin mó
 const Correo = HUMO ? null : cargar('correo'), Meteo = HUMO ? null : cargar('meteo'), Sistema = HUMO ? null : cargar('sistema');
 
 const guardarAjustes = () => { try { fs.writeFileSync(AJUSTES, JSON.stringify(ajustes)); } catch (e) { log('ajustes ' + e.message); } };
-const enviar = (canal, dato) => { cache[canal] = dato; if (canal === 'meteo') guardarCacheWidgets(dato); win && !win.isDestroyed() && win.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); };
+const enviar = (canal, dato) => { cache[canal] = dato; if (canal === 'meteo') guardarCacheWidgets(dato); win && !win.isDestroyed() && win.webContents.send(canal, dato); if (canal === 'notas' && notasWin && !notasWin.isDestroyed()) notasWin.webContents.send(canal, dato); widgets.forEach(w => !w.isDestroyed() && w.webContents.send(canal, dato)); };
 // ---- seguimiento de uso (uso.js): la pausa solo vive en memoria; al reiniciar vuelve a recoger
 let tPausaUso = null;
 function pausarUso(hasta) {
@@ -768,6 +768,21 @@ function guardarNotas(lista) {
   try { escribirJson(NOTAS(), smRegistrar('notas', leerNotas(), limpias)); smPronto(); return { ok: true }; }
   catch (e) { log('notas ' + e.message); return { ok: false, motivo: 'error' }; }
 }
+// Ventana grande de Notas (notas.html): maximizada, normal (no siempre encima), una sola; `id` = la nota que debe quedar abierta (opcional)
+let notasWin = null;
+function abrirNotasApp(id) {
+  if (notasWin && !notasWin.isDestroyed()) { if (notasWin.isMinimized()) notasWin.restore(); notasWin.show(); notasWin.focus(); if (id) notasWin.webContents.send('nota-abrir', id); return; }
+  const a = (HUMO ? pantallaHumo() : screen.getPrimaryDisplay()).workArea;
+  notasWin = new BrowserWindow({ x: a.x, y: a.y, width: a.width, height: a.height, minWidth: 720, minHeight: 480, backgroundColor: '#0d0d0f', autoHideMenuBar: true, show: false, icon: ICONO,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, additionalArguments: ['--version-app=' + app.getVersion()] } });
+  notasWin.removeMenu();
+  notasWin.setTitle('Notas · Gestor-Alarma v' + app.getVersion()); notasWin.on('page-title-updated', e => e.preventDefault());
+  notasWin.once('ready-to-show', () => { if (!HUMO) notasWin.maximize(); notasWin.show(); notasWin.focus(); });
+  notasWin.webContents.on('did-finish-load', () => { if (id) notasWin.webContents.send('nota-abrir', id); });
+  notasWin.on('closed', () => { notasWin = null; });
+  notasWin.loadFile('notas.html');
+}
+ipcMain.on('notas:abrir', (_, id) => { if (id != null && (typeof id !== 'string' || id.length > 64)) return; abrirNotasApp(id || null); }); // clic en una burbuja del widget / botón «Ampliar» del panel
 ipcMain.handle('notas:leer', leerNotas);
 ipcMain.handle('notas:guardar', (_, lista) => { const r = guardarNotas(lista); if (r.ok) enviar('notas', leerNotas()); return r; });
 ipcMain.handle('notas:editar', (_, id, texto) => { // edición desde el widget: solo cambia el texto; smRegistrar pone `mod` y gana el más reciente al sincronizar
@@ -1213,6 +1228,48 @@ async function humo() {
   await js(win, `(t => { t.value = 'Nota de prueba'; t.dispatchEvent(new Event('input')); document.getElementById('nt-form').requestSubmit(); })(document.getElementById('nt-texto'))`); await esp(300);
   if (await n(win, '.nt-fila') !== 1) fallos.push('notas: no se añade la nota');
   await captura('panel-notas-nueva', win);
+  // tablas dentro de una nota: abrir, «+ Tabla», escribir en una celda, guardar y que quede como Markdown
+  await js(win, `document.querySelector('.nt-tit').click()`); await esp(200);
+  await js(win, `document.querySelector('[data-act="t-nueva"]').click()`); await esp(200);
+  if (await n(win, '.nt-tabla .nt-cel') !== 6) fallos.push('notas: «+ Tabla» no crea la cuadrícula 2×2 con cabecera');
+  else {
+    await js(win, `(c => { c.value = 'Pieza'; c.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('.nt-tabla .nt-cel'))`); await esp(100);
+    await js(win, `document.querySelector('[data-act="t-fila"]').click()`); await esp(200);
+    if (await n(win, '.nt-tabla .nt-cel') !== 8 || await js(win, `document.querySelector('.nt-tabla .nt-cel').value`) !== 'Pieza') fallos.push('notas: «+ Fila» pierde lo escrito o no añade la fila');
+    await js(win, `document.querySelector('[data-act="guardar"]').click()`); await esp(300);
+    await js(win, `document.querySelector('.nt-tit').click()`); await esp(200);
+    if (await n(win, '.nt-tabla .nt-cel') !== 8) fallos.push('notas: la tabla no se guarda en la nota');
+    await js(win, `document.querySelector('[data-act="cancelar"]').click()`); await esp(200);
+  }
+  // clic en una burbuja del widget abre esa nota en el panel
+  ponerWidget('notas', true, { tam: 'm', vista: 'burbujas', nueva: false }); await esp(900);
+  { const wb = widgets.get('notas');
+    if (!wb) fallos.push('widget Notas (burbujas): no se abre');
+    else {
+      if (await n(wb, '.wb-b') < 1) fallos.push('widget Notas (burbujas): no pinta burbujas');
+      else { const notasAntes = await js(win, `api.notasLeer().then(l => JSON.stringify(l))`);
+        await js(wb, `(b => { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); document.getElementById('w').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); })(document.querySelector('.wb-b'))`); await esp(1500);
+        if (!notasWin || notasWin.isDestroyed()) fallos.push('widget Notas (burbujas): el clic no abre la ventana de Notas');
+        else {
+          if (await n(notasWin, '#b-svg .wb-b') < 1 || await n(notasWin, '.fila') < 1) fallos.push('ventana Notas: no pinta árbol y burbujas');
+          if (await n(notasWin, '#edit .nt-titulo') !== 1) fallos.push('ventana Notas: el clic no abre la nota en el editor');
+          else {
+            const celAntes = await n(notasWin, '.nt-cel');
+            await js(notasWin, `document.querySelector('[data-act="t-nueva"]').click()`); await esp(200);
+            await js(notasWin, `(c => { c.value = 'Pieza'; c.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('.nt-tabla:last-of-type .nt-cel'))`); await esp(900);
+            if (await n(notasWin, '.nt-cel') !== celAntes + 6) fallos.push('ventana Notas: «+ Tabla» no crea la cuadrícula (' + await js(notasWin, `document.querySelectorAll('.nt-cel').length + '|' + document.querySelectorAll('.nt-bt').length + '|' + document.getElementById('edit').innerText.slice(0,80)`) + ')');
+            const guardadas = await js(win, `api.notasLeer().then(l => JSON.stringify(l))`);
+            if (!String(guardadas).includes('Pieza')) fallos.push('ventana Notas: la tabla no se guarda sola');
+            await js(notasWin, `document.getElementById('n-nueva').click()`); await esp(300);
+            if (await n(notasWin, '.fila') !== 2 || await n(notasWin, '.fila.sel') !== 1) fallos.push('ventana Notas: «+ Nota» no crea y selecciona una nota');
+          }
+          await captura('ventana-notas', notasWin); notasWin.destroy(); notasWin = null;
+        }
+        await js(win, `api.notasGuardar(${notasAntes})`); await esp(300); }
+    }
+    ponerWidget('notas', false); await esp(200); }
+  await js(win, `document.querySelector('button[data-tab="notas"]').click()`); await esp(200);
+  await js(win, `document.querySelector('[data-act="cancelar"]')?.click()`); await esp(200); // cierra la nota que abrió la burbuja
   // widget de Notas: pinta la lista, y una nota escrita en él (Intro) llega al panel
   ponerWidget('notas', true, { tam: 'm', fecha: true, nueva: true }); await esp(900);
   { const wn = widgets.get('notas');

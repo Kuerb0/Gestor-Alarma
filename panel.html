@@ -81,7 +81,7 @@
       </form>
       <div id="tiempo"><div class="vacio">Cargando el tiempo…</div></div></section>
     <section class="pestana" id="p-notas" role="tabpanel" aria-labelledby="t-notas" hidden>
-      <h2><span>Notas</span> <span id="nt-n" class="aviso"></span> <button class="btn-sec wd" data-w="notas" aria-pressed="false" title="Poner las notas como widget en el escritorio">🖥️ Widget</button></h2>
+      <h2><span>Notas</span> <span id="nt-n" class="aviso"></span> <button class="btn-sec" id="nt-ampliar" title="Abrir las notas en una ventana grande, con árbol y burbujas">⤢ Ampliar</button> <button class="btn-sec wd" data-w="notas" aria-pressed="false" title="Poner las notas como widget en el escritorio">🖥️ Widget</button></h2>
       <form id="nt-form" class="tarjeta" autocomplete="off">
         <input id="nt-titulo" class="campo" maxlength="200" placeholder="Título (opcional)" aria-label="Título de la nota nueva">
         <textarea id="nt-texto" class="campo" rows="3" maxlength="5000" placeholder="Escribe una nota… (Ctrl+Intro para guardar)"></textarea>
@@ -136,6 +136,7 @@
 </main>
 <script src="notas_arbol.js"></script>
 <script src="notas_burbujas.js"></script>
+<script src="notas_tablas.js"></script>
 <script src="graficos.js"></script>
 <script src="vistas_agenda.js"></script>
 <script src="graficos_uso.js"></script>

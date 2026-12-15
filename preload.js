@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'widget:tema'];
+const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'widget:tema', 'nota-abrir'];
 contextBridge.exposeInMainWorld('api', {
   on: (canal, fn) => { if (CANALES.includes(canal)) ipcRenderer.on(canal, (_, d) => fn(d)); },
   abrirCorreo: id => ipcRenderer.send('abrir-correo', id),
@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   etiquetasEvaluar: () => ipcRenderer.invoke('etiquetas:evaluar'),
   borrarEvento: ev => ipcRenderer.invoke('agenda:borrar', ev),
   editarEvento: ev => ipcRenderer.invoke('agenda:editar', ev),
+  notasAbrir: id => ipcRenderer.send('notas:abrir', id), // desde el widget: abre esa nota en la pestaña Notas del panel
   notasLeer: () => ipcRenderer.invoke('notas:leer'),
   notasEditar: (id, t) => ipcRenderer.invoke('notas:editar', id, t),
   notasAnadir: t => ipcRenderer.invoke('notas:anadir', t),

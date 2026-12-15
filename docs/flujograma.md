@@ -28,6 +28,8 @@ flowchart TD
         SY[sync_movil.js]
         NA[notas_arbol.js]
         NB[notas_burbujas.js]
+        NT[notas_tablas.js]
+        NV[notas.js<br/>ventana grande de Notas]
         CC[clasificador_correo.js]
         EC[etiquetas_correo.js]
         OS[outlook_salida.js]
@@ -44,6 +46,11 @@ flowchart TD
     NA --> PA
     NA --> NB
     NB --> GR
+    NT --> PA
+    NT --> NV
+    NA --> NV
+    NB --> NV
+    PL --> NV
     GR --> PA
     GR --> WI
     VA --> WI
