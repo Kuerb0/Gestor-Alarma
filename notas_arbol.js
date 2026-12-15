@@ -5,7 +5,7 @@
 (function (raiz) {
   const CRITERIOS = ['crea', 'mod', 'visto', 'alfa'], DIRS = ['asc', 'desc'], ORDEN_DEF = 'crea-desc';
 
-  const titulo = n => { const t = String(n && n.titulo || '').trim() || String(n && n.texto || '').split('\n').find(l => l.trim()) || ''; return t.trim().slice(0, 80) || 'Sin título'; };
+  const titulo = n => { const t = String(n && n.titulo || '').trim() || String(n && n.texto || '').split('\n').find(l => l.trim() && !l.trim().startsWith('|')) || ''; return t.trim().slice(0, 80) || (/^\s*\|/m.test(String(n && n.texto || '')) ? 'Tabla' : 'Sin título'); }; // las líneas de tabla (`| a | b |`) no valen de título
 
   // 'mod-desc' → { c, d }; lo no válido cae al orden por defecto
   function parseOrden(s) {

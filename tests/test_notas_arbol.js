@@ -6,6 +6,9 @@ const n = (id, o = {}) => ({ id, texto: 't' + id, creada: '2026-01-0' + (o.c || 
 assert.strictEqual(A.titulo({ titulo: ' Casa ', texto: 'x' }), 'Casa');
 assert.strictEqual(A.titulo({ texto: '\n\nHola\nmás' }), 'Hola');
 assert.strictEqual(A.titulo({ texto: '  ' }), 'Sin título');
+// una tabla no es título: se salta su línea; si solo hay tabla, «Tabla»
+assert.strictEqual(A.titulo({ texto: '| a | b |\n| --- | --- |\n| 1 | 2 |\nDespués' }), 'Después');
+assert.strictEqual(A.titulo({ texto: '| a | b |\n| --- | --- |' }), 'Tabla');
 assert.strictEqual(A.titulo({ texto: 'x'.repeat(200) }).length, 80);
 
 // orden: parse con valor por defecto
