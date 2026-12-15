@@ -11,7 +11,7 @@ Léelo antes de tocar `widget.*`, `graficos.js`, `vistas_agenda.js`, `posicion_w
 ## Orden de ventanas: siempre al fondo
 - Electron no tiene «siempre al fondo»: `widgets_fondo.ps1` (lanzado por `vigilarFondoWidgets()` en `main.js`, vive con la app, no en el humo) reenvía a `HWND_BOTTOM` (sin activar) las ventanas visibles del proceso cuyo título empieza por «Widget ·» (el `<title>` de `widget.html`; `tests/test_fondo_widgets.js` vigila que sigan de acuerdo) unas 10 veces por segundo. Un `showInactive`, un clic o Windows pueden subirlas, pero como mucho una décima.
 - El panel y el overlay de alarmas siguen `alwaysOnTop`: el script no los toca (su título es otro).
-- Los widgets salen en los recortes y grabaciones de pantalla (no llevan `setContentProtection`). `medirFondo` apaga el widget un instante (`setOpacity(0)`, 120 ms) para ver el fondo sin él y lo devuelve en el `finally`; solo mide si se movió o cada 30 min.
+- Los widgets salen en los recortes y grabaciones de pantalla (no llevan `setContentProtection`). `medirFondo` excluye todos los widgets de la captura con `setContentProtection` (ver Fase 1); solo mide si se movió o cada 30 min.
 - Ojo: `widgets_fondo.ps1` está en la lista de `app.json`.
 
 ## Posición y tamaño: lo guardado manda
@@ -24,7 +24,7 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 
 ## Temas de contraste
 - `tema` en `ajustes.widgets.<id>.tema`, por defecto `auto`: claro, oscuro, claroscuro, velado o alto contraste. Es independiente del estilo (nothing, consumo, cristal, fino, flotante, líquido, sólido). Los colores son variables CSS en `panel.css` (`[data-tema=…]`).
-- **Automático**: `medirFondo` (en `main.js`) captura la pantalla con `desktopCapturer` y `decidirTema` (`tema_fondo.js`, pura) divide el fondo en 4×4 celdas: todas oscuras → claro, todas claras → oscuro, mezcla → claroscuro, mucho detalle → velado; con histéresis de 0,05. Se mide al abrir, 600 ms tras mover o redimensionar y periódicamente; no en pantalla completa ni en el humo. Si la captura falla, claroscuro y una línea en `panel.log`.
+- **Automático**: el tema es **común** a todos los widgets en automático (`temaComun` en `main.js`): `medirFondo` captura la pantalla del widget con `desktopCapturer`, sin widgets, mide el escritorio entero (no el trozo de cada uno) y el resultado se aplica a todos; `decidirTema` (`tema_fondo.js`, pura) `decidirTema` (`tema_fondo.js`, pura) divide el fondo en 4×4 celdas: todas oscuras → claro, todas claras → oscuro, mezcla → claroscuro, mucho detalle → velado; con histéresis de 0,05. Se mide al abrir, 600 ms tras mover o redimensionar y periódicamente; no en pantalla completa ni en el humo. Si la captura falla, claroscuro y una línea en `panel.log`.
 - Ojo: si otro widget tapa parte del fondo, cuenta como fondo. La medida se salta si no se movió más de 8 px.
 
 ## Controles visuales por widget (cfg.letra, cfg.opac, cfg.acento) y esquema de ajustes 2

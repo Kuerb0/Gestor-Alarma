@@ -427,7 +427,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   widgets.set(id, w);
   cargarWidget(w, id);
-  if (!HUMO && temaDe(id) === 'auto' && gw(id).temaMedido && TEMAS.includes(gw(id).temaMedido)) temaEf.set(id, gw(id).temaMedido); // abrir ya con el último tema medido
+  if (!HUMO && temaDe(id) === 'auto' && (temaComun || TEMAS.includes(gw(id).temaMedido))) temaEf.set(id, temaComun || gw(id).temaMedido); // abrir ya con el último tema medido
   w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
@@ -502,6 +502,7 @@ ipcMain.on('widget:alto', (e, h) => { // el widget mide su contenido; la ventana
 // se captura la pantalla donde está, se recorta el rectángulo del cuadro y TemaFondo.decidirTema elige el tema (con histéresis respecto al anterior). Cuándo: al abrirse, al terminar
 // de moverlo o cambiarle el tamaño (600 ms de calma), cada 30 min (escalonados) y al cambiar el fondo de pantalla. El tema medido se guarda (temaMedido) para abrir con el bueno.
 // No en pantalla completa ni en la prueba de humo. Si la captura falla: se conserva el tema anterior (o claroscuro, que se lee sobre cualquier fondo) y no se guarda nada.
+let temaComun = null; // tema efectivo compartido por todos los widgets en automático
 let midiendo = Promise.resolve(); // las mediciones van de una en una (comparten la captura de pantalla y la protección de contenido de las ventanas)
 const cercano = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 8);
 function medirLuego(id, ms = 600, forzar = false) { // debounce por widget; solo los que están en automático. si no se movió respecto a la última medida, se salta (salvo `forzar`)
@@ -516,25 +517,25 @@ async function medirFondo(id) {
   try {
     // los widgets SÍ salen en los recortes de pantalla; solo durante la captura se activa la protección de contenido (la ventana queda fuera de la captura, sin parpadear) y se quita en el finally
     const b = w.getBounds(); medido.set(id, b); const d = screen.getDisplayMatching(b), pantallas = screen.getAllDisplays();
-    w.setContentProtection(true);
+    const todos = [...widgets.values()].filter(x => !x.isDestroyed()); todos.forEach(x => x.setContentProtection(true)); // todos fuera de la captura: el tema es común y mide solo el escritorio
     await new Promise(res => setTimeout(res, 80)); // DWM aplica la exclusión en la siguiente composición
     const fuentes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
     const f = fuentes.find(s => s.display_id === String(d.id)) || (fuentes.length === pantallas.length ? fuentes[pantallas.findIndex(x => x.id === d.id)] : null) || (fuentes.length === 1 ? fuentes[0] : null);
     if (!f || f.thumbnail.isEmpty()) throw new Error('sin captura de la pantalla ' + d.id);
-    const { width: iw, height: ih } = f.thumbnail.getSize(), ex = iw / d.bounds.width, ey = ih / d.bounds.height, m = 10; // m: margen transparente de la ventana (10 px) alrededor del cuadro
-    const x0 = Math.max(0, Math.round((b.x - d.bounds.x + m) * ex)), y0 = Math.max(0, Math.round((b.y - d.bounds.y + m) * ey));
-    const x1 = Math.min(iw, Math.round((b.x - d.bounds.x + b.width - m) * ex)), y1 = Math.min(ih, Math.round((b.y - d.bounds.y + b.height - m) * ey));
-    if (x1 - x0 < 4 || y1 - y0 < 4) throw new Error('widget fuera de la pantalla');
-    const trozo = f.thumbnail.crop({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }), { width, height } = trozo.getSize();
-    tema = TemaFondo.decidirTema(trozo.toBitmap(), width, height, temaEf.get(id)).tema;
+    const m = 10; // m: margen transparente de la ventana (10 px) alrededor del cuadro
+    if (b.x + b.width - m <= d.bounds.x || b.y + b.height - m <= d.bounds.y || b.x + m >= d.bounds.x + d.bounds.width || b.y + m >= d.bounds.y + d.bounds.height) throw new Error('widget fuera de la pantalla');
+    const { width, height } = f.thumbnail.getSize(); // tema común: se mide el escritorio entero de la pantalla del widget, no su trozo
+    tema = TemaFondo.decidirTema(f.thumbnail.toBitmap(), width, height, temaComun).tema;
   } catch (e) { log('tema: no se pudo medir el fondo de «' + id + '» (' + (e && e.message || e) + '); se conserva el tema anterior'); }
-  finally { if (!w.isDestroyed()) w.setContentProtection(false); }
+  finally { [...widgets.values()].forEach(x => !x.isDestroyed() && x.setContentProtection(false)); }
   if (!widgets.has(id) || temaDe(id) !== 'auto') return; // lo quitaron o cambió a mano mientras se medía
-  const antes = temaEf.get(id), ok = tema !== null;
+  const antes = temaComun, ok = tema !== null;
   if (!ok) tema = antes || gw(id).temaMedido || 'claroscuro';
-  if (ok && gw(id).temaMedido !== tema) { ponGw(id, { temaMedido: tema }); guardarAjustes(); }
-  temaEf.set(id, tema); enviarTemaW(id);
-  if (antes !== tema) { log('tema de «' + id + '»: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
+  temaComun = tema; // un solo tema para todos los widgets en automático
+  let guardar = false;
+  for (const x of [...widgets.keys()].filter(k => temaDe(k) === 'auto')) { if (ok && gw(x).temaMedido !== tema) { ponGw(x, { temaMedido: tema }); guardar = true; } temaEf.set(x, tema); enviarTemaW(x); }
+  if (guardar) guardarAjustes();
+  if (antes !== tema) { log('tema común de los widgets: ' + (antes || '—') + ' -> ' + tema); pintarWidgets(); }
 }
 function medirTodos() { [...widgets.keys()].filter(id => temaDe(id) === 'auto').forEach((id, i) => medirLuego(id, 1000 + i * 8000, true)); } // cada 30 min (por si cambia el fondo de pantalla), uno cada 8 s
 setInterval(medirTodos, 18e5);
