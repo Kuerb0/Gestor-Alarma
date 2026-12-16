@@ -3,6 +3,8 @@
 // Cada dispositivo escribe SOLO su fichero `nothing-<equipo>.json` y lee los de los demás: ni OneDrive ni Syncthing deberían crear copias en conflicto
 // (si aparece alguna, `nothing-X.sync-conflict-….json`, se ignora).
 // Formato (v1): { v:1, equipo, t: ms, tareas:[{id,texto,hecha,creada,mod,fecha?}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }
+// Campos opcionales (hábitos, siguen en v1; una app antigua los ignora): habitos:[{id,nombre,periodo,creada,mod,archivado?}], habitos_borradas:[{id,mod}],
+// habitos_marcas:[{id:'<h>|<AAAA-MM-DD>',h,d,e:'ok'|'skip',mod}], habitos_marcas_borradas:[{id,mod}]. Quitar una marca es un borrado con `mod`.
 // Regla de fusión: por id gana el `mod` (ms) más reciente, sea un elemento o un borrado. Funciones puras: se prueban con node (tests/test_sync_movil.js).
 const fs = require('fs'), os = require('os'), path = require('path');
 
@@ -24,7 +26,7 @@ const same = (a, b) => JSON.stringify({ ...a, mod: 0 }) === JSON.stringify({ ...
 
 // Une la lista local con las de los demás dispositivos. Elementos sin `mod` cuentan como 0 (pierden ante cualquier cambio con fecha).
 // → { lista (orden: el de local y, tras él, lo nuevo por `creada`), borrados }
-function fusionar(local, borrLocal, remotos) {
+function fusionar(local, borrLocal, remotos, max = MAX) {
   const mejor = new Map(); // id → { x (elemento) | null (borrado), mod }
   const ofrece = (id, x, mod) => { const m = mejor.get(id); if (!m || mod > m.mod) mejor.set(id, { x, mod }); };
   (local || []).forEach(x => ofrece(x.id, x, x.mod || 0));
@@ -34,14 +36,15 @@ function fusionar(local, borrLocal, remotos) {
   const vivos = [...mejor.values()].filter(m => m.x).map(m => m.x);
   vivos.sort((a, b) => (orden.has(a.id) ? orden.get(a.id) : 1e9) - (orden.has(b.id) ? orden.get(b.id) : 1e9) || String(a.creada).localeCompare(String(b.creada)));
   const borrados = [...mejor.entries()].filter(([, m]) => !m.x).map(([id, m]) => ({ id, mod: m.mod }));
-  return { lista: vivos.slice(0, MAX), borrados: borrados.slice(-2000) };
+  return { lista: vivos.slice(0, max), borrados: borrados.slice(-2000) };
 }
 
-// JSON v1 de otro equipo → { tareas, tareas_borradas, notas, notas_borradas } saneado, o null si no es v1.
+// JSON v1 de otro equipo → { tareas, tareas_borradas, notas, notas_borradas, habitos, habitos_borradas, habitos_marcas, habitos_marcas_borradas } saneado, o null si no es v1.
 function sanearRemoto(j) {
   if (!j || j.v !== 1) return null;
-  const it = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && x.id && x.id.length <= 64);
-  return { tareas: it(j.tareas), tareas_borradas: it(j.tareas_borradas), notas: it(j.notas), notas_borradas: it(j.notas_borradas) };
+  const it = (a, max = 64) => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && x.id && x.id.length <= max); // las marcas llevan id `h|AAAA-MM-DD`: hasta 75
+  return { tareas: it(j.tareas), tareas_borradas: it(j.tareas_borradas), notas: it(j.notas), notas_borradas: it(j.notas_borradas),
+    habitos: it(j.habitos), habitos_borradas: it(j.habitos_borradas), habitos_marcas: it(j.habitos_marcas, 80), habitos_marcas_borradas: it(j.habitos_marcas_borradas, 80) };
 }
 
 // Lee los ficheros de los demás equipos de la carpeta → [{ tareas, tareas_borradas, notas, notas_borradas }] saneado (un fichero roto se ignora).

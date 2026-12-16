@@ -53,6 +53,7 @@ function ir(n, foco = true) {
   if (n === 'alarmas' && foco) $('al-rapido').focus();
   if (n === 'widgets') queueMicrotask(pintaWidgets); else $('widgets-g').replaceChildren(); // fuera de la pestaña no queda nada (evita ids y gráficos duplicados)
   if (n === 'uso') queueMicrotask(() => usoCargar(false));
+  if (n === 'habitos') queueMicrotask(() => window.habitosCargar && window.habitosCargar()); // vuelve a leer: recalcula «hoy» si pasó la medianoche
   if (n === 'notas') queueMicrotask(notasCargar); // tras cargar el script: `notas` ya existe
 }
 // ---- pestaña Uso: reglas y categorías (el gráfico va en #uso-graficos)

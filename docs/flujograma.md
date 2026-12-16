@@ -26,6 +26,7 @@ flowchart TD
         CU[categorias_uso.js]
         US[uso.js]
         SY[sync_movil.js]
+        HB[habitos.js<br/>días, estados y racha]
         NA[notas_arbol.js]
         NB[notas_burbujas.js]
         NT[notas_tablas.js]
@@ -40,7 +41,7 @@ flowchart TD
     AL[alarmas.js<br/>motor de alarmas] --> M
     PC[pantalla_completa.ps1<br/>vigía y uso de apps] --> US
     M --> PL[preload.js<br/>lista blanca de canales]
-    PL --> PA[panel.js<br/>pestana_alarmas.js]
+    PL --> PA[panel.js<br/>pestana_alarmas.js<br/>pestana_habitos.js]
     PL --> WI[widget.js]
     PL --> OV[overlay.js]
     NA --> PA
@@ -102,11 +103,11 @@ Cada equipo escribe solo su fichero `nothing-<equipo>.json`; por id gana el `mod
 
 ```mermaid
 flowchart TD
-    L[tareas y notas locales<br/>tareas.json, notas.json] --> S[sync_movil.js<br/>fusiona por id y mod]
+    L[tareas, notas y hábitos locales<br/>tareas.json, notas.json, habitos.json, habitos_marcas.json] --> S[sync_movil.js<br/>fusiona por id y mod]
     S --> OD[carpeta OneDrive<br/>NothingSync]
     OD <-->|Syncthing| MO[móvil<br/>nothing-agenda]
     OD --> E[escribe solo<br/>nothing-equipo.json]
-    S --> B[borrados con mod<br/>tareas_borradas, notas_borradas]
+    S --> B[borrados con mod<br/>tareas_borradas, notas_borradas,<br/>habitos_borradas, habitos_marcas_borradas]
 ```
 
 ## 5. Publicar y actualizar

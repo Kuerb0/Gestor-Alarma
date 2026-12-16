@@ -1,6 +1,6 @@
 # Gestor-Alarma
 
-Panel lateral para Windows (Electron 45, JavaScript sin transpilar ni dependencias de ejecución) fijo al borde derecho del monitor principal: pestañas Inicio, Alarmas, Correo, Agenda, Tiempo, Notas, Sistema, Uso y Widgets. Además dibuja widgets sueltos en el escritorio. Una sola persona, datos locales.
+Panel lateral para Windows (Electron 45, JavaScript sin transpilar ni dependencias de ejecución) fijo al borde derecho del monitor principal: pestañas Inicio, Alarmas, Correo, Agenda, Tiempo, Notas, Hábitos, Sistema, Uso y Widgets. Además dibuja widgets sueltos en el escritorio. Una sola persona, datos locales.
 
 Estado: en uso, versión en `package.json` (publicada como Release de GitHub `Kuerb0/Gestor-Alarma`). Absorbió al antiguo Gestor-Alarmas (`alarmas.js`).
 

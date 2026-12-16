@@ -6,6 +6,7 @@ const PosW = require('./posicion_widgets'); // posición/tamaño guardados de lo
 const Ocultos = require('./ocultos'); // estado compartido «widgets escondidos» (Ctrl+Alt+J) con Consumo y Bancos: fichero %LOCALAPPDATA%\Kuerb0\widgets-ocultos.json
 const TemaFondo = require('./tema_fondo'); // tema de contraste automático de los widgets (mide el fondo del escritorio)
 const SM = require('./sync_movil'); // tareas y notas con la app del móvil por una carpeta de OneDrive
+const Hab = require('./habitos'); // lógica pura de la pestaña Hábitos
 const Alarmas = require('./alarmas'); // motor del antiguo Gestor-Alarmas (datos, Post-It/Outlook)
 
 const HUMO = process.argv.includes('--humo'); // prueba: userData temporal, datos inventados, captura y salir
@@ -717,18 +718,25 @@ const escribirJson = (f, d) => { fs.writeFileSync(f + '.tmp', JSON.stringify(d))
 // ---- sincronización con el móvil: ver sync_movil.js. Los borrados (con su hora) se guardan en sync_movil.json; cada cambio local pone `mod` a lo tocado
 const SMF = () => path.join(app.getPath('userData'), 'sync_movil.json');
 let smEstado = null, smTimer = null;
-const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [] }; } catch { return { tareas: [], notas: [] }; } })());
+const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [], habitos: j.habitos || [], habitos_marcas: j.habitos_marcas || [] }; } catch { return { tareas: [], notas: [], habitos: [], habitos_marcas: [] }; } })());
 const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || ((process.env.OneDriveConsumer || process.env.OneDrive) ? path.join(process.env.OneDriveConsumer || process.env.OneDrive, 'NothingSync') : null); // personal primero: OneDrive puede ser el de la universidad
 function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despues, smLeer()[tipo]); smLeer()[tipo] = r.borrados; try { escribirJson(SMF(), smLeer()); } catch (e) { log('sync_movil ' + e.message); } return r.lista; }
 const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
 // Fusiona lo remoto con lo local (tareas y notas) y devuelve lo que debe subir este equipo.
 function smFusionar(rem) {
-  const e = smLeer(), tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, n => limpiaNota(n)] }, mio = {};
+  const e = smLeer(), mio = {}; let cambioHab = false;
+  const tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, n => limpiaNota(n)], habitos: [HABITOS(), leerHabitos, Hab.limpiaHabito], habitos_marcas: [MARCAS(), leerMarcas, Hab.limpiaMarca] };
   for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
-    const l0 = leer(), r = SM.fusionar(l0, e[k], rem.map(x => ({ items: x[k].map(limpia).filter(Boolean), borrados: x[k + '_borradas'] })));
-    if (JSON.stringify(r.lista) !== JSON.stringify(l0)) { escribirJson(f, r.lista); cache[k] = r.lista; enviar(k, r.lista); }
+    const l0 = leer(), r = SM.fusionar(l0, e[k] || [], rem.map(x => ({ items: (x[k] || []).map(limpia).filter(Boolean), borrados: x[k + '_borradas'] || [] })), k === 'habitos_marcas' ? 20000 : k === 'habitos' ? 100 : undefined); // sin esto las marcas se recortarían a 500
+    if (JSON.stringify(r.lista) !== JSON.stringify(l0)) {
+      escribirJson(f, r.lista);
+      if (k === 'habitos' || k === 'habitos_marcas') cambioHab = true; else { cache[k] = r.lista; enviar(k, r.lista); }
+    }
     e[k] = r.borrados; mio[k] = r.lista; mio[k + '_borradas'] = r.borrados;
   }
+  { const vivos = new Set(mio.habitos.map(x => x.id)), ok = mio.habitos_marcas.filter(x => vivos.has(x.h)); // marcas de hábitos ya borrados (p. ej. en otro equipo): fuera
+    if (ok.length !== mio.habitos_marcas.length) { mio.habitos_marcas = ok; escribirJson(MARCAS(), ok); cambioHab = true; } }
+  if (cambioHab) { const d = { habitos: mio.habitos, marcas: mio.habitos_marcas }; cache.habitos_marcas = d.marcas; enviar('habitos', d); }
   escribirJson(SMF(), e); return mio;
 }
 // Estado para el menú de la bandeja. Lo que quede de la antigua sincronización por GitHub (1.29: userData\github.bin con el token cifrado) se borra al arrancar.
@@ -820,6 +828,38 @@ ipcMain.handle('tareas:editar', (_, id, texto) => cambiarTareas(l => !idTarea(id
 ipcMain.handle('tareas:fecha', (_, id, f) => cambiarTareas(l => !idTarea(id) || (f !== null && !fechaTarea(f)) ? 'datos no válidos' : l.map(t => { if (t.id !== id) return t; const { fecha, ...r } = t; return f === null ? r : { ...r, fecha: f }; })));
 ipcMain.handle('tareas:borrar', (_, id) => cambiarTareas(l => !idTarea(id) ? 'id no válido' : l.filter(t => t.id !== id)));
 ipcMain.handle('tareas:limpiar', () => cambiarTareas(l => l.filter(t => !t.hecha)));
+// ---- hábitos: %APPDATA%\panel\habitos.json y habitos_marcas.json (formato y reglas en habitos.js); `mod` para sincronizar con el móvil
+const HABITOS = () => path.join(app.getPath('userData'), 'habitos.json'), MARCAS = () => path.join(app.getPath('userData'), 'habitos_marcas.json');
+const leerLista = (f, limpia, tope) => { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return Array.isArray(j) ? j.map(limpia).filter(Boolean).slice(0, tope) : []; } catch { return []; } };
+const leerHabitos = () => leerLista(HABITOS(), Hab.limpiaHabito, 1000), leerMarcas = () => leerLista(MARCAS(), Hab.limpiaMarca, 20000);
+const hoyLocal = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function cambiarHabitos(f) { // f recibe hábitos y marcas y devuelve { habitos, marcas? } o un motivo de error en texto; borrar un hábito borra sus marcas en el mismo guardado
+  const h0 = leerHabitos(), m0 = leerMarcas(), r = f(h0, m0); if (typeof r === 'string') return { ok: false, motivo: r };
+  try {
+    const hn = smRegistrar('habitos', h0, r.habitos), vivos = new Set(hn.map(x => x.id)), quitados = new Set(h0.filter(x => !vivos.has(x.id)).map(x => x.id));
+    const mn = smRegistrar('habitos_marcas', m0, (r.marcas || m0).filter(x => !quitados.has(x.h)));
+    escribirJson(HABITOS(), hn); escribirJson(MARCAS(), mn);
+    const d = { habitos: hn, marcas: mn }; cache.habitos_marcas = mn; enviar('habitos', d);
+  } catch (e) { log('habitos ' + e.message); return { ok: false, motivo: 'error' }; }
+  smPronto(); return { ok: true };
+}
+ipcMain.handle('habitos:leer', () => ({ habitos: leerHabitos(), marcas: leerMarcas(), hoy: hoyLocal() }));
+ipcMain.handle('habitos:guardar', (_, h) => {
+  if (!h || typeof h !== 'object' || typeof h.nombre !== 'string' || (h.id != null && (typeof h.id !== 'string' || h.id.length > 64)) || (h.archivado != null && typeof h.archivado !== 'boolean')) return { ok: false, motivo: 'datos no válidos' };
+  return cambiarHabitos(l => {
+    const ex = h.id ? l.find(x => x.id === h.id) : null;
+    if (h.id && !ex) return 'no existe';
+    if (!ex && l.length >= 100) return 'demasiados hábitos';
+    const n = Hab.limpiaHabito({ ...(ex || { id: crypto.randomUUID(), creada: hoyLocal() + 'T12:00:00.000Z' }), nombre: h.nombre, periodo: h.periodo, ...(h.archivado == null ? {} : { archivado: h.archivado }) });
+    if (!n) return 'datos no válidos';
+    return { habitos: ex ? l.map(x => x.id === ex.id ? n : x) : [...l, n] };
+  });
+});
+ipcMain.handle('habitos:borrar', (_, id) => cambiarHabitos(l => !idTarea(id) ? 'id no válido' : { habitos: l.filter(x => x.id !== id) }));
+ipcMain.handle('habitos:marcar', (_, id, dia, e) => {
+  if (!idTarea(id) || typeof dia !== 'string' || typeof e !== 'string') return { ok: false, motivo: 'datos no válidos' };
+  return cambiarHabitos((l, m) => { const h = l.find(x => x.id === id); if (!h) return 'no existe'; const r = Hab.alternar(m, h, dia, e, hoyLocal(), Date.now()); return r.ok ? { habitos: l, marcas: r.marcas } : r.motivo; });
+});
 // ---- categorías del uso (reglas en categorias_uso.json; se aplican al leer)
 const CatUso = require('./categorias_uso'), CATS_USO = () => path.join(app.getPath('userData'), 'categorias_uso.json');
 let catsUso = null;
@@ -889,7 +929,7 @@ app.whenReady().then(async () => {
   setInterval(recolocarWidgets, 30000);
   setInterval(sondear, 80);
   cargarCacheWidgets(); cargarCacheCorreo(); // lo guardado, antes de abrir los widgets (no pisa datos más nuevos)
-  cache.tareas = leerTareas(); cache.notas = leerNotas(); // para que los widgets de Notas la tengan al abrirse
+  cache.tareas = leerTareas(); cache.notas = leerNotas(); cache.habitos = { habitos: leerHabitos(), marcas: leerMarcas() }; // para que los widgets de Notas la tengan al abrirse
   if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
   vigilarCompleta(); vigilarFondoWidgets();
   Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
@@ -941,12 +981,17 @@ async function humo() {
   Alarmas.datosHumo();
   enviar('sistema', { cpu: 23, ramUsada: 9.5e9, ramTotal: 16e9, discoLibre: 180e9, discoTotal: 500e9, dispositivos: [{ nombre: 'Ratón', nivel: 72, aprox: false }, { nombre: 'Mando Xbox', nivel: 60, aprox: true }, { nombre: 'Teclado', nivel: 15, aprox: false }] });
   nueva = { version: '9.9.9' }; pintarAct(); // pastilla de «versión nueva» inventada
+  { // hábitos inventados (carpeta temporal): diaria, L-X-V y cada 3 días, con marcas ok y skip
+    const fd = k => hoyLocal(new Date(h0 + k * d + 12 * h)), cr = new Date(h0 - 9 * d + 12 * h).toISOString(), mk = (hid, k, e) => ({ id: hid + '|' + fd(k), h: hid, d: fd(k), e, mod: ahora });
+    fs.writeFileSync(HABITOS(), JSON.stringify([{ id: 'hh-diaria', nombre: 'Beber agua', periodo: { tipo: 'diaria' }, creada: cr, mod: ahora }, { id: 'hh-semana', nombre: 'Gimnasio', periodo: { tipo: 'semana', dias: [0, 2, 4] }, creada: cr, mod: ahora }, { id: 'hh-cada', nombre: 'Regar las plantas', periodo: { tipo: 'cada', n: 3 }, creada: cr, mod: ahora }]));
+    fs.writeFileSync(MARCAS(), JSON.stringify([mk('hh-diaria', -3, 'ok'), mk('hh-diaria', -2, 'ok'), mk('hh-diaria', -1, 'ok'), mk('hh-diaria', 2, 'skip'), mk('hh-cada', -3, 'ok'), mk('hh-semana', 1, 'skip')]));
+  }
   abrir();
   await new Promise(r => setTimeout(r, 1500));
   const salida = path.join(require('os').tmpdir(), 'panel-humo'); fs.mkdirSync(salida, { recursive: true });
   const js = (w, c) => w.webContents.executeJavaScript(c), esp = ms => new Promise(r => setTimeout(r, ms));
   const captura = async (n, w) => { try { fs.writeFileSync(path.join(salida, n + '.png'), (await w.webContents.capturePage()).toPNG()); } catch (e) { fallos.push('captura ' + n + ': ' + e.message); } };
-  for (const tema of ['', '-claro']) for (const t of ['inicio', 'alarmas', 'correo', 'agenda', 'tiempo', 'notas', 'sistema', 'uso', 'widgets']) {
+  for (const tema of ['', '-claro']) for (const t of ['inicio', 'alarmas', 'correo', 'agenda', 'tiempo', 'notas', 'habitos', 'sistema', 'uso', 'widgets']) {
     if (tema && t === 'inicio') { nativeTheme.themeSource = 'light'; await esp(400); }
     if (!await js(win, `(b => b ? (b.click(), true) : false)(document.querySelector('button[data-tab="${t}"]'))`)) { fallos.push('falta el botón de la pestaña ' + t); continue; }
     if (t === 'alarmas' && !tema) { // el botón de sincronizar responde (en humo, sin leer nada real)
@@ -977,6 +1022,23 @@ async function humo() {
       const nr = await js(win, `document.querySelectorAll('#uso-reglas-t .uso-regla').length`);
       if (!(nr > 0)) fallos.push('pestaña Uso: sin reglas (' + nr + ')');
       if (!await js(win, `/Pedir sugerencias/.test(document.getElementById('uso-pedir')?.textContent || '')`)) fallos.push('pestaña Uso: falta «Pedir sugerencias»');
+    }
+    if (t === 'habitos' && !tema) { // pestaña Hábitos: 3 filas × 7 días, estados, clic izquierdo = hecho y derecho = saltar (alterna)
+      await esp(500);
+      const q = s => js(win, `document.querySelectorAll('#hb-lista ${s}').length`);
+      if (await q('.hb-fila') !== 3) fallos.push('Hábitos: filas ' + await q('.hb-fila') + ' (esperadas 3)');
+      if (await q('.hb-d') !== 21) fallos.push('Hábitos: botones de día ' + await q('.hb-d') + ' (esperados 21)');
+      if (!(await q('.hb-skip') > 0)) fallos.push('Hábitos: ningún día saltado'); // la rejilla solo enseña hoy y 6 días más: el primer «hecho» sale al marcar hoy
+      const hoyD = `#hb-lista [data-h="hh-diaria"].hb-hoy`, est = () => js(win, `(b => b ? b.className.match(/hb-(ok|skip|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyD}'))`);
+      const der = () => js(win, `document.querySelector('${hoyD}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`);
+      const e0 = await est(); if (e0 !== 'pendiente') fallos.push('Hábitos: hoy empieza ' + e0 + ' (esperado pendiente)');
+      await der(); await esp(300); if (await est() !== 'skip') fallos.push('Hábitos: clic derecho no salta hoy');
+      await der(); await esp(300); if (await est() !== 'pendiente') fallos.push('Hábitos: segundo clic derecho no quita el salto');
+      await js(win, `document.querySelector('${hoyD}').click()`); await esp(300); if (await est() !== 'ok') fallos.push('Hábitos: clic izquierdo no marca hecho');
+      if (!(await q('.hb-ok') > 0)) fallos.push('Hábitos: ningún día hecho');
+      if (await js(win, `document.querySelector('${hoyD}').getAttribute('aria-pressed')`) !== 'true') fallos.push('Hábitos: aria-pressed no es true en un día hecho');
+      await js(win, `document.querySelector('#hb-lista [data-h="hh-diaria"][data-d]:not(.hb-hoy):nth-of-type(7)').click()`); await esp(300); // un día futuro no se completa: sale el motivo
+      if (!await js(win, `document.getElementById('hb-msg').textContent.length > 0`)) fallos.push('Hábitos: sin motivo al completar un día futuro');
     }
     await esp(700); await captura('panel-' + t + tema, win); // 700: deja acabar la gota de la pestaña
   }

@@ -62,5 +62,43 @@ fs.rmSync(d, { recursive: true });
   assert.ok(!fs.existsSync(path.join(d, 'nothing-PC.json.tmp')), 'no deja el .tmp');
   fs.rmSync(d, { recursive: true });
 }
+// hábitos (campos opcionales v1): sanearRemoto los devuelve (vacíos si faltan), fusionar/registrar los tratan como cualquier lista con id
+{
+  const sin = S.sanearRemoto({ v: 1, tareas: [] });
+  assert.deepStrictEqual([sin.habitos, sin.habitos_borradas, sin.habitos_marcas, sin.habitos_marcas_borradas], [[], [], [], []], 'v1 antiguo sin hábitos → vacíos');
+  const con = S.sanearRemoto({ v: 1, habitos: [{ id: 'h1', nombre: 'Leer' }, { nombre: 'sin id' }], habitos_borradas: [{ id: 'h0', mod: 3 }], habitos_marcas: [{ id: 'h1|2026-12-16', e: 'ok' }, { id: 'x'.repeat(81) }], habitos_marcas_borradas: 'roto' });
+  assert.deepStrictEqual(con.habitos.map(x => x.id), ['h1']); assert.deepStrictEqual(con.habitos_borradas, [{ id: 'h0', mod: 3 }]);
+  assert.deepStrictEqual(con.habitos_marcas.map(x => x.id), ['h1|2026-12-16']); assert.deepStrictEqual(con.habitos_marcas_borradas, []);
+  // (b) dos equipos: gana el mod más reciente y el archivado viaja
+  const loc = [{ id: 'h1', nombre: 'Leer', periodo: { tipo: 'diaria' }, creada: '2026-12-01', mod: 10 }];
+  const rem = [{ items: [{ id: 'h1', nombre: 'Leer', periodo: { tipo: 'diaria' }, creada: '2026-12-01', mod: 20, archivado: true }, { id: 'h2', nombre: 'Correr', periodo: { tipo: 'cada', n: 2 }, creada: '2026-12-02', mod: 1 }], borrados: [] }];
+  let f = S.fusionar(loc, [], rem);
+  assert.deepStrictEqual(f.lista.map(x => [x.id, !!x.archivado]), [['h1', true], ['h2', false]]);
+  f = S.fusionar([{ ...loc[0], nombre: 'Leer más', mod: 30 }], [], rem); assert.strictEqual(f.lista[0].nombre, 'Leer más'); assert.strictEqual(f.lista[0].archivado, undefined, 'el local más nuevo gana también al archivado');
+  // (c) marcas: ok vs skip del mismo h|d gana el mod nuevo; quitar = borrado con mod
+  const mk = (e, mod) => ({ id: 'h1|2026-12-17', h: 'h1', d: '2026-12-17', e, mod });
+  f = S.fusionar([mk('ok', 5)], [], [{ items: [mk('skip', 9)], borrados: [] }]); assert.deepStrictEqual(f.lista.map(x => x.e), ['skip']);
+  f = S.fusionar([mk('ok', 9)], [], [{ items: [mk('skip', 5)], borrados: [] }]); assert.deepStrictEqual(f.lista.map(x => x.e), ['ok']);
+  f = S.fusionar([mk('ok', 5)], [], [{ items: [], borrados: [{ id: 'h1|2026-12-17', mod: 8 }] }]); assert.deepStrictEqual([f.lista, f.borrados], [[], [{ id: 'h1|2026-12-17', mod: 8 }]], 'quitar gana a la marca vieja');
+  f = S.fusionar([mk('ok', 12)], [], [{ items: [], borrados: [{ id: 'h1|2026-12-17', mod: 8 }] }]); assert.strictEqual(f.lista.length, 1, 'una marca posterior gana al borrado');
+  // (d) registrar anota como borrada una marca desaparecida
+  const g = S.registrar([mk('ok', 5), { id: 'h1|2026-12-18', h: 'h1', d: '2026-12-18', e: 'ok', mod: 5 }], [{ id: 'h1|2026-12-18', h: 'h1', d: '2026-12-18', e: 'ok' }], [], 700);
+  assert.deepStrictEqual(g.borrados, [{ id: 'h1|2026-12-17', mod: 700 }]); assert.strictEqual(g.lista[0].mod, 5);
+  // escribir acepta los campos nuevos y los lee leerRemotos
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  assert.strictEqual(S.escribir(d, { tareas: [], habitos: loc, habitos_marcas: [mk('ok', 5)] }, 'PC2'), true);
+  const L = S.leerRemotos(d, 'otro'); assert.strictEqual(L[0].habitos[0].id, 'h1'); assert.strictEqual(L[0].habitos_marcas[0].e, 'ok');
+  fs.rmSync(d, { recursive: true });
+}
 assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
+
+// revisión: el tope de la fusión es un parámetro (las marcas de hábitos no deben recortarse a 500) y los ids de marca largos viajan
+{
+  const muchas = Array.from({ length: 501 }, (_, i) => ({ id: 'h|' + i, mod: 1 }));
+  assert.strictEqual(S.fusionar(muchas, [], []).lista.length, 500, 'tope por defecto 500');
+  assert.strictEqual(S.fusionar(muchas, [], [], 20000).lista.length, 501, 'con tope mayor no se pierde la última');
+  const largo = 'x'.repeat(64) + '|2026-12-16';
+  assert.strictEqual(S.sanearRemoto({ v: 1, habitos_marcas: [{ id: largo }], habitos: [{ id: largo }] }).habitos_marcas.length, 1, 'marca con h de 64 caracteres');
+  assert.strictEqual(S.sanearRemoto({ v: 1, habitos: [{ id: largo }] }).habitos.length, 0, 'un hábito sigue limitado a 64');
+}
 console.log('test_sync_movil OK');

@@ -20,6 +20,7 @@
     <button role="tab" id="t-agenda" data-tab="agenda" aria-controls="p-agenda" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span>Agenda</span></button>
     <button role="tab" id="t-tiempo" data-tab="tiempo" aria-controls="p-tiempo" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3"/><path d="M8 3v1M2.5 9h1M3.9 4.9l.7.7M12.1 4.9l-.7.7"/><path d="M9 20h8.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 9 20z"/></svg></i><span>Tiempo</span></button>
     <button role="tab" id="t-notas" data-tab="notas" aria-controls="p-notas" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></i><span>Notas</span></button>
+    <button role="tab" id="t-habitos" data-tab="habitos" aria-controls="p-habitos" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></i><span>Hábitos</span></button>
     <button role="tab" id="t-sistema" data-tab="sistema" aria-controls="p-sistema" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></i><span>Sistema</span></button>
     <button role="tab" id="t-uso" data-tab="uso" aria-controls="p-uso" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg></i><span>Uso</span></button>
     <button role="tab" id="t-widgets" data-tab="widgets" aria-controls="p-widgets" aria-selected="false"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></i><span>Widgets</span></button>
@@ -89,6 +90,19 @@
       </form>
       <div id="nt-lista"></div>
     </section>
+    <section class="pestana" id="p-habitos" role="tabpanel" aria-labelledby="t-habitos" hidden>
+      <h2><span>Hábitos</span> <button class="btn-sec" id="hb-nuevo">+ Nuevo hábito</button></h2>
+      <div id="hb-msg" class="aviso hb-msg" role="status" aria-live="polite"></div>
+      <div id="hb-form" class="tarjeta" hidden>
+        <h2 id="hb-titulo">Nuevo hábito</h2>
+        <label>Nombre<input id="hb-nombre" class="campo" maxlength="60" autocomplete="off"></label>
+        <label>Periodicidad<select id="hb-tipo" class="campo"><option value="diaria">Cada día</option><option value="semana">Días de la semana</option><option value="cada">Cada N días</option></select></label>
+        <div class="dsem" id="hb-dias" hidden></div>
+        <label id="hb-cadan" hidden>Cada cuántos días (2-365)<input id="hb-n" class="campo" type="number" min="2" max="365" value="3"></label>
+        <div class="hb-acc"><button class="btn-sec" id="hb-guardar">Guardar</button><button class="btn-sec" id="hb-cancelar">Cancelar</button><button class="btn-sec" id="hb-archivar" hidden>Archivar</button><button class="btn-sec" id="hb-borrar" hidden>Borrar</button></div>
+      </div>
+      <div id="hb-lista"></div>
+    </section>
     <section class="pestana" id="p-sistema" role="tabpanel" aria-labelledby="t-sistema" hidden>
       <h2><span>Sistema</span> <button class="btn-sec wd" data-w="sistema" aria-pressed="false" title="Poner estas barras como widget en el escritorio">🖥️ Widget</button></h2>
       <div id="sistema"></div></section>
@@ -141,6 +155,8 @@
 <script src="vistas_agenda.js"></script>
 <script src="graficos_uso.js"></script>
 <script src="tiempo.js"></script>
+<script src="habitos.js"></script>
+<script src="pestana_habitos.js"></script>
 <script src="pestana_alarmas.js"></script>
 <script src="panel.js"></script>
 </body></html>

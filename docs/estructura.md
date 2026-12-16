@@ -5,7 +5,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 ## Procesos de Electron
 - **Principal (`main.js`)**: ventanas (panel, widgets), bandeja, atajos globales, lecturas periódicas, IPC, prueba de humo (`--humo`). Es el único que toca Outlook, la red y el disco.
 - **`preload.js`**: puente `window.api` con una lista blanca de canales (`CANALES`); un canal nuevo hay que añadirlo ahí.
-- **Panel (`panel.html`/`panel.js`/`panel.css`, `pestana_alarmas.js`)**: las pestañas. **Widgets (`widget.*`)**: ventanitas del escritorio.
+- **Panel (`panel.html`/`panel.js`/`panel.css`, `pestana_alarmas.js`, `pestana_habitos.js`)**: las pestañas. `pestana_habitos.js` pinta la rejilla de Hábitos (clic izquierdo = hecho, derecho = saltar) y su formulario con `morph()`, y usa `habitos.js` cargado como `<script>` (`window.Habitos`). **Widgets (`widget.*`)**: ventanitas del escritorio.
 
 ## Módulos puros (sin Electron, con prueba en `tests/`)
 | Fichero | Qué hace |
@@ -21,7 +21,8 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
 | `notas.html`, `notas.js`, `notas.css` | ventana grande de Notas (`abrirNotasApp` en `main.js`): árbol, burbujas y editor con tablas y autoguardado; usa `notas_arbol`, `notas_burbujas` y `notas_tablas`. |
 | `notas_burbujas.js` | vista «Burbujas» del widget Notas: coloca cada nota raíz como círculo con una burbuja por descendiente (puro; lo dibuja `htmlNotas`). |
-| `sync_movil.js` | fusión de tareas y notas con el móvil (formato v1). |
+| `habitos.js` | pestaña Hábitos: cuándo toca un hábito (diaria, días de la semana, cada N días), estado de hoy + 6 días, alternar hecho/saltado con sus reglas y racha (el salto no la rompe). Recibe «hoy» y «ahora». Se carga también como `<script>` en el panel. |
+| `sync_movil.js` | fusión de tareas, notas y hábitos con el móvil (formato v1). |
 | `clasificador_correo.js` | decide qué correos son importantes: puntúa por señales de Outlook (importancia, bandera), VIP, silenciados, palabras de urgencia y envíos automáticos; solo marca, nunca borra (puro). |
 | `etiquetas_correo.js` | etiquetas a mano (importante / no) de los correos: guarda, lista pendientes, evalúa las reglas contra ellas (aciertos, fallos) y sugiere VIP y silenciados (puro). |
 | `outlook_salida.js` | planifica y reconcilia alarmas ↔ eventos de Outlook (`aplicar()` llama al `.ps1`). |
