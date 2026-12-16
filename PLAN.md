@@ -113,3 +113,47 @@ Alcance: solo widgets de Gestor-Alarma en PC. El panel lateral no se rompe. Sinc
 - Las 43 variantes migradas son mucho trabajo: la fase 4 puede dividirse.
 - Todo `.js` o `.ps1` nuevo debe entrar en `app.json` o el instalador no lo lleva.
 - Editar notas desde el widget debe respetar la regla de sincronización con el móvil (`mod` más reciente por id).
+
+# Plan: pestaña Hábitos (2026-12-16)
+
+## Decisiones
+| Decisión | Elegida | Motivo |
+|---|---|---|
+| Ubicación | Pestaña nueva «Hábitos» (sin widget por ahora) | Encaja con las pestañas actuales y tiene espacio propio |
+| Periodicidad | Diaria, días de la semana concretos y cada N días | Cubre casi todo con un modelo simple |
+| Ventana | Hoy + 6 días siguientes | Literal a lo pedido |
+| Día que no toca | Casilla vacía o guion tenue | El círculo grisáceo queda solo para «skipeado» |
+| Clic izquierdo | Completa hoy (o día pasado si se viera); el mismo clic lo desmarca | Con la ventana hoy+6 equivale a «solo hoy» |
+| Clic derecho | Skipea hoy o un día futuro (skip planificado); el mismo clic lo quita | Permite avisar de antemano de un día libre |
+| Skip y racha | Neutro: no rompe la racha ni cuenta como hecho | El skip existe para no penalizar |
+| Datos | `%APPDATA%\panel\habitos.json` **y sincronizado con Nothing Agenda** (actualizado 2026-12-16) | Pedido por el usuario; mismo transporte que tareas y notas |
+| Historial | Se guarda todo; la UI muestra 7 días y la racha | Coste mínimo y deja abierta una vista futura |
+| Aviso | Ninguno por ahora | Alcance acotado |
+| Edición | Formulario en la pestaña: nombre, periodicidad, archivar y borrar | Archivar conserva el historial; borrar pide confirmación |
+
+## Valores por defecto (no preguntados)
+- «Cada N días» cuenta desde la fecha de creación del hábito (ancla guardada).
+- Cambiar la periodicidad no reescribe el historial: se guarda el registro de días y se evalúa «toca» con la periodicidad actual desde hoy.
+- Clic derecho sobre un día pasado: no hace nada.
+
+## Riesgos y puntos abiertos
+- Con la ventana hoy+6 no se pueden corregir olvidos de ayer; si molesta, añadir flecha o ventana con pasado.
+- Cambio de periodicidad con historial: puede cambiar la racha calculada hacia atrás.
+- La pestaña nueva toca `panel.html`, `panel.js`, `panel.css` y `main.js`, así que hay que pasar `npm run humo`.
+- Si se crea un `.js` nuevo en la raíz, hay que añadirlo a `app.json` o el instalador no lo lleva.
+
+## Siguientes pasos
+1. Leer `docs/estructura.md`, `docs/pruebas.md` y `docs/datos.md`.
+2. Módulo puro `habitos.js` (toca el día, estado de 7 días, alternar completado y skip, racha) con `tests/test_habitos.js` escrito primero.
+3. Persistencia en `main.js` (fichero propio en `%APPDATA%\panel`, sin tocar los datos reales en pruebas) y paso por el preload.
+4. Pestaña en `panel.html`/`panel.js`/`panel.css`: rejilla de 7 días, clic izquierdo y derecho, formulario de hábito. Estilo en un paso aparte de la lógica.
+5. Ampliar el humo con la pestaña nueva; `npm test` y `npm run humo`.
+6. Actualizar `docs/` y `flujograma.md`; reinstalar la app.
+
+## Ampliación: sincronización con Nothing Agenda (pedida el 2026-12-16)
+- Mismo mecanismo que tareas y notas (`sync_movil.js`, fichero `nothing-<equipo>.json`, gana el `mod` más reciente por id, cada equipo escribe solo el suyo). Sigue siendo formato v1 con campos opcionales nuevos, así una app antigua los ignora.
+- Campos nuevos: `habitos:[{id,nombre,periodo,creada,mod,archivado?}]`, `habitos_borradas:[{id,mod}]`, `habitos_marcas:[{id,h,d,e,mod}]` y `habitos_marcas_borradas:[{id,mod}]`. Una marca es `e` = `ok` | `skip` para el hábito `h` el día `d` (`AAAA-MM-DD`); su `id` es `h|d` (≤64 caracteres), así encaja en el mismo `registrar`/`fusionar` que tareas y notas: quitar una marca es un borrado con `mod`.
+- `periodo`: `{tipo:'diaria'}` | `{tipo:'semana', dias:[0..6]}` (0 = lunes) | `{tipo:'cada', n:N}` con ancla en `creada`.
+- Ampliar `docs/datos.md` con este formato (y `docs/flujograma.md` si cambia quién lee o escribe qué) y probar en `tests/` la fusión: dos equipos, marcas en conflicto, borrado, archivado.
+- Punto abierto: la app móvil Nothing Agenda debe leer/escribir estos campos; ese cambio queda fuera de este repo y hay que decirlo al terminar (no se puede probar aquí contra el móvil real).
+- Con `--humo` no se sincroniza (regla existente).
