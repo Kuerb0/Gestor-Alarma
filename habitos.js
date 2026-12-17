@@ -29,9 +29,9 @@ function toca(h, dia) {
 
 const marcaDe = (marcas, h, d) => (marcas || []).find(x => x && x.h === h.id && x.d === d);
 
-function siete(h, marcas, hoy) {
+function siete(h, marcas, hoy, desde = hoy) { // `desde` = primer día de la ventana (por defecto hoy); el estado se calcula igual para pasado y futuro
   return Array.from({ length: 7 }, (_, i) => {
-    const dia = suma(hoy, i), mk = marcaDe(marcas, h, dia);
+    const dia = suma(desde, i), mk = marcaDe(marcas, h, dia);
     return { dia, estado: mk && (mk.e === 'ok' || mk.e === 'skip') ? mk.e : toca(h, dia) ? 'pendiente' : 'notoca' };
   });
 }
@@ -90,6 +90,6 @@ function limpiaMarca(x) {
   return { id: idMarca(x.h, x.d), h: x.h, d: x.d, e: x.e, ...modOk(x) };
 }
 
-const API = { toca, siete, alternar, racha, limpiaHabito, limpiaMarca, idMarca };
+const API = { sumaDias: suma, toca, siete, alternar, racha, limpiaHabito, limpiaMarca, idMarca };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Habitos = API;
 })(typeof window !== 'undefined' ? window : globalThis);

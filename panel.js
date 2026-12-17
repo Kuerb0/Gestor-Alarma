@@ -623,6 +623,7 @@ $('nt-lista').addEventListener('dragend', () => { ntArrastre = null; document.qu
 // ---- sistema
 const pintaSistema = () => { morph($('sistema'), htmlSistema(sis, bateria)); pintaWidgets(); };
 // ---- pestaña Widgets: galería con vista previa en vivo; la estructura se crea una vez y solo se refrescan las vistas y los «en el escritorio»
+let habitosW = null; const hoyW = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }; // hábitos para la vista previa de la galería
 let wCfgs = []; // [{ tipo, cfg }] de cada widget abierto
 setInterval(() => { const g = $('widgets-g'); if (g && !$('p-widgets').hidden) g.querySelectorAll('.wa-lista').forEach(l => VistasAg.ticAlarmasEv(l, correo, { n: 5 }, new Date())); }, 1000); // las cuentas atrás de la vista previa de Alarmas avanzan
 let etiqAg = null; // etiquetas «importantes» (pestaña Alarmas) para las vistas de la agenda
@@ -630,6 +631,7 @@ window.alarmas.syncEstado().then(s => { etiqAg = s.etiquetas; pintaWidgets(); })
 const wN = v => wCfgs.filter(w => w.tipo === v.tipo && Object.keys(v.cfg).every(k => w.cfg[k] === v.cfg[k])).length; // cuántos widgets de esta variante hay en el escritorio
 function pintaWidgets() {
   const g = $('widgets-g'); if (!g || $('p-widgets').hidden) return;
+  if (!habitosW) { habitosW = { habitos: [], marcas: [] }; api.habitosLeer().then(d => { habitosW = d; pintaWidgets(); }).catch(() => {}); }
   if (!tareas) { tareas = []; api.tareasLeer().then(l => { tareas = l; pintaWidgets(); }).catch(() => {}); }
   if (!notas && !notasPidiendo) { notasPidiendo = true; notasCargar().finally(() => { notasPidiendo = false; pintaWidgets(); }); }
   if (!g.children.length) g.innerHTML = WVARIANTES.map((v, i) => `<button class="wg" data-i="${i}" aria-pressed="false"><div class="wg-v"></div><span class="wg-n">${esc(v.nombre)}</span><small></small></button>`).join('');
@@ -638,7 +640,7 @@ function pintaWidgets() {
     const v = WVARIANTES[i], ancho = WANCHO[v.tipo][v.cfg.tam] * (v.cfg.que === 'siguiente2' ? 2 : 1), el = b.firstElementChild, n = wN(v), cfg = { ...v.cfg, uid: 'v' + i };
     const abierto = wCfgs.find(w => w.tipo === v.tipo && Object.keys(v.cfg).every(k => w.cfg[k] === v.cfg[k])); el.dataset.tema = abierto && abierto.tema || 'claroscuro'; // vista previa con el tema del widget si está abierto; si no, claroscuro (se lee sobre cualquier fondo)
     el.style.setProperty('width', ancho + 'px'); el.style.setProperty('zoom', Math.min(1, dispo / ancho));
-    morph(el, v.tipo === 'alarmas' ? VistasAg.htmlAlarmasEv(correo, cfg, new Date()) : v.tipo === 'mini' ? VistasAg.htmlMini(v.cfg.que, { correo, meteo, ciudad: ciudadSel, tareas, etiquetas: etiqAg, leido: correo && correo.leido }, new Date()) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tareas' ? htmlTareas(tareas, cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>');
+    morph(el, v.tipo === 'alarmas' ? VistasAg.htmlAlarmasEv(correo, cfg, new Date()) : v.tipo === 'mini' ? VistasAg.htmlMini(v.cfg.que, { correo, meteo, ciudad: ciudadSel, tareas, etiquetas: etiqAg, leido: correo && correo.leido }, new Date()) : v.tipo === 'agenda' ? VistasAg.htmlAgendaModo(correo, cfg, etiqAg, new Date()) : v.tipo === 'notas' ? htmlNotas(notas, cfg) : v.tipo === 'tareas' ? htmlTareas(tareas, cfg) : v.tipo === 'habitos' ? htmlHabitos(habitosW, hoyW(), cfg) : v.tipo === 'tiempo' ? htmlCiudades(meteo, ciudadSel, 0, meteoT, false, cfg).html : sis || bateria ? htmlSistema(sis, bateria, cfg) : '<div class="vacio">Cargando…</div>');
     colorea(el); b.setAttribute('aria-pressed', n > 0); b.lastElementChild.textContent = n ? (n > 1 ? n + ' en el escritorio' : 'En el escritorio') + ' · pulsa para añadir otro' : 'Pulsa para añadirlo al escritorio';
   });
 }
@@ -650,6 +652,7 @@ if (navigator.getBattery) navigator.getBattery().then(b => { bateria = b; b.onle
 api.on('correo', r => { if (!r || !r.ok || r.obsoleto || (r.dias || 7) > agN) { agCarga = false; clearTimeout(agTimer); } pintaCorreo(r); pintaInicio(); });
 api.on('notas', l => { notas = l; if (notaEdit === null) pintaNotas(); pintaWidgets(); }); // cambios desde el widget de Notas
 api.on('tareas', l => { tareas = l; pintaWidgets(); });
+api.on('habitos', d => { if (d) { habitosW = d; pintaWidgets(); } });
 api.on('meteo', r => { meteo = r; meteoT = Date.now(); pintaMeteo(); pintaInicio(); });
 api.on('pestana', n => ir(n));
 api.on('nuevo-evento', () => { ir('agenda'); evAbrir(); }); // Alt+C

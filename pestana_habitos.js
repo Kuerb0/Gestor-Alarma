@@ -4,30 +4,18 @@
   const $ = id => document.getElementById(id), api = window.api, H = window.Habitos;
   if (!api || !H || !$('hb-lista')) return;
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }, esc = s => String(s).replace(/[&<>"]/g, c => ESC[c]);
-  const LETRA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  const SEM = [[0, 'L'], [1, 'M'], [2, 'X'], [3, 'J'], [4, 'V'], [5, 'S'], [6, 'D']]; // 0 = lunes, como en habitos.js
-  const ESTADO = { ok: 'completado', skip: 'saltado', pendiente: 'pendiente', notoca: 'no toca' };
-  const SVG_LAPIZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>';
+  const SEM = HB_SEM;
   let datos = null, hoy = '', editId = null, verArch = false, borrando = null, tBorrar = 0, tMsg = 0;
-
-  const dia = d => { const f = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12)); return { l: LETRA[f.getUTCDay()], largo: LARGO[f.getUTCDay()], n: +d.slice(8, 10) }; };
-  const periodoTxt = p => p.tipo === 'diaria' ? 'cada día' : p.tipo === 'cada' ? 'cada ' + p.n + ' días' : SEM.filter(([i]) => p.dias.includes(i)).map(x => x[1]).join(' ');
 
   function html() {
     const activos = datos.habitos.filter(h => !h.archivado), arch = datos.habitos.filter(h => h.archivado);
     let s = activos.length ? '' : '<div class="vacio">Aún no hay hábitos. Crea el primero con «+ Nuevo hábito».</div>';
     for (const h of activos) {
-      const r = H.racha(h, datos.marcas, hoy);
-      s += `<div class="hb-fila tarjeta" data-h="${esc(h.id)}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(periodoTxt(h.periodo))})">${esc(h.nombre)}</span><span class="hb-racha">${r ? 'Racha ' + r : ''}</span><button class="hb-ed" data-h="${esc(h.id)}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${SVG_LAPIZ}</button></div><div class="hb-dias">`;
-      for (const x of H.siete(h, datos.marcas, hoy)) {
-        const d = dia(x.dia), esHoy = x.dia === hoy;
-        s += `<button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${esc(h.id)}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}"><small>${d.l}</small><b>${d.n}</b></button>`;
-      }
-      s += '</div></div>';
+      s += htmlHabitoFila(h, datos.marcas, hoy, { editar: true, tarjeta: true }); // el constructor de la fila es el mismo que usa el widget (graficos.js)
     }
     if (arch.length) {
       s += `<button class="btn-sec hb-verarch" aria-expanded="${verArch}">Archivados (${arch.length}) ${verArch ? '▴' : '▾'}</button>`;
-      if (verArch) for (const h of arch) s += `<div class="hb-arch"><span class="hb-nom">${esc(h.nombre)}</span><button class="hb-ed" data-h="${esc(h.id)}" aria-label="Editar hábito archivado: ${esc(h.nombre)}" title="Editar">${SVG_LAPIZ}</button></div>`;
+      if (verArch) for (const h of arch) s += `<div class="hb-arch"><span class="hb-nom">${esc(h.nombre)}</span><button class="hb-ed" data-h="${esc(h.id)}" aria-label="Editar hábito archivado: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button></div>`;
     }
     return s;
   }

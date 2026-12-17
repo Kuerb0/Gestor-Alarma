@@ -138,7 +138,7 @@ function detalles(hs, o = {}) {
   return s ? `<div class="det">${s}</div>` : '';
 }
 // Galería de widgets (pestaña «Widgets»): cada variante = un tipo + su configuración completa. WANCHO = ancho real de la ventana (como en main.js).
-const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
+const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, habitos: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
 const WVARIANTES = [
   { tipo: 'tiempo', nombre: 'Tiempo · Gráfico', cfg: { tam: 'p', ciu: false, graf: true, ico: false, lluvia: false, tmp: true, res: false, det: false, dias: false, ndias: 5 } },
   { tipo: 'tiempo', nombre: 'Tiempo · Ahora y próximos días', cfg: { tam: 'p', ciu: false, graf: false, ico: true, lluvia: true, tmp: true, res: true, det: false, dias: true, ndias: 3 } },
@@ -167,6 +167,8 @@ const WVARIANTES = [
   { tipo: 'notas', nombre: 'Notas · Con añadir', cfg: { tam: 'm', fecha: false, nueva: true } },
   { tipo: 'tareas', nombre: 'Tareas · Lista', cfg: { tam: 'm', hechas: true, nueva: false } },
   { tipo: 'tareas', nombre: 'Tareas · Con añadir', cfg: { tam: 'm', hechas: false, nueva: true } },
+  { tipo: 'habitos', nombre: 'Hábitos · Normal', cfg: { tam: 'm', racha: true } },
+  { tipo: 'habitos', nombre: 'Hábitos · Compacto', cfg: { tam: 'p', racha: false } },
   { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
   { tipo: 'alarmas', nombre: 'Alarmas · Solo Atención', cfg: { tam: 'm', n: 5, solo: 'atencion' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
@@ -327,6 +329,34 @@ function htmlTareas(lista, o = {}) {
   const nueva = o.nueva !== false && !o.uid ? '<input id="wt-texto" class="campo" maxlength="200" aria-label="Nueva tarea" placeholder="Nueva tarea…" autocomplete="off">' : '';
   const cuerpo = !lista ? ESQ : !filas.length ? '<div class="vacio">Sin tareas</div>' : filas.map(fila).join('');
   return cab + nueva + `<div class="wt-lista wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
+}
+
+// Hábitos (pestaña, widget y galería). Una fila por hábito: nombre, «Racha n» y 7 círculos (hoy + 6 días) con el estado de habitos.js (global `Habitos`).
+// Estados: ok = lleno, skip = grisáceo con raya, pendiente = contorno, notoca = guion; hoy resaltado. Colores solo por clases (CSP). `datos` = { habitos, marcas } (null = sin cargar).
+const HB_LETRA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], HB_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const HB_SEM = [[0, 'L'], [1, 'M'], [2, 'X'], [3, 'J'], [4, 'V'], [5, 'S'], [6, 'D']]; // 0 = lunes, como en habitos.js
+const HB_ESTADO = { ok: 'completado', skip: 'saltado', pendiente: 'pendiente', notoca: 'no toca' };
+const HB_LAPIZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>';
+const hbDia = d => { const f = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12)); return { l: HB_LETRA[f.getUTCDay()], largo: HB_LARGO[f.getUTCDay()], n: +d.slice(8, 10) }; };
+const hbPeriodoTxt = p => p.tipo === 'diaria' ? 'cada día' : p.tipo === 'cada' ? 'cada ' + p.n + ' días' : HB_SEM.filter(([i]) => p.dias.includes(i)).map(x => x[1]).join(' ');
+function htmlHabitoFila(h, marcas, hoy, o = {}) { // o.editar = botón de editar (pestaña); o.tarjeta = fondo de tarjeta (pestaña); o.racha = false oculta la racha
+  const r = o.racha === false ? 0 : Habitos.racha(h, marcas, hoy), id = esc(h.id);
+  let s = `<div class="hb-fila${o.tarjeta ? ' tarjeta' : ''}" data-h="${id}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${o.racha === false ? '' : `<span class="hb-racha">${r ? 'Racha ' + r : ''}</span>`}${o.editar ? `<button class="hb-ed" data-h="${id}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button>` : ''}</div><div class="hb-dias">`;
+  for (const x of Habitos.siete(h, marcas, hoy, o.desde || hoy)) {
+    const d = hbDia(x.dia), esHoy = x.dia === hoy;
+    s += `<button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}"><small>${d.l}</small><b>${d.n}</b></button>`;
+  }
+  return s + '</div></div>';
+}
+function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que tocan» + filas de los no archivados; o.msg = motivo de rechazo del último clic
+  const act = datos ? datos.habitos.filter(h => !h.archivado) : [];
+  const hoyE = act.map(h => Habitos.siete(h, datos.marcas, hoy)[0].estado);
+  const sem = Math.round(((o.desde ? Date.parse(o.desde) : Date.parse(hoy)) - Date.parse(hoy)) / 864e5 / 7); // semanas respecto a hoy (0 = ahora)
+  const nav = `<span class="hb-nav"><button class="hb-fl" data-sem="-1" aria-label="Semana anterior" title="Semana anterior">‹</button>${sem ? `<button class="hb-fl hb-hoyb" data-sem="0" title="Volver a hoy">hoy</button>` : ''}<button class="hb-fl" data-sem="1" aria-label="Semana siguiente" title="Semana siguiente">›</button></span>`;
+  const cab = `<div class="wt-cab hb-cabw"><span class="wt-n puntos">${hoyE.filter(e => e === 'ok').length}/${hoyE.filter(e => e !== 'notoca').length}</span><span class="wt-l">HÁBITOS</span>${nav}</div>`;
+  const aviso = o.msg ? `<div class="hb-aviso" role="status">${esc(o.msg)}</div>` : '';
+  const cuerpo = !datos ? ESQ : !act.length ? '<div class="vacio">Sin hábitos · créalos en la pestaña Hábitos</div>' : act.map(h => htmlHabitoFila(h, datos.marcas, hoy, { racha: o.racha, desde: o.desde })).join('');
+  return cab + aviso + `<div class="wt-lista hb-lw wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 
 // Motor de alarmas para el panel (pestaña Inicio): `lista` = alarmas del motor, `ahora` en ms. El widget Alarmas ya no usa esto: pinta eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js).

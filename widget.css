@@ -83,8 +83,8 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w.fijo #w-c { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 #w.fijo #w-c::-webkit-scrollbar { display: none; }
 /* Notas y Tareas con alto a mano: cabecera y campo «Añadir» quietos y solo la lista se desplaza (sin tope de alto propio ni doble scroll) */
-#w.fijo.t-notas #w-c, #w.fijo.t-tareas #w-c { display: flex; flex-direction: column; overflow: hidden; }
-#w.fijo.t-notas #w-c > :not(.wn-lista), #w.fijo.t-tareas #w-c > :not(.wt-lista) { flex: none; }
+#w.fijo.t-notas #w-c, #w.fijo.t-tareas #w-c, #w.fijo.t-habitos #w-c { display: flex; flex-direction: column; overflow: hidden; }
+#w.fijo.t-notas #w-c > :not(.wn-lista), #w.fijo.t-tareas #w-c > :not(.wt-lista), #w.fijo.t-habitos #w-c > :not(.wt-lista) { flex: none; }
 #w.fijo .wn-lista, #w.fijo .wt-lista { flex: 1; min-height: 0; max-height: none; scrollbar-width: none; }
 #w.fijo .wn-lista::-webkit-scrollbar, #w.fijo .wt-lista::-webkit-scrollbar { display: none; }
 #wn-texto { border: 1px solid var(--b1, rgba(128,128,128,.45)); background: var(--campo-n, rgba(128,128,128,.10)); border-radius: 12px; padding: 6px 9px; } /* el cuadro de nota nueva se ve en todos los estilos (en consumo el fondo es transparente) */
@@ -207,3 +207,16 @@ body { padding: 10px; height: auto; overflow: hidden; }
 /* fase 4: el texto de la derecha de «Ahora» se parte en vez de salirse del widget */
 #w .ahora .x { min-width: 0; overflow-wrap: anywhere; }
 #w[data-estilo] .ahora .x { letter-spacing: .4px; overflow-wrap: break-word; hyphens: auto; }
+
+/* Hábitos: filas con 7 círculos que se reparten el ancho (en la pestaña miden 38 px fijos) */
+.t-habitos .hb-fila { margin-bottom: 10px; gap: 6px; }
+.t-habitos .hb-dias { gap: 3px; }
+.t-habitos .hb-d { flex: 1 1 0; min-width: 0; width: auto; max-width: 38px; height: auto; aspect-ratio: 1; }
+.t-habitos .hb-skip::after { left: 22%; right: 22%; }
+.t-habitos .hb-racha { text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+.t-habitos .hb-aviso { margin-bottom: 6px; font-size: 11px; color: var(--acento); }
+#w.fijo.t-habitos .hb-lw { flex: 0 1 auto; }
+.t-habitos .hb-nav { display: flex; gap: 2px; align-items: center; }
+.t-habitos .hb-fl { background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; padding: 0 6px; cursor: pointer; border-radius: 6px; }
+.t-habitos .hb-fl:hover { color: var(--texto, inherit); background: rgba(128,128,128,.2); }
+.t-habitos .hb-hoyb { font-size: 11px; color: var(--acento); }

@@ -301,8 +301,8 @@ app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia &&
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
-const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
 const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
@@ -401,7 +401,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   widgets.set(id, w);
   cargarWidget(w, id);
   if (!HUMO && temaDe(id) === 'auto' && (temaComun || TEMAS.includes(gw(id).temaMedido))) temaEf.set(id, temaComun || gw(id).temaMedido); // abrir ya con el último tema medido
-  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
+  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
   const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); if (!w.isDestroyed() && !completa && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
@@ -1105,9 +1105,9 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 43 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 45 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
-  { // auditoría: cada una de las 43 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
+  { // auditoría: cada una de las 45 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
     const vs = JSON.parse(await js(win, `JSON.stringify(WVARIANTES)`)); const cortes = [];
     for (const v of vs) {
       const id = nuevoWidget(v.tipo, v.cfg); await esp(1100); const w = widgets.get(id); if (!w || w.isDestroyed()) { cortes.push(v.nombre + ': no abre'); continue; }
@@ -1366,6 +1366,33 @@ async function humo() {
       await captura('widget-tareas', wt);
     }
     ponerWidget('tareas', false); await esp(200); }
+  // widget de Hábitos: N filas × 7 círculos; clic en el de hoy = hecho, otra vez lo quita; clic derecho = saltado (mismos IPC habitos:* que la pestaña)
+  ponerWidget('habitos', true, { tam: 'm', racha: true }); await esp(900);
+  { const wh = widgets.get('habitos');
+    if (!wh) fallos.push('widget Hábitos: no se abre');
+    else {
+      const nh = await n(wh, '.hb-fila'), nd = await n(wh, '.hb-fila .hb-d');
+      if (nh !== 3 || nd !== 21) fallos.push('widget Hábitos: ' + nh + ' filas y ' + nd + ' círculos (esperados 3 y 21)');
+      if (await n(wh, 'button.hb-hoy') !== 3) fallos.push('widget Hábitos: hoy no está resaltado en cada fila');
+      if (!(await n(wh, '.hb-ok') > 0 && await n(wh, '.hb-skip') > 0 && await n(wh, '.hb-notoca') > 0 && await n(wh, '.hb-pendiente') > 0)) fallos.push('widget Hábitos: faltan estados (hecho, saltado, no toca o pendiente)');
+      if (!(await js(wh, `document.getElementById('w-c').textContent.includes('Beber agua') && /Racha \\d/i.test(document.querySelector('.hb-racha').textContent)`))) fallos.push('widget Hábitos: falta el nombre o la racha');
+      await captura('widget-habitos', wh);
+      const hoyW = `.hb-fila[data-h="hh-cada"] .hb-d.hb-hoy`, estW = () => js(wh, `(b => b ? b.className.match(/hb-(ok|skip|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyW}'))`);
+      const e0 = await estW(); if (e0 !== 'pendiente') fallos.push('widget Hábitos: hoy empieza ' + e0 + ' (esperado pendiente)');
+      await js(wh, `document.querySelector('${hoyW}').click()`); await esp(500);
+      if (await estW() !== 'ok') fallos.push('widget Hábitos: el clic en hoy no lo marca hecho');
+      await captura('widget-habitos-hecho', wh);
+      await js(wh, `document.querySelector('${hoyW}').click()`); await esp(500);
+      if (await estW() !== 'pendiente') fallos.push('widget Hábitos: repetir el clic no lo quita');
+      await js(wh, `document.querySelector('${hoyW}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`); await esp(500);
+      if (await estW() !== 'skip') fallos.push('widget Hábitos: el clic derecho no salta hoy');
+      if (await js(wh, `document.getElementById('w-cfg').hidden`) !== true) fallos.push('widget Hábitos: el clic derecho sobre un círculo abre los ajustes');
+      await js(wh, `document.querySelector('${hoyW}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`); await esp(400); // deja hoy como estaba
+      await js(wh, `document.querySelector('.hb-fila[data-h="hh-diaria"] .hb-d:last-child').click()`); await esp(500); // un día futuro no se completa: sale el motivo
+      if (!(await js(wh, `!!document.querySelector('.hb-aviso') && document.querySelector('.hb-aviso').textContent.length > 0`))) fallos.push('widget Hábitos: sin motivo al completar un día futuro');
+      if (await n(win, '#hb-lista .hb-fila') !== 3) fallos.push('widget Hábitos: la pestaña ya no tiene sus filas');
+    }
+    ponerWidget('habitos', false); await esp(200); }
   // widgets mini: 'paraguas' y 'semana' pintan su cuadro
   for (const q of ['paraguas', 'semana']) {
     ponerWidget('mini', true, { tam: 'm', que: q }); await esp(900);

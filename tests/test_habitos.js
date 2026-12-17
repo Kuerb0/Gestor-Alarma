@@ -33,6 +33,8 @@ assert.deepStrictEqual(s.map(x => x.estado), ['pendiente', 'notoca', 'pendiente'
 s = H.siete(lmv, [m('h2', '2026-12-16', 'ok'), m('h2', '2026-12-17', 'skip'), m('h2', '2026-12-18', 'skip'), m('h9', '2026-12-21', 'ok')], hoy);
 assert.deepStrictEqual(s.map(x => x.estado), ['ok', 'skip', 'skip', 'notoca', 'notoca', 'pendiente', 'notoca'], 'skip en día que no toca se muestra; marca de otro hábito se ignora');
 assert.strictEqual(H.siete(diaria, [], '2026-12-30')[6].dia, '2027-01-05', 'cruza de año');
+assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-10')[0].dia, '2026-12-10', 'desde otro día (semana pasada)');
+assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-24')[6].dia, '2026-12-30', 'semana futura');
 
 // alternar
 let r = H.alternar([], diaria, hoy, 'ok', hoy, 500);

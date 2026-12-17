@@ -1,10 +1,10 @@
 // Widget del escritorio: la misma gráfica que una pestaña del panel (tipo = tiempo | sistema), en su propia ventana.
 const $ = id => document.getElementById(id);
-const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'alarmas', 'mini'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
-let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
+const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas', 'mini'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
+let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, habitos = null, hbMsg = '', hbT = 0, hbSem = 0, firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('mini', tipo === 'mini'); document.getElementById('w').classList.add('t-' + tipo);
-document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'alarmas');
+document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'habitos' || tipo === 'alarmas');
 // Agenda por horas en horizontal: la primera vez (y al cambiar de día) deja a la vista la línea de «ahora» (o el primer evento); después respeta el desplazamiento del usuario
 let scClave = '';
 function centraAhora() {
@@ -30,9 +30,11 @@ function pintaVista() {
   }
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'tareas') pintaTareasW();
+  else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: hbSem ? Habitos.sumaDias(hoyLocal(), 7 * hbSem) : undefined })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
   else if (tipo === 'alarmas') pintaAlarmasW();
   else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : ESQ);
 }
+const hoyLocal = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let notaEd = null; // id de la nota que se edita en el widget
 function cierraNotaEd(guardar) { const t = $('wn-edit'); if (!t || !notaEd) return; const id = notaEd; notaEd = null; if (guardar && t.value !== t.defaultValue) api.notasEditar(id, t.value); t.id = ''; pintaNotasW(); }
 $('w-c').addEventListener('click', e => { const f = e.target.closest('[data-nota]'); if (!f || e.target.closest('#wn-edit')) return; if (cfg.vista === 'burbujas') return; if (notaEd) cierraNotaEd(true); notaEd = f.dataset.nota; pintaNotasW(); const t = $('wn-edit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
@@ -64,16 +66,16 @@ function pintaAlarmasW() {
 }
 function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola
-const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
+const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'habitos' ? [['racha', 'Racha']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
   ? [['ciu', 'Ciudades'], ['graf', 'Gráfico'], ['ico', 'Iconos'], ['lluvia', 'Lluvia'], ['tmp', 'Temp. cada 3 h'], ['res', 'Resumen'], ['det', 'Detalles'], ['dias', 'Próx. días']]
   : [['cpu', 'CPU'], ['ram', 'RAM'], ['disco', 'Disco'], ['disp', 'Dispositivos'], ['bat', 'Batería']];
-const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
+const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'habitos' ? { Mínimo: { racha: 0 }, Normal: { racha: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
   ? { Mínimo: { ciu: 0, graf: 1, ico: 0, lluvia: 0, tmp: 0, res: 0, det: 0, dias: 0 }, Normal: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 0, dias: 1 }, Completo: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 1, dias: 1 } }
   : { Mínimo: { cpu: 1, ram: 1, disco: 0, disp: 0, bat: 0 }, Normal: { cpu: 1, ram: 1, disco: 1, disp: 0, bat: 1 }, Completo: { cpu: 1, ram: 1, disco: 1, disp: 1, bat: 1 } };
 let cfg = { tam: 'm', que: 'hoy', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
 // ---- controles visuales: letra (zoom fijo), opacidad (solo el fondo, variable --wop) y acento propio (null = el del panel)
 const ACENTOS = [['rojo', '#e5322d', 'Rojo'], ['naranja', '#f08a24', 'Naranja'], ['amarillo', '#f2c230', 'Amarillo'], ['verde', '#2fb36b', 'Verde'], ['azul', '#3b82f6', 'Azul'], ['violeta', '#8b5cf6', 'Violeta'], ['rosa', '#ec4899', 'Rosa'], ['blanco', '#f2f2f2', 'Blanco']]; // = ACENTOS de ajustes_widget.js (una prueba lo vigila)
-const CON_LETRA = ['sistema', 'agenda', 'notas', 'tareas', 'alarmas'].includes(tipo), LETRA_MIN = 70, LETRA_MAX = 200, LETRA_PASO = 5;
+const CON_LETRA = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas'].includes(tipo), LETRA_MIN = 70, LETRA_MAX = 200, LETRA_PASO = 5;
 let acentoPanel = '';
 const letraFija = () => CON_LETRA && Number.isInteger(cfg.letra) && cfg.letra >= LETRA_MIN && cfg.letra <= LETRA_MAX;
 const opacCfg = () => Number.isFinite(cfg.opac) ? Math.max(30, Math.min(100, cfg.opac)) : 85;
@@ -165,7 +167,7 @@ document.querySelectorAll('[data-d]').forEach(g => {
   g.addEventListener('dblclick', () => { $('w').classList.remove('fijo'); api.widgetTam(null); });
 });
 // Escala con el ancho: el contenido (barras, cifras, agenda, filas…) crece o encoge según lo ancha que esté la ventana respecto a su ancho de serie (main.js, WIDGETS.ancho). El Tiempo y el mini ya se escalan solos (viewBox / cqmin).
-const ANCHO_BASE = (() => { const b = { p: 260, m: 320, g: 420 }; return { sistema: b, agenda: b, notas: b, tareas: b, alarmas: b }; })(); // misma base para todos: a igual ancho, igual zoom y mismo tamaño de letra
+const ANCHO_BASE = (() => { const b = { p: 260, m: 320, g: 420 }; return { sistema: b, agenda: b, notas: b, tareas: b, habitos: b, alarmas: b }; })(); // misma base para todos: a igual ancho, igual zoom y mismo tamaño de letra
 function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
   const c = $('w-c'), MIN = .75, MAX = 1.6, // mismo tope para todos: así el texto de unos widgets no se dispara frente al de otros
@@ -263,6 +265,18 @@ api.on('tema', t => { if (t && /^#[0-9a-f]{6}$/i.test(t.acento)) { acentoPanel =
 if (tipo === 'tiempo') { api.on('meteo', r => { meteo = r; meteoT = Date.now(); pinta(); }); setInterval(pinta, 6e4); } // la rayita de ahora avanza sola
 else if (tipo === 'notas') api.on('notas', l => { notas = l; pinta(); });
 else if (tipo === 'tareas') api.on('tareas', l => { tareas = l; pinta(); });
+else if (tipo === 'habitos') { // canal habitos = { habitos, marcas } (como el panel); clic izquierdo = hecho, derecho = saltado, repetir lo quita (lo rechazado lo explica main.js)
+  const pon = d => { if (d) { habitos = { habitos: d.habitos || [], marcas: d.marcas || [] }; pinta(); } };
+  api.on('habitos', pon); api.habitosLeer().then(pon).catch(() => {});
+  const marcar = async (b, e) => {
+    if (!b || !b.dataset.d || b.classList.contains('hb-notoca')) return;
+    const r = await api.habitosMarcar(b.dataset.h, b.dataset.d, e); hbMsg = r && r.ok === false ? r.motivo : ''; clearTimeout(hbT);
+    if (hbMsg) hbT = setTimeout(() => { hbMsg = ''; pinta(); }, 4000); pinta();
+  };
+  $('w-c').addEventListener('click', e => { const f = e.target.closest('.hb-fl'); if (f) { hbSem = f.dataset.sem === '0' ? 0 : hbSem + +f.dataset.sem; pinta(); return; } const b = e.target.closest('.hb-d'); if (b) marcar(b, 'ok'); });
+  $('w-c').addEventListener('contextmenu', e => { const b = e.target.closest('.hb-d'); if (!b) return; e.preventDefault(); e.stopPropagation(); marcar(b, 'skip'); }); // sobre un círculo no abre los ajustes del widget
+  setInterval(pinta, 6e4); window.addEventListener('focus', pinta); // pasada la medianoche «hoy» cambia
+}
 else if (tipo === 'mini') { // recibe agenda, tiempo, tareas y etiquetas «importantes»; cada 15 s se mira si hay que repintar (pinta compara antes de tocar el DOM)
   api.on('correo', r => { correo = r; pinta(); }); api.on('meteo', r => { meteo = r; pinta(); }); api.on('tareas', l => { tareas = l; pinta(); }); api.tareasLeer().then(l => { tareas = l; pinta(); }).catch(() => {});
   window.alarmas.syncEstado().then(x => { etiq = x.etiquetas; pinta(); }); window.alarmas.alSync(x => { etiq = x.etiquetas; pinta(); });

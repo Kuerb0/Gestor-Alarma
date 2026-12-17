@@ -3,7 +3,7 @@
 Léelo antes de tocar `widget.*`, `graficos.js`, `vistas_agenda.js`, `posicion_widgets.js`, `tema_fondo.js` o los widgets en `main.js`. El detalle de uso para personas está en el `README.md` de la raíz.
 
 ## Qué hay
-- Tipos: Tiempo, Sistema, Agenda, Notas, Tareas, Alarmas y Mini (cuadrados con una cifra de puntos). La pestaña «Widgets» es una galería de 43 variantes (`WVARIANTES` en `graficos.js`) con vista previa en vivo; pulsar una la abre con esa configuración y otra vez la quita.
+- Tipos: Tiempo, Sistema, Agenda, Notas, Tareas, Hábitos, Alarmas y Mini (cuadrados con una cifra de puntos). La pestaña «Widgets» es una galería de 45 variantes (`WVARIANTES` en `graficos.js`) con vista previa en vivo; pulsar una la abre con esa configuración y otra vez la quita.
 - Se pueden duplicar (⧉), redimensionar por cualquier borde (doble clic: tamaño automático), mover a otro monitor y quitar (×). Van **siempre por debajo** de todas las ventanas (ver «Orden de ventanas») y se esconden en pantalla completa.
 - Ajustes por widget en `ajustes.widgets.<id>.cfg` (tamaño, detalle, interruptores, estilo, tema), en `%APPDATA%\panel\ajustes.json`.
 - Ctrl+Alt+J los esconde a la vez que los de Consumo y Bancos: se comparte el **estado** en `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json` (`ocultos.js`), no la tecla. Esconder no cierra nada; sacar uno a mano devuelve todos.
@@ -57,3 +57,6 @@ Los widgets y la galería repintan con `morph(el, html)` de `graficos.js`, que s
 - Clic en una nota la edita en el propio widget (`#wn-edit`): Intro guarda, Esc cancela, perder el foco guarda. Va por `notas:editar` → `guardarNotas` → `smRegistrar`, así que `mod` y la regla de sincronización con el móvil son las de siempre.
 - Ctrl+Alt+N (`notasAlFrente`, main.js): los widgets de Notas suben al frente y el primero toma el foco; mientras tanto su título es «Escribiendo · Notas» para que `widgets_fondo.ps1` (solo mueve «Widget ·») no los devuelva al fondo. Al perder el foco vuelven al fondo y recuperan el título.
 - Tablas: viven en el panel (nota abierta), no en el widget; en el fichero son texto Markdown dentro de `texto` (`notas_tablas.js`), así que el móvil y la sincronización no cambian. En el widget se ven como líneas con barras.
+
+## Hábitos
+- Widget `habitos` (`htmlHabitos` y `htmlHabitoFila` en `graficos.js`, compartidas con la pestaña): una fila por hábito no archivado con nombre, «Racha n» (`cfg.racha`) y 7 círculos (hoy + 6). Clic izquierdo = hecho, clic derecho = saltado (no abre los ajustes), repetir lo quita; usa los mismos IPC `habitos:*` y el canal `habitos` que la pestaña, y el motivo de un rechazo sale 4 s en `.hb-aviso`. «Hoy» se recalcula cada 60 s y al recuperar el foco. Flechas ‹ › en la cabecera cambian de semana (`hbSem` en `widget.js`, no se guarda; «hoy» vuelve a la actual): la ventana de 7 días empieza en `Habitos.siete(…, desde)`. Las reglas no cambian: no se completa un día futuro ni se salta uno pasado.
