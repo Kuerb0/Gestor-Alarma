@@ -13,15 +13,17 @@ const PREFIJO = 'nothing-', MAX = 500;
 // Fichero de otro equipo: `nothing-<equipo>.json` con nombre limpio (deja fuera las copias en conflicto de Syncthing/OneDrive, los .tmp y el propio).
 const esAjeno = (n, yo) => /^nothing-[A-Za-z0-9_-]{1,40}\.json$/.test(n) && n !== PREFIJO + yo + '.json';
 
-// Cambios locales: pone `mod` = ahora a lo nuevo o cambiado, conserva el de lo que sigue igual y anota como borrados (con `mod` = ahora) los ids que desaparecen.
+// Cambios locales: pone `mod` = ahora (o, si lo anterior traía uno del futuro por un reloj adelantado, justo por encima: si no, el cambio perdería
+// hasta esa hora; igual que TaskSync.modTras en Widget Movil) a lo nuevo o cambiado, conserva el de lo que sigue igual y anota como borrados (con `mod` = ahora) los ids que desaparecen.
 // antes/despues: listas de elementos con id; `borrados`: [{id,mod}] ya conocidos (un id que reaparece deja de estar borrado).
 function registrar(antes, despues, borrados, ahora = Date.now()) {
   const prev = new Map((antes || []).map(x => [x.id, x])), ids = new Set(despues.map(x => x.id));
-  const lista = despues.map(x => { const p = prev.get(x.id); return { ...x, mod: p && p.mod && same(p, x) ? p.mod : ahora }; });
+  const lista = despues.map(x => { const p = prev.get(x.id); return { ...x, mod: p && p.mod && same(p, x) ? p.mod : tras(p, ahora) }; });
   const b = new Map((borrados || []).filter(x => !ids.has(x.id)).map(x => [x.id, x]));
-  for (const p of prev.values()) if (!ids.has(p.id)) b.set(p.id, { id: p.id, mod: ahora });
+  for (const p of prev.values()) if (!ids.has(p.id)) b.set(p.id, { id: p.id, mod: tras(p, ahora) });
   return { lista, borrados: [...b.values()].slice(-2000) };
 }
+const tras = (p, ahora) => Math.max(ahora, ((p && p.mod) || 0) + 1);
 const same = (a, b) => JSON.stringify({ ...a, mod: 0 }) === JSON.stringify({ ...b, mod: 0 });
 
 // Une la lista local con las de los demás dispositivos. Elementos sin `mod` cuentan como 0 (pierden ante cualquier cambio con fecha).

@@ -101,4 +101,13 @@ assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
   assert.strictEqual(S.sanearRemoto({ v: 1, habitos_marcas: [{ id: largo }], habitos: [{ id: largo }] }).habitos_marcas.length, 1, 'marca con h de 64 caracteres');
   assert.strictEqual(S.sanearRemoto({ v: 1, habitos: [{ id: largo }] }).habitos.length, 0, 'un hábito sigue limitado a 64');
 }
+// reloj adelantado en otro equipo: editar algo con `mod` del futuro lo deja justo por encima, así gana al fusionar
+{
+  const ahora = 1e12, fut = ahora + 30 * 86400000;
+  const r = S.registrar([{ id: 'a', texto: 'x', mod: fut }, { id: 'b', mod: fut }], [{ id: 'a', texto: 'y' }], [], ahora);
+  assert.strictEqual(r.lista[0].mod, fut + 1, 'edición tras mod futuro');
+  assert.strictEqual(r.borrados[0].mod, fut + 1, 'borrado tras mod futuro');
+  assert.strictEqual(S.fusionar(r.lista, r.borrados, [{ items: [{ id: 'a', texto: 'x', mod: fut }, { id: 'b', mod: fut }], borrados: [] }]).lista.map(x => x.texto).join(), 'y');
+  assert.strictEqual(S.registrar([{ id: 'c', texto: 'x', mod: 5 }], [{ id: 'c', texto: 'z' }], [], ahora).lista[0].mod, ahora, 'sin futuro: ahora');
+}
 console.log('test_sync_movil OK');
