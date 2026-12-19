@@ -332,30 +332,46 @@ function htmlTareas(lista, o = {}) {
 }
 
 // Hábitos (pestaña, widget y galería). Una fila por hábito: nombre, «Racha n» y 7 círculos (hoy + 6 días) con el estado de habitos.js (global `Habitos`).
-// Estados: ok = lleno, skip = grisáceo con raya, pendiente = contorno, notoca = guion; hoy resaltado. Colores solo por clases (CSP). `datos` = { habitos, marcas } (null = sin cargar).
+// Estados: ok = verde con ✓, skip = gris oscuro con –, fallo = rojo con ✕ (tocaba y pasó sin marca), pendiente = verde claro, notoca = blanco; hoy resaltado. Colores solo por clases (CSP). `datos` = { habitos, marcas } (null = sin cargar).
 const HB_LETRA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], HB_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const HB_SEM = [[0, 'L'], [1, 'M'], [2, 'X'], [3, 'J'], [4, 'V'], [5, 'S'], [6, 'D']]; // 0 = lunes, como en habitos.js
-const HB_ESTADO = { ok: 'completado', skip: 'saltado', pendiente: 'pendiente', notoca: 'no toca' };
+const HB_ESTADO = { ok: 'completado', skip: 'saltado', fallo: 'no hecho', pendiente: 'pendiente', notoca: 'no toca' };
+const HB_SIMB = { ok: '✓', skip: '–', fallo: '✕' }; // en el cuadrado del widget: el estado no depende solo del color
+const HB_FUEGO = '<svg class="hb-fuego" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.5 2c.4 3-1.2 4.6-2.7 6.3C8.3 10 7 11.6 7 14.2A5.2 5.2 0 0 0 12.2 20c3 0 5.3-2.2 5.3-5.2 0-1.8-.8-3-1.600-4-.2 1.200-.8 2-1.600 2.400.5-3.600-.5-8.200-2-11.200z"/></svg>';
 const HB_LAPIZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>';
 const hbDia = d => { const f = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12)); return { l: HB_LETRA[f.getUTCDay()], largo: HB_LARGO[f.getUTCDay()], n: +d.slice(8, 10) }; };
 const hbPeriodoTxt = p => p.tipo === 'diaria' ? 'cada día' : p.tipo === 'cada' ? 'cada ' + p.n + ' días' : HB_SEM.filter(([i]) => p.dias.includes(i)).map(x => x[1]).join(' ');
 function htmlHabitoFila(h, marcas, hoy, o = {}) { // o.editar = botón de editar (pestaña); o.tarjeta = fondo de tarjeta (pestaña); o.racha = false oculta la racha
   const r = o.racha === false ? 0 : Habitos.racha(h, marcas, hoy), id = esc(h.id);
-  let s = `<div class="hb-fila${o.tarjeta ? ' tarjeta' : ''}" data-h="${id}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${o.racha === false ? '' : `<span class="hb-racha">${r ? 'Racha ' + r : ''}</span>`}${o.editar ? `<button class="hb-ed" data-h="${id}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button>` : ''}</div><div class="hb-dias">`;
+  let s = `<div class="hb-fila${o.tarjeta ? ' tarjeta' : ''}" data-h="${id}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${o.racha === false ? '' : `<span class="hb-racha"${r ? ` title="Racha ${r}" aria-label="Racha ${r}"` : ''}>${r ? HB_FUEGO + '<b>' + r + '</b>' : ''}</span>`}${o.editar ? `<button class="hb-ed" data-h="${id}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button>` : ''}</div><div class="hb-dias">`;
   for (const x of Habitos.siete(h, marcas, hoy, o.desde || hoy)) {
     const d = hbDia(x.dia), esHoy = x.dia === hoy;
     s += `<button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}"><small>${d.l}</small><b>${d.n}</b></button>`;
   }
   return s + '</div></div>';
 }
-function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que tocan» + filas de los no archivados; o.msg = motivo de rechazo del último clic
-  const act = datos ? datos.habitos.filter(h => !h.archivado) : [];
+function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que tocan» + tabla (hábitos a la izquierda, fechas arriba, un cuadrado por día); o.msg = motivo de rechazo del último clic; o.desde = primer día (por defecto ayer)
+  const HB_N = 9; // ayer + hoy + 7
+  const act = datos ? datos.habitos.filter(h => !h.archivado) : [], desde = o.desde || Habitos.sumaDias(hoy, -1);
   const hoyE = act.map(h => Habitos.siete(h, datos.marcas, hoy)[0].estado);
-  const sem = Math.round(((o.desde ? Date.parse(o.desde) : Date.parse(hoy)) - Date.parse(hoy)) / 864e5 / 7); // semanas respecto a hoy (0 = ahora)
+  const sem = Math.round((Date.parse(desde) - Date.parse(hoy)) / 864e5 / 7); // semanas respecto a hoy (0 = ahora; desde = ayer redondea a 0)
   const nav = `<span class="hb-nav"><button class="hb-fl" data-sem="-1" aria-label="Semana anterior" title="Semana anterior">‹</button>${sem ? `<button class="hb-fl hb-hoyb" data-sem="0" title="Volver a hoy">hoy</button>` : ''}<button class="hb-fl" data-sem="1" aria-label="Semana siguiente" title="Semana siguiente">›</button></span>`;
   const cab = `<div class="wt-cab hb-cabw"><span class="wt-n puntos">${hoyE.filter(e => e === 'ok').length}/${hoyE.filter(e => e !== 'notoca').length}</span><span class="wt-l">HÁBITOS</span>${nav}</div>`;
   const aviso = o.msg ? `<div class="hb-aviso" role="status">${esc(o.msg)}</div>` : '';
-  const cuerpo = !datos ? ESQ : !act.length ? '<div class="vacio">Sin hábitos · créalos en la pestaña Hábitos</div>' : act.map(h => htmlHabitoFila(h, datos.marcas, hoy, { racha: o.racha, desde: o.desde })).join('');
+  let cuerpo = !datos ? ESQ : !act.length ? '<div class="vacio">Sin hábitos · créalos en la pestaña Hábitos</div>' : '';
+  if (act.length) {
+    const dias = Habitos.siete(act[0], datos.marcas, hoy, desde, HB_N).map(x => x.dia);
+    cuerpo = '<table class="hb-tb"><thead><tr><th class="hb-nm"></th>' + dias.map(d => { const x = hbDia(d); return `<th class="${d === hoy ? 'hb-th-hoy' : ''}"><small>${x.l}</small> ${x.n}</th>`; }).join('') + '</tr></thead><tbody>' +
+      act.map(h => {
+        const r = o.racha === false ? 0 : Habitos.racha(h, datos.marcas, hoy), id = esc(h.id);
+        let t = `<tr class="hb-tr" data-h="${id}"><td class="hb-nm"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${r ? `<span class="hb-racha" title="Racha ${r}" aria-label="Racha ${r}">${HB_FUEGO}<b>${r}</b></span>` : ''}</td>`;
+        for (const x of Habitos.siete(h, datos.marcas, hoy, desde, HB_N)) {
+          const d = hbDia(x.dia), esHoy = x.dia === hoy;
+          t += `<td><button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}">${HB_SIMB[x.estado] || ''}</button></td>`;
+        }
+        return t + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
   return cab + aviso + `<div class="wt-lista hb-lw wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 

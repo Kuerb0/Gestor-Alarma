@@ -30,7 +30,7 @@ function pintaVista() {
   }
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'tareas') pintaTareasW();
-  else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: hbSem ? Habitos.sumaDias(hoyLocal(), 7 * hbSem) : undefined })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
+  else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: hbSem ? Habitos.sumaDias(hoyLocal(), 7 * hbSem - 1) : undefined })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
   else if (tipo === 'alarmas') pintaAlarmasW();
   else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : ESQ);
 }

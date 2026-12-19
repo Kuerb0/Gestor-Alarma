@@ -1,4 +1,4 @@
-// Widget Hábitos: htmlHabitos / htmlHabitoFila (graficos.js, compartidos con la pestaña) y el cableado en main.js, widget.js y panel.js.
+// Widget Hábitos: htmlHabitos (tabla del widget) / htmlHabitoFila (filas de la pestaña) en graficos.js y el cableado en main.js, widget.js y panel.js.
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ctx = {}; vm.createContext(ctx);
@@ -12,10 +12,12 @@ const hab = [
 ];
 const marcas = [{ id: 'a|2026-12-15', h: 'a', d: '2026-12-15', e: 'ok', mod: 1 }, { id: 'a|2026-12-14', h: 'a', d: '2026-12-14', e: 'ok', mod: 1 }, { id: 'a|2026-12-18', h: 'a', d: '2026-12-18', e: 'skip', mod: 1 }];
 
-test('una fila por hábito no archivado con 7 círculos y hoy resaltado', () => {
+test('una fila por hábito no archivado con 9 cuadrados (ayer + hoy + 7) y hoy resaltado', () => {
   const h = htmlHabitos({ habitos: hab, marcas }, HOY, {});
-  assert.strictEqual(cuenta(h, /class="hb-fila/g), 2);
-  assert.strictEqual(cuenta(h, /<button class="hb-d /g), 14);
+  assert.strictEqual(cuenta(h, /<tr class="hb-tr"/g), 2);
+  assert.strictEqual(cuenta(h, /<th class=/g), 10, 'fechas arriba (9 días + la esquina)'); assert.strictEqual(cuenta(h, /hb-th-hoy/g), 1);
+  assert.strictEqual(cuenta(h, /<button class="hb-d /g), 18);
+  assert.ok(h.indexOf('data-d="2026-12-15"') < h.indexOf('data-d="2026-12-16"') && h.includes('data-d="2026-12-23"') && !h.includes('data-d="2026-12-24"'), 'empieza en ayer y acaba en hoy + 7');
   assert.strictEqual(cuenta(h, /hb-hoy/g), 2);
   assert.ok(!h.includes('Archivado'));
   assert.ok(h.includes('Beber &lt;agua&gt;'), 'el nombre se escapa');
@@ -28,9 +30,18 @@ test('estados: hecho, saltado, pendiente y no toca (como en la pestaña)', () =>
   assert.ok(g.includes('hb-notoca') && g.includes('hb-pendiente'));
   assert.ok(f.includes('aria-pressed="false"') && f.includes('Miércoles 16 (hoy): pendiente'));
 });
+test('colores: fallo (rojo) en días pasados sin marca, con símbolo; hecho y saltado también', () => {
+  const h = htmlHabitos({ habitos: hab, marcas }, '2026-12-17', {}); // ayer (16) sin marca en «a» = fallo; «b» (L X V) el 16 tocaba
+  assert.strictEqual(cuenta(h, /hb-fallo/g), 2);
+  assert.ok(h.includes('Miércoles 16: no hecho'));
+  assert.ok(/hb-fallo[^>]*>✕</.test(h) && /hb-skip[^>]*>–</.test(h));
+  const ok = htmlHabitos({ habitos: hab, marcas }, HOY, {}); // ayer (15) hecho
+  assert.ok(/hb-ok[^>]*>✓</.test(ok) && !ok.includes('hb-fallo'));
+  assert.ok(htmlHabitoFila(hab[0], marcas, '2026-12-17', { desde: '2026-12-16' }).includes('hb-fallo'), 'la pestaña también lo pinta');
+});
 test('racha: «Racha n» si hay y se puede ocultar; hoy pendiente no la rompe', () => {
   assert.strictEqual(H.racha(hab[0], marcas, HOY), 2);
-  assert.ok(htmlHabitos({ habitos: hab, marcas }, HOY, {}).includes('Racha 2'));
+  assert.ok(htmlHabitos({ habitos: hab, marcas }, HOY, {}).includes('aria-label="Racha 2"') && htmlHabitos({ habitos: hab, marcas }, HOY, {}).includes('hb-fuego'));
   const sin = htmlHabitos({ habitos: hab, marcas }, HOY, { racha: false });
   assert.ok(!sin.includes('hb-racha') && !sin.includes('Racha'));
 });

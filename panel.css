@@ -462,7 +462,7 @@ select.campo option { background: #111; color: #fff; }
 .nt-tb { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .nt-tb .btn-sec { padding: 3px 8px; font-size: 11px; }
 
-/* ---- pestaña Hábitos: una fila por hábito con 7 círculos (hoy + 6); hecho = acento, pendiente = borde, saltado = gris con guion, no toca = punto tenue */
+/* ---- pestaña Hábitos: una fila por hábito con 7 círculos (hoy + 6); colores por estado abajo (como el widget), saltado lleva además una raya */
 #p-habitos .hb-msg { display: block; min-height: 16px; margin: 0 0 4px; color: var(--ac-t); text-align: left; }
 #hb-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 #hb-form label { display: flex; flex-direction: column; gap: 4px; color: var(--sec); font-size: 11px; }
@@ -475,15 +475,19 @@ select.campo option { background: #111; color: #fff; }
 .hb-ed { width: 24px; height: 24px; border-radius: 8px; font-size: 12px; flex: none; }
 .hb-dias { display: flex; justify-content: space-between; gap: 2px; }
 .hb-d { width: 38px; height: 38px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 1.5px solid var(--b1); color: var(--txt); position: relative; flex: none; }
-.hb-d small { font-size: 9px; color: var(--sec); font-weight: 600; }
+.hb-d small { font-size: 9px; color: inherit; opacity: .75; font-weight: 600; }
 .hb-d b { font-size: 12px; font-weight: 600; margin-top: 2px; }
 .hb-d:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-.hb-ok { background: var(--acento); border-color: var(--acento); } .hb-ok small { color: #fff; }
-.hb-skip { background: rgba(150,150,150,.28); border-color: rgba(150,150,150,.4); color: var(--sec); }
-.hb-skip::after { content: ''; position: absolute; left: 11px; right: 11px; top: 50%; height: 1.5px; background: var(--sec); transform: rotate(-20deg); }
-.hb-notoca { border-color: transparent; color: var(--sec); opacity: .35; }
+/* colores fijos por estado, los mismos que el widget: verde claro = toca, verde = hecho, gris oscuro = saltado, blanco = no toca, rojo = no hecho (pasado) */
+.hb-pendiente { background: #b5e8c1; border-color: #b5e8c1; color: #1d2433; }
+.hb-ok { background: #2f9e55; border-color: #2f9e55; color: #fff; }
+.hb-fallo { background: #e5484d; border-color: #e5484d; color: #fff; }
+.hb-skip { background: #4a4f58; border-color: #4a4f58; color: #c4c8cf; }
+.hb-skip::after { content: ''; position: absolute; left: 11px; right: 11px; top: 50%; height: 1.5px; background: #c4c8cf; transform: rotate(-20deg); }
+.hb-notoca { background: #fff; border-color: #fff; color: #1d2433; }
 .hb-notoca b { font-weight: 400; }
 .hb-hoy { box-shadow: 0 0 0 2px var(--tinte), 0 0 0 3.5px var(--txt); }
 .hb-verarch { margin: 4px 0 8px; }
 .hb-arch { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: var(--sec); }
 #hb-form[hidden], #hb-form [hidden], #hb-nuevo[hidden] { display: none; }
+.hb-racha { display: inline-flex; align-items: center; gap: 3px; } .hb-racha .hb-fuego { color: #e8590c; } .hb-racha b { font-weight: 700; }

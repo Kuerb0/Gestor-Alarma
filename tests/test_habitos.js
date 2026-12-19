@@ -35,6 +35,14 @@ assert.deepStrictEqual(s.map(x => x.estado), ['ok', 'skip', 'skip', 'notoca', 'n
 assert.strictEqual(H.siete(diaria, [], '2026-12-30')[6].dia, '2027-01-05', 'cruza de año');
 assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-10')[0].dia, '2026-12-10', 'desde otro día (semana pasada)');
 assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-24')[6].dia, '2026-12-30', 'semana futura');
+// fallo: tocaba, ya pasó y no hay marca (rojo). Antes de crearse no cuenta. Ventana de n días (el widget usa ayer + hoy + 7 = 9)
+s = H.siete(diaria, [m('h1', '2026-12-14', 'ok'), m('h1', '2026-12-13', 'skip')], hoy, '2026-12-13', 9);
+assert.strictEqual(s.length, 9); assert.strictEqual(s[8].dia, '2026-12-21');
+assert.deepStrictEqual(s.map(x => x.estado), ['skip', 'ok', 'fallo', 'pendiente', 'pendiente', 'pendiente', 'pendiente', 'pendiente', 'pendiente'], 'ayer sin marca = fallo; hoy pendiente');
+s = H.siete(lmv, [], hoy, '2026-12-14', 3);
+assert.deepStrictEqual(s.map(x => x.estado), ['fallo', 'notoca', 'pendiente'], 'un día pasado que no toca sigue en blanco');
+assert.deepStrictEqual(H.siete({ ...diaria, creada: '2026-12-16T09:00:00' }, [], hoy, '2026-12-15', 2).map(x => x.estado), ['notoca', 'pendiente'], 'antes de crearse no hay fallo');
+assert.strictEqual(H.siete(diaria, [], hoy, hoy, 0).length, 7, 'n raro = 7');
 
 // alternar
 let r = H.alternar([], diaria, hoy, 'ok', hoy, 500);

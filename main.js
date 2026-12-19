@@ -1029,7 +1029,7 @@ async function humo() {
       if (await q('.hb-fila') !== 3) fallos.push('Hábitos: filas ' + await q('.hb-fila') + ' (esperadas 3)');
       if (await q('.hb-d') !== 21) fallos.push('Hábitos: botones de día ' + await q('.hb-d') + ' (esperados 21)');
       if (!(await q('.hb-skip') > 0)) fallos.push('Hábitos: ningún día saltado'); // la rejilla solo enseña hoy y 6 días más: el primer «hecho» sale al marcar hoy
-      const hoyD = `#hb-lista [data-h="hh-diaria"].hb-hoy`, est = () => js(win, `(b => b ? b.className.match(/hb-(ok|skip|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyD}'))`);
+      const hoyD = `#hb-lista [data-h="hh-diaria"].hb-hoy`, est = () => js(win, `(b => b ? b.className.match(/hb-(ok|skip|fallo|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyD}'))`);
       const der = () => js(win, `document.querySelector('${hoyD}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`);
       const e0 = await est(); if (e0 !== 'pendiente') fallos.push('Hábitos: hoy empieza ' + e0 + ' (esperado pendiente)');
       await der(); await esp(300); if (await est() !== 'skip') fallos.push('Hábitos: clic derecho no salta hoy');
@@ -1371,13 +1371,13 @@ async function humo() {
   { const wh = widgets.get('habitos');
     if (!wh) fallos.push('widget Hábitos: no se abre');
     else {
-      const nh = await n(wh, '.hb-fila'), nd = await n(wh, '.hb-fila .hb-d');
-      if (nh !== 3 || nd !== 21) fallos.push('widget Hábitos: ' + nh + ' filas y ' + nd + ' círculos (esperados 3 y 21)');
+      const nh = await n(wh, '.hb-tr'), nd = await n(wh, '.hb-tr .hb-d');
+      if (nh !== 3 || nd !== 27) fallos.push('widget Hábitos: ' + nh + ' filas y ' + nd + ' cuadrados (esperados 3 y 27: ayer + hoy + 7)');
       if (await n(wh, 'button.hb-hoy') !== 3) fallos.push('widget Hábitos: hoy no está resaltado en cada fila');
       if (!(await n(wh, '.hb-ok') > 0 && await n(wh, '.hb-skip') > 0 && await n(wh, '.hb-notoca') > 0 && await n(wh, '.hb-pendiente') > 0)) fallos.push('widget Hábitos: faltan estados (hecho, saltado, no toca o pendiente)');
-      if (!(await js(wh, `document.getElementById('w-c').textContent.includes('Beber agua') && /Racha \\d/i.test(document.querySelector('.hb-racha').textContent)`))) fallos.push('widget Hábitos: falta el nombre o la racha');
+      if (!(await js(wh, `document.getElementById('w-c').textContent.includes('Beber agua') && /Racha \\d/i.test(document.querySelector('.hb-racha').getAttribute('aria-label'))`))) fallos.push('widget Hábitos: falta el nombre o la racha');
       await captura('widget-habitos', wh);
-      const hoyW = `.hb-fila[data-h="hh-cada"] .hb-d.hb-hoy`, estW = () => js(wh, `(b => b ? b.className.match(/hb-(ok|skip|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyW}'))`);
+      const hoyW = `.hb-tr[data-h="hh-cada"] .hb-d.hb-hoy`, estW = () => js(wh, `(b => b ? b.className.match(/hb-(ok|skip|fallo|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyW}'))`);
       const e0 = await estW(); if (e0 !== 'pendiente') fallos.push('widget Hábitos: hoy empieza ' + e0 + ' (esperado pendiente)');
       await js(wh, `document.querySelector('${hoyW}').click()`); await esp(500);
       if (await estW() !== 'ok') fallos.push('widget Hábitos: el clic en hoy no lo marca hecho');
@@ -1388,7 +1388,7 @@ async function humo() {
       if (await estW() !== 'skip') fallos.push('widget Hábitos: el clic derecho no salta hoy');
       if (await js(wh, `document.getElementById('w-cfg').hidden`) !== true) fallos.push('widget Hábitos: el clic derecho sobre un círculo abre los ajustes');
       await js(wh, `document.querySelector('${hoyW}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`); await esp(400); // deja hoy como estaba
-      await js(wh, `document.querySelector('.hb-fila[data-h="hh-diaria"] .hb-d:last-child').click()`); await esp(500); // un día futuro no se completa: sale el motivo
+      await js(wh, `document.querySelector('.hb-tr[data-h="hh-diaria"] td:last-child .hb-d').click()`); await esp(500); // un día futuro no se completa: sale el motivo
       if (!(await js(wh, `!!document.querySelector('.hb-aviso') && document.querySelector('.hb-aviso').textContent.length > 0`))) fallos.push('widget Hábitos: sin motivo al completar un día futuro');
       if (await n(win, '#hb-lista .hb-fila') !== 3) fallos.push('widget Hábitos: la pestaña ya no tiene sus filas');
     }

@@ -209,14 +209,30 @@ body { padding: 10px; height: auto; overflow: hidden; }
 #w[data-estilo] .ahora .x { letter-spacing: .4px; overflow-wrap: break-word; hyphens: auto; }
 
 /* Hábitos: filas con 7 círculos que se reparten el ancho (en la pestaña miden 38 px fijos) */
-.t-habitos .hb-fila { margin-bottom: 10px; gap: 6px; }
-.t-habitos .hb-dias { gap: 3px; }
-.t-habitos .hb-d { flex: 1 1 0; min-width: 0; width: auto; max-width: 38px; height: auto; aspect-ratio: 1; }
-.t-habitos .hb-skip::after { left: 22%; right: 22%; }
-.t-habitos .hb-racha { text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+/* tabla: hábitos a la izquierda (columna justa, sin hueco), fechas arriba, un cuadrado por día */
+.t-habitos .hb-tb { width: 100%; border-collapse: collapse; table-layout: auto; }
+.t-habitos .hb-tb th, .t-habitos .hb-tb td { border: 1px solid rgba(128,128,128,.3); padding: 0; text-align: center; }
+.t-habitos .hb-tb th { font-size: 10px; font-weight: 500; padding: 2px 0; color: var(--sec); }
+.t-habitos .hb-tb th small { font-size: 9px; }
+.t-habitos .hb-tb th.hb-th-hoy { background: var(--txt); color: var(--tinte); }
+.t-habitos .hb-tb .hb-nm { width: 1%; white-space: nowrap; border: 0; text-align: left; padding-right: 4px; }
+.t-habitos .hb-tb thead .hb-nm { border: 0; }
+.t-habitos .hb-nom { display: inline-block; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; font-size: 12px; }
+/* colores fijos por estado (no siguen el acento ni el tema): verde claro = toca, verde ✓ = hecho, gris oscuro – = saltado, blanco = no toca, rojo ✕ = no hecho */
+.t-habitos .hb-tb .hb-d { display: block; width: 100%; min-width: 0; height: 26px; border-radius: 0; border: 0; padding: 0; font-size: 13px; font-weight: 700; line-height: 26px; color: transparent; text-shadow: none; opacity: 1; }
+.t-habitos .hb-tb .hb-d:hover { filter: brightness(.88); }
+.t-habitos .hb-tb .hb-pendiente { background: #b5e8c1; }
+.t-habitos .hb-tb .hb-ok { background: #2f9e55; color: #fff; }
+.t-habitos .hb-tb .hb-skip { background: #4a4f58; color: #c4c8cf; }
+.t-habitos .hb-tb .hb-skip::after { display: none; }
+.t-habitos .hb-tb .hb-notoca { background: #fff; }
+.t-habitos .hb-tb .hb-fallo { background: #e5484d; color: #fff; }
+.t-habitos .hb-tb .hb-hoy { position: relative; z-index: 1; outline: 2px solid var(--txt); outline-offset: 1px; } /* outline: el estilo consumo quita los box-shadow */
 .t-habitos .hb-aviso { margin-bottom: 6px; font-size: 11px; color: var(--acento); }
 #w.fijo.t-habitos .hb-lw { flex: 0 1 auto; }
 .t-habitos .hb-nav { display: flex; gap: 2px; align-items: center; }
 .t-habitos .hb-fl { background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; padding: 0 6px; cursor: pointer; border-radius: 6px; }
 .t-habitos .hb-fl:hover { color: var(--texto, inherit); background: rgba(128,128,128,.2); }
 .t-habitos .hb-hoyb { font-size: 11px; color: var(--acento); }
+.t-habitos .hb-racha { display: inline-flex; align-items: center; gap: 3px; color: #e8590c; text-transform: none; letter-spacing: 0; font-size: 12px; margin-left: 3px; }
+.t-habitos .hb-racha b { font-weight: 700; }

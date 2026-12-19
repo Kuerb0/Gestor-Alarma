@@ -29,10 +29,14 @@ function toca(h, dia) {
 
 const marcaDe = (marcas, h, d) => (marcas || []).find(x => x && x.h === h.id && x.d === d);
 
-function siete(h, marcas, hoy, desde = hoy) { // `desde` = primer día de la ventana (por defecto hoy); el estado se calcula igual para pasado y futuro
-  return Array.from({ length: 7 }, (_, i) => {
+function siete(h, marcas, hoy, desde = hoy, n = 7) { // ventana de `n` días (7 por defecto; el widget usa 9: ayer + hoy + 7) desde `desde` (por defecto hoy)
+  // estados: ok | skip (marca) · fallo = tocaba, ya pasó y no hay marca (desde que se creó) · pendiente = toca hoy o después · notoca
+  const c = h && typeof h.creada === 'string' ? h.creada.slice(0, 10) : '';
+  return Array.from({ length: Number.isInteger(n) && n > 0 && n <= 31 ? n : 7 }, (_, i) => {
     const dia = suma(desde, i), mk = marcaDe(marcas, h, dia);
-    return { dia, estado: mk && (mk.e === 'ok' || mk.e === 'skip') ? mk.e : toca(h, dia) ? 'pendiente' : 'notoca' };
+    if (mk && (mk.e === 'ok' || mk.e === 'skip')) return { dia, estado: mk.e };
+    if (!toca(h, dia) || (dia < hoy && esDia(c) && dia < c)) return { dia, estado: 'notoca' };
+    return { dia, estado: dia < hoy ? 'fallo' : 'pendiente' };
   });
 }
 
