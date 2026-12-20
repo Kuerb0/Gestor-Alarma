@@ -845,12 +845,14 @@ function cambiarHabitos(f) { // f recibe hábitos y marcas y devuelve { habitos,
 }
 ipcMain.handle('habitos:leer', () => ({ habitos: leerHabitos(), marcas: leerMarcas(), hoy: hoyLocal() }));
 ipcMain.handle('habitos:guardar', (_, h) => {
-  if (!h || typeof h !== 'object' || typeof h.nombre !== 'string' || (h.id != null && (typeof h.id !== 'string' || h.id.length > 64)) || (h.archivado != null && typeof h.archivado !== 'boolean')) return { ok: false, motivo: 'datos no válidos' };
+  if (!h || typeof h !== 'object' || typeof h.nombre !== 'string' || (h.id != null && (typeof h.id !== 'string' || h.id.length > 64)) || (h.archivado != null && typeof h.archivado !== 'boolean') || (h.objetivo != null && !(Number.isInteger(h.objetivo) && h.objetivo >= 2 && h.objetivo <= 99))) return { ok: false, motivo: 'datos no válidos' };
   return cambiarHabitos(l => {
     const ex = h.id ? l.find(x => x.id === h.id) : null;
     if (h.id && !ex) return 'no existe';
     if (!ex && l.length >= 100) return 'demasiados hábitos';
-    const n = Hab.limpiaHabito({ ...(ex || { id: crypto.randomUUID(), creada: hoyLocal() + 'T12:00:00.000Z' }), nombre: h.nombre, periodo: h.periodo, ...(h.archivado == null ? {} : { archivado: h.archivado }) });
+    const base = { ...(ex || { id: crypto.randomUUID(), creada: hoyLocal() + 'T12:00:00.000Z' }), nombre: h.nombre, periodo: h.periodo, ...(h.archivado == null ? {} : { archivado: h.archivado }) };
+    if (h.objetivo == null) delete base.objetivo; else base.objetivo = h.objetivo; // el formulario manda: sin objetivo = hábito de sí/no
+    const n = Hab.limpiaHabito(base);
     if (!n) return 'datos no válidos';
     return { habitos: ex ? l.map(x => x.id === ex.id ? n : x) : [...l, n] };
   });

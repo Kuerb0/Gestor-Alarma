@@ -81,4 +81,67 @@ test('cableado: main.js (tipo, interruptor, cache al abrir), widget.js, widget.h
   assert.ok(leer('panel.js').includes('htmlHabitos(habitosW'));
   assert.ok(leer('pestana_habitos.js').includes('htmlHabitoFila(') && !leer('pestana_habitos.js').includes('data-d="'), 'la pestaña no duplica el constructor');
 });
+// --- periodicidades nuevas, cantidad y «última vez» ---
+const { hbPeriodoTxt } = vm.runInContext('({ hbPeriodoTxt })', ctx);
+const cre = { creada: '2026-12-01T10:00:00Z', mod: 1 };
+const hQ = { id: 'q', nombre: 'Correr', periodo: { tipo: 'cuota', n: 3 }, ...cre };
+const hO = { id: 'o', nombre: 'Vasos', periodo: { tipo: 'diaria' }, objetivo: 4, ...cre };
+const hN = { id: 'n', nombre: 'Leer', periodo: { tipo: 'mesdia', pos: -1, dia: 6 }, ...cre };
+const mQ = [{ id: 'q|2026-12-15', h: 'q', d: '2026-12-15', e: 'ok', mod: 1 }];
+const mO = [{ id: 'o|2026-12-16', h: 'o', d: '2026-12-16', e: 'parcial', c: 2, mod: 1 }];
+const limpio = s => assert.ok(!/undefined|NaN|null/.test(s), 'sin undefined/NaN/null: ' + s.slice(0, 200));
+test('hbPeriodoTxt: texto para los 7 tipos y nunca lanza', () => {
+  const t = p => hbPeriodoTxt(p);
+  assert.strictEqual(t({ tipo: 'diaria' }), 'cada día'); assert.strictEqual(t({ tipo: 'cada', n: 3 }), 'cada 3 días');
+  assert.strictEqual(t({ tipo: 'semana', dias: [0, 2, 4] }), 'L X V');
+  assert.strictEqual(t({ tipo: 'cuota', n: 3 }), '3 veces por semana'); assert.strictEqual(t({ tipo: 'cuota', n: 1 }), '1 vez por semana');
+  assert.strictEqual(t({ tipo: 'mes', dia: 15 }), 'día 15 de cada mes'); assert.strictEqual(t({ tipo: 'mes', dia: -1 }), 'último día del mes');
+  assert.strictEqual(t({ tipo: 'mesdia', pos: 1, dia: 0 }), 'primer lunes del mes'); assert.strictEqual(t({ tipo: 'mesdia', pos: -1, dia: 6 }), 'último domingo del mes');
+  assert.strictEqual(t({ tipo: 'mesdia', pos: 3, dia: 2 }), 'tercer miércoles del mes');
+  assert.strictEqual(t({ tipo: 'semanas', n: 2, dias: [0, 2] }), 'cada 2 semanas: L X');
+  for (const p of [undefined, null, {}, { tipo: 'raro' }, { tipo: 'semana' }, { tipo: 'semanas', n: 2 }, { tipo: 'mes' }, { tipo: 'mesdia' }]) assert.doesNotThrow(() => { assert.strictEqual(typeof t(p), 'string'); limpio(t(p)); });
+});
+test('cuota: día libre marcable, contador hecho/meta y «ayer»/«hoy»', () => {
+  const f = htmlHabitoFila(hQ, mQ, HOY, {});
+  assert.ok(f.includes('hb-libre') && f.includes('hb-cuota') && f.includes('>1/3<') && f.includes('hb-ult'));
+  assert.ok(f.includes('sin marcar') && f.includes('3 veces por semana')); limpio(f);
+  assert.ok(f.includes('ayer') && !f.includes('hace 1 días'));
+  const w = htmlHabitos({ habitos: [hQ], marcas: mQ }, HOY, {});
+  assert.ok(w.includes('hb-libre') && w.includes('>1/3<') && w.includes('ayer')); limpio(w);
+  assert.ok(!/ style=/.test(w));
+  const hoy = htmlHabitoFila(hQ, [...mQ, { id: 'q|2026-12-16', h: 'q', d: '2026-12-16', e: 'ok', mod: 2 }], HOY, {});
+  assert.ok(hoy.includes('>hoy<') && hoy.includes('>2/3<'));
+  assert.ok(htmlHabitoFila(hQ, [{ id: 'q|2026-12-10', h: 'q', d: '2026-12-10', e: 'ok', mod: 1 }], HOY, {}).includes('hace 6 días'));
+});
+test('objetivo: día parcial con la cantidad en el widget y en el aria-label', () => {
+  const f = htmlHabitoFila(hO, mO, HOY, {});
+  assert.ok(f.includes('hb-parcial') && f.includes('2 de 4') && f.includes('en progreso')); limpio(f);
+  const w = htmlHabitos({ habitos: [hO], marcas: mO }, HOY, {});
+  assert.ok(/hb-parcial[^>]*>2</.test(w) && w.includes('2 de 4')); limpio(w);
+  const ok = htmlHabitos({ habitos: [hO], marcas: [{ id: 'o|2026-12-16', h: 'o', d: '2026-12-16', e: 'ok', c: 4, mod: 1 }] }, HOY, {});
+  assert.ok(/hb-ok[^>]*>✓</.test(ok) && ok.includes('4 de 4'));
+});
+test('pestaña: el círculo del día con cantidad lleva «c/meta» (hb-q) y title; sí/no no', () => {
+  const f = htmlHabitoFila(hO, mO, HOY, {});
+  assert.ok(/<button class="hb-d hb-parcial[^>]*title="[^"]*2 de 4[^"]*"[^>]*>.*?<i class="hb-q">2\/4<\/i><\/button>/.test(f), 'parcial: 2/4 dentro del botón y en el title'); limpio(f);
+  assert.strictEqual(cuenta(f, /hb-q/g), 1, 'solo el día con marca');
+  const ok = htmlHabitoFila(hO, [{ id: 'o|2026-12-16', h: 'o', d: '2026-12-16', e: 'ok', c: 4, mod: 1 }], HOY, {});
+  assert.ok(ok.includes('<i class="hb-q">4/4</i>') && /hb-ok[^>]*title="[^"]*4 de 4/.test(ok));
+  const sn = htmlHabitoFila(hab[0], marcas, HOY, {});
+  assert.ok(!sn.includes('hb-q'), 'un hábito de sí/no no lleva hb-q');
+  assert.ok(!htmlHabitos({ habitos: [hO], marcas: mO }, HOY, {}).includes('hb-q'), 'el widget no cambia');
+});
+test('sin marcas: «sin marcar»; mesdia y sí/no clásicos no rompen', () => {
+  const f = htmlHabitoFila(hN, [], HOY, {}); assert.ok(f.includes('sin marcar') && f.includes('último domingo del mes')); limpio(f);
+  const w = htmlHabitos({ habitos: [hN, hQ, hO, ...hab], marcas: [] }, HOY, {}); assert.ok(w.includes('sin marcar')); limpio(w);
+  assert.ok(!htmlHabitos({ habitos: [hab[1]], marcas: [] }, HOY, {}).includes('hb-cuota'), 'sin contador si no es de cuota');
+});
+test('cabecera: una cuota ya cumplida esta semana no cuenta como «toca hoy»', () => {
+  const cq = { id: 'q', nombre: 'Abuelas', periodo: { tipo: 'cuota', n: 1 }, creada: '2026-11-01T10:00:00Z', mod: 1 };
+  const mk = (h, d) => ({ id: h + '|' + d, h, d, e: 'ok', mod: 1 });
+  const base = htmlHabitos({ habitos: [hab[0], cq], marcas: [] }, HOY, {});
+  assert.ok(base.includes('>0/2<'), 'cuota sin cumplir: cuenta');
+  const cumplida = htmlHabitos({ habitos: [hab[0], cq], marcas: [mk('q', '2026-12-14')] }, HOY, {});
+  assert.ok(cumplida.includes('>0/1<'), 'cuota cumplida: no cuenta, sale 0/1');
+});
 console.log('TEST OK');

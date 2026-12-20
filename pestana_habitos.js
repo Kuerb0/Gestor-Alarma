@@ -40,15 +40,25 @@
 
   // ---- formulario (crear y editar)
   SEM.forEach(([v, l]) => { const lab = document.createElement('label'), i = document.createElement('input'), sp = document.createElement('span'); lab.className = 'dia'; i.type = 'checkbox'; i.value = v; sp.textContent = l; lab.append(i, sp); $('hb-dias').append(lab); });
-  const tipoUI = () => { const t = $('hb-tipo').value; $('hb-dias').hidden = t !== 'semana'; $('hb-cadan').hidden = t !== 'cada'; };
+  const tipoUI = () => {
+    const t = $('hb-tipo').value;
+    $('hb-dias').hidden = t !== 'semana' && t !== 'semanas'; $('hb-cadan').hidden = t !== 'cada'; $('hb-cuotan').hidden = t !== 'cuota';
+    $('hb-mes').hidden = t !== 'mes'; $('hb-mesd').hidden = t !== 'mesdia'; $('hb-semn').hidden = t !== 'semanas';
+    $('hb-mesdia').disabled = $('hb-ultimo').checked;
+  };
+  $('hb-ultimo').addEventListener('change', tipoUI);
   $('hb-tipo').addEventListener('change', tipoUI);
   function cierraForm() { editId = null; borrando = null; clearTimeout(tBorrar); $('hb-form').hidden = true; $('hb-nuevo').hidden = false; }
   function abreForm(id) {
     const h = id && datos.habitos.find(x => x.id === id);
     editId = h ? h.id : null; borrando = null; $('hb-form').hidden = false; $('hb-nuevo').hidden = true;
     $('hb-nombre').value = h ? h.nombre : ''; $('hb-tipo').value = h ? h.periodo.tipo : 'diaria';
-    $('hb-dias').querySelectorAll('input').forEach(i => { i.checked = !!h && h.periodo.tipo === 'semana' && h.periodo.dias.includes(+i.value); });
-    $('hb-n').value = h && h.periodo.tipo === 'cada' ? h.periodo.n : 3; tipoUI();
+    const p = h ? h.periodo : {}, es = t => p.tipo === t;
+    $('hb-dias').querySelectorAll('input').forEach(i => { i.checked = (es('semana') || es('semanas')) && p.dias.includes(+i.value); });
+    $('hb-n').value = es('cada') ? p.n : 3; $('hb-cuota').value = es('cuota') ? p.n : 3;
+    $('hb-ultimo').checked = es('mes') && p.dia === -1; $('hb-mesdia').value = es('mes') && p.dia > 0 ? p.dia : 1;
+    $('hb-pos').value = es('mesdia') ? p.pos : 1; $('hb-diasem').value = es('mesdia') ? p.dia : 0;
+    $('hb-ns').value = es('semanas') ? p.n : 2; $('hb-obj').value = h && h.objetivo ? h.objetivo : ''; tipoUI();
     $('hb-titulo').textContent = h ? 'Editar hábito' : 'Nuevo hábito';
     for (const k of ['hb-archivar', 'hb-borrar']) $(k).hidden = !h;
     $('hb-archivar').textContent = h && h.archivado ? 'Restaurar' : 'Archivar'; $('hb-borrar').textContent = 'Borrar';
@@ -60,14 +70,23 @@
     const t = $('hb-tipo').value;
     if (t === 'semana') return { tipo: 'semana', dias: [...$('hb-dias').querySelectorAll('input:checked')].map(i => +i.value) };
     if (t === 'cada') return { tipo: 'cada', n: Math.round(+$('hb-n').value) };
+    if (t === 'cuota') return { tipo: 'cuota', n: Math.round(+$('hb-cuota').value) };
+    if (t === 'mes') return { tipo: 'mes', dia: $('hb-ultimo').checked ? -1 : Math.round(+$('hb-mesdia').value) };
+    if (t === 'mesdia') return { tipo: 'mesdia', pos: +$('hb-pos').value, dia: +$('hb-diasem').value };
+    if (t === 'semanas') return { tipo: 'semanas', n: Math.round(+$('hb-ns').value), dias: [...$('hb-dias').querySelectorAll('input:checked')].map(i => +i.value) };
     return { tipo: 'diaria' };
   };
   async function guarda(extra) {
     const nombre = $('hb-nombre').value.trim(); if (!nombre) { msg('Pon un nombre'); return false; }
     const p = periodoForm();
-    if (p.tipo === 'semana' && !p.dias.length) { msg('Elige al menos un día de la semana'); return false; }
+    if ((p.tipo === 'semana' || p.tipo === 'semanas') && !p.dias.length) { msg('Elige al menos un día de la semana'); return false; }
     if (p.tipo === 'cada' && !(p.n >= 2 && p.n <= 365)) { msg('«Cada N días» va de 2 a 365'); return false; }
-    const r = await api.habitosGuardar({ ...(editId ? { id: editId } : {}), nombre, periodo: p, ...extra });
+    if (p.tipo === 'cuota' && !(p.n >= 1 && p.n <= 7)) { msg('«Veces por semana» va de 1 a 7'); return false; }
+    if (p.tipo === 'mes' && p.dia !== -1 && !(p.dia >= 1 && p.dia <= 31)) { msg('«Día del mes» va de 1 a 31'); return false; }
+    if (p.tipo === 'semanas' && !(p.n >= 2 && p.n <= 52)) { msg('«Cada N semanas» va de 2 a 52'); return false; }
+    const ob = $('hb-obj').value.trim(), objetivo = ob === '' ? null : Number(ob);
+    if (objetivo !== null && !(Number.isInteger(objetivo) && objetivo >= 2 && objetivo <= 99)) { msg('La cantidad al día va de 2 a 99 (vacío = sí/no)'); return false; }
+    const r = await api.habitosGuardar({ ...(editId ? { id: editId } : {}), nombre, periodo: p, objetivo, ...extra });
     if (r && r.ok === false) { msg(r.motivo); return false; }
     msg(''); cierraForm(); return true;
   }

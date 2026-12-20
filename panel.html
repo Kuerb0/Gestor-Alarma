@@ -96,9 +96,21 @@
       <div id="hb-form" class="tarjeta" hidden>
         <h2 id="hb-titulo">Nuevo hábito</h2>
         <label>Nombre<input id="hb-nombre" class="campo" maxlength="60" autocomplete="off"></label>
-        <label>Periodicidad<select id="hb-tipo" class="campo"><option value="diaria">Cada día</option><option value="semana">Días de la semana</option><option value="cada">Cada N días</option></select></label>
+        <label>Periodicidad<select id="hb-tipo" class="campo"><option value="diaria">Cada día</option><option value="semana">Días de la semana</option><option value="cada">Cada N días</option><option value="cuota">Veces por semana (cualquier día)</option><option value="mes">Un día del mes</option><option value="mesdia">Un día de la semana del mes</option><option value="semanas">Cada N semanas</option></select></label>
         <div class="dsem" id="hb-dias" hidden></div>
         <label id="hb-cadan" hidden>Cada cuántos días (2-365)<input id="hb-n" class="campo" type="number" min="2" max="365" value="3"></label>
+        <label id="hb-cuotan" hidden>Veces por semana (1-7)<input id="hb-cuota" class="campo" type="number" min="1" max="7" value="3"></label>
+        <div id="hb-mes" class="hb-grupo" hidden>
+          <label>Día del mes (1-31)<input id="hb-mesdia" class="campo" type="number" min="1" max="31" value="1"></label>
+          <label class="hb-chk"><input id="hb-ultimo" type="checkbox"> Último día del mes</label>
+          <small class="aviso">En meses más cortos toca el último día</small>
+        </div>
+        <div id="hb-mesd" class="hb-grupo" hidden>
+          <label>Posición<select id="hb-pos" class="campo"><option value="1">Primer</option><option value="2">Segundo</option><option value="3">Tercer</option><option value="4">Cuarto</option><option value="-1">Último</option></select></label>
+          <label>Día de la semana<select id="hb-diasem" class="campo"><option value="0">lunes</option><option value="1">martes</option><option value="2">miércoles</option><option value="3">jueves</option><option value="4">viernes</option><option value="5">sábado</option><option value="6">domingo</option></select></label>
+        </div>
+        <label id="hb-semn" hidden>Cada cuántas semanas (2-52)<input id="hb-ns" class="campo" type="number" min="2" max="52" value="2"><small class="aviso">Cuenta desde la semana en que creaste el hábito</small></label>
+        <label>Cantidad al día (opcional, 2-99)<input id="hb-obj" class="campo" type="number" min="2" max="99" placeholder="Vacío = sí/no"><small class="aviso">Cada clic suma uno hasta llegar a la cantidad</small></label>
         <div class="hb-acc"><button class="btn-sec" id="hb-guardar">Guardar</button><button class="btn-sec" id="hb-cancelar">Cancelar</button><button class="btn-sec" id="hb-archivar" hidden>Archivar</button><button class="btn-sec" id="hb-borrar" hidden>Borrar</button></div>
       </div>
       <div id="hb-lista"></div>

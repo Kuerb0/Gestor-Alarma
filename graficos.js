@@ -335,25 +335,52 @@ function htmlTareas(lista, o = {}) {
 // Estados: ok = verde con ✓, skip = gris oscuro con –, fallo = rojo con ✕ (tocaba y pasó sin marca), pendiente = verde claro, notoca = blanco; hoy resaltado. Colores solo por clases (CSP). `datos` = { habitos, marcas } (null = sin cargar).
 const HB_LETRA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], HB_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const HB_SEM = [[0, 'L'], [1, 'M'], [2, 'X'], [3, 'J'], [4, 'V'], [5, 'S'], [6, 'D']]; // 0 = lunes, como en habitos.js
-const HB_ESTADO = { ok: 'completado', skip: 'saltado', fallo: 'no hecho', pendiente: 'pendiente', notoca: 'no toca' };
-const HB_SIMB = { ok: '✓', skip: '–', fallo: '✕' }; // en el cuadrado del widget: el estado no depende solo del color
+const HB_ESTADO = { ok: 'completado', skip: 'saltado', fallo: 'no hecho', pendiente: 'pendiente', notoca: 'no toca', libre: 'sin marcar', parcial: 'en progreso' };
+const HB_SIMB = { ok: '✓', skip: '–', fallo: '✕' }; // parcial = la cantidad (hbSimb), libre = sin símbolo // en el cuadrado del widget: el estado no depende solo del color
 const HB_FUEGO = '<svg class="hb-fuego" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12.5 2c.4 3-1.2 4.6-2.7 6.3C8.3 10 7 11.6 7 14.2A5.2 5.2 0 0 0 12.2 20c3 0 5.3-2.2 5.3-5.2 0-1.8-.8-3-1.600-4-.2 1.200-.8 2-1.600 2.400.5-3.600-.5-8.200-2-11.200z"/></svg>';
 const HB_LAPIZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>';
 const hbDia = d => { const f = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12)); return { l: HB_LETRA[f.getUTCDay()], largo: HB_LARGO[f.getUTCDay()], n: +d.slice(8, 10) }; };
-const hbPeriodoTxt = p => p.tipo === 'diaria' ? 'cada día' : p.tipo === 'cada' ? 'cada ' + p.n + ' días' : HB_SEM.filter(([i]) => p.dias.includes(i)).map(x => x[1]).join(' ');
+const HB_POS = { 1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', '-1': 'último' }, HB_DIA_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']; // 0 = lunes
+const hbDiasTxt = d => Array.isArray(d) ? HB_SEM.filter(([i]) => d.includes(i)).map(x => x[1]).join(' ') : '';
+function hbPeriodoTxt(p) { // texto corto de la periodicidad; nunca lanza (un periodo raro da cadena vacía)
+  try {
+    switch (p && p.tipo) {
+      case 'diaria': return 'cada día';
+      case 'cada': return Number.isFinite(p.n) ? 'cada ' + p.n + ' días' : '';
+      case 'semana': return hbDiasTxt(p.dias);
+      case 'cuota': return !Number.isFinite(p.n) ? '' : p.n + (p.n === 1 ? ' vez' : ' veces') + ' por semana';
+      case 'mes': return !Number.isFinite(p.dia) ? '' : p.dia === -1 ? 'último día del mes' : 'día ' + p.dia + ' de cada mes';
+      case 'mesdia': return HB_POS[p.pos] && HB_DIA_LARGO[p.dia] ? HB_POS[p.pos] + ' ' + HB_DIA_LARGO[p.dia] + ' del mes' : '';
+      case 'semanas': return !Number.isFinite(p.n) ? '' : 'cada ' + p.n + ' semanas: ' + hbDiasTxt(p.dias);
+    }
+  } catch (e) { /* periodo raro */ }
+  return '';
+}
+const hbCant = (h, marcas, x) => { const q = ['ok', 'parcial'].includes(x.estado) ? Habitos.cantidad(h, marcas, x.dia) : null; return q ? `${q.c} de ${q.meta}` : ''; }; // «2 de 4» solo si el hábito tiene objetivo y el día tiene marca
+const hbAria = (d, esHoy, x, cant) => `${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}${cant ? ', ' + cant : ''}`;
+function hbUlt(h, marcas, hoy) { // «última vez» compacto
+  const n = Habitos.ultimaVez(h, marcas, hoy), t = n === null || n === undefined ? 'sin marcar' : n === 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`;
+  return `<span class="hb-ult" title="Última vez: ${t}">${t}</span>`;
+}
+function hbCuota(h, marcas, hoy) { // contador de la semana de un hábito de cuota; '' si no lo es
+  const q = Habitos.progreso(h, marcas, hoy); if (!q) return '';
+  const tt = `Esta semana: ${q.hecho} de ${q.meta}${q.perdonada ? ' (perdonada)' : ''}`;
+  return `<span class="hb-cuota${q.perdonada ? ' hb-perdonada' : ''}" title="${tt}" aria-label="${tt}">${q.hecho}/${q.meta}</span>`;
+}
 function htmlHabitoFila(h, marcas, hoy, o = {}) { // o.editar = botón de editar (pestaña); o.tarjeta = fondo de tarjeta (pestaña); o.racha = false oculta la racha
   const r = o.racha === false ? 0 : Habitos.racha(h, marcas, hoy), id = esc(h.id);
-  let s = `<div class="hb-fila${o.tarjeta ? ' tarjeta' : ''}" data-h="${id}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${o.racha === false ? '' : `<span class="hb-racha"${r ? ` title="Racha ${r}" aria-label="Racha ${r}"` : ''}>${r ? HB_FUEGO + '<b>' + r + '</b>' : ''}</span>`}${o.editar ? `<button class="hb-ed" data-h="${id}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button>` : ''}</div><div class="hb-dias">`;
+  let s = `<div class="hb-fila${o.tarjeta ? ' tarjeta' : ''}" data-h="${id}"><div class="hb-cab"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${o.racha === false ? '' : `<span class="hb-racha"${r ? ` title="Racha ${r}" aria-label="Racha ${r}"` : ''}>${r ? HB_FUEGO + '<b>' + r + '</b>' : ''}</span>`}${hbCuota(h, marcas, hoy)}${o.editar ? `<button class="hb-ed" data-h="${id}" aria-label="Editar hábito: ${esc(h.nombre)}" title="Editar">${HB_LAPIZ}</button>` : ''}</div><div class="hb-ult-l">${hbUlt(h, marcas, hoy)}</div><div class="hb-dias">`;
   for (const x of Habitos.siete(h, marcas, hoy, o.desde || hoy)) {
     const d = hbDia(x.dia), esHoy = x.dia === hoy;
-    s += `<button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}"><small>${d.l}</small><b>${d.n}</b></button>`;
+    const q = ['ok', 'parcial'].includes(x.estado) ? Habitos.cantidad(h, marcas, x.dia) : null, cant = q ? `${q.c} de ${q.meta}` : '';
+    s += `<button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" title="${HB_ESTADO[x.estado]}${cant ? ': ' + cant : ''}" aria-label="${hbAria(d, esHoy, x, cant)}" aria-pressed="${x.estado === 'ok'}"><small>${d.l}</small><b>${d.n}</b>${q ? `<i class="hb-q">${q.c}/${q.meta}</i>` : ''}</button>`; // hb-q: «c/meta» pequeño solo en la pestaña (el widget ya muestra el número)
   }
   return s + '</div></div>';
 }
 function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que tocan» + tabla (hábitos a la izquierda, fechas arriba, un cuadrado por día); o.msg = motivo de rechazo del último clic; o.desde = primer día (por defecto ayer)
   const HB_N = 9; // ayer + hoy + 7
   const act = datos ? datos.habitos.filter(h => !h.archivado) : [], desde = o.desde || Habitos.sumaDias(hoy, -1);
-  const hoyE = act.map(h => Habitos.siete(h, datos.marcas, hoy)[0].estado);
+  const hoyE = act.map(h => { const e = Habitos.siete(h, datos.marcas, hoy)[0].estado, q = Habitos.progreso(h, datos.marcas, hoy); return e === 'libre' && q && (q.hecho >= q.meta || q.perdonada) ? 'notoca' : e; }); // cuota ya cumplida o perdonada esta semana: hoy no «toca»
   const sem = Math.round((Date.parse(desde) - Date.parse(hoy)) / 864e5 / 7); // semanas respecto a hoy (0 = ahora; desde = ayer redondea a 0)
   const nav = `<span class="hb-nav"><button class="hb-fl" data-sem="-1" aria-label="Semana anterior" title="Semana anterior">‹</button>${sem ? `<button class="hb-fl hb-hoyb" data-sem="0" title="Volver a hoy">hoy</button>` : ''}<button class="hb-fl" data-sem="1" aria-label="Semana siguiente" title="Semana siguiente">›</button></span>`;
   const cab = `<div class="wt-cab hb-cabw"><span class="wt-n puntos">${hoyE.filter(e => e === 'ok').length}/${hoyE.filter(e => e !== 'notoca').length}</span><span class="wt-l">HÁBITOS</span>${nav}</div>`;
@@ -364,10 +391,11 @@ function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que 
     cuerpo = '<table class="hb-tb"><thead><tr><th class="hb-nm"></th>' + dias.map(d => { const x = hbDia(d); return `<th class="${d === hoy ? 'hb-th-hoy' : ''}"><small>${x.l}</small> ${x.n}</th>`; }).join('') + '</tr></thead><tbody>' +
       act.map(h => {
         const r = o.racha === false ? 0 : Habitos.racha(h, datos.marcas, hoy), id = esc(h.id);
-        let t = `<tr class="hb-tr" data-h="${id}"><td class="hb-nm"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${r ? `<span class="hb-racha" title="Racha ${r}" aria-label="Racha ${r}">${HB_FUEGO}<b>${r}</b></span>` : ''}</td>`;
+        let t = `<tr class="hb-tr" data-h="${id}"><td class="hb-nm"><span class="hb-nom" title="${esc(h.nombre)} (${esc(hbPeriodoTxt(h.periodo))})">${esc(h.nombre)}</span>${r ? `<span class="hb-racha" title="Racha ${r}" aria-label="Racha ${r}">${HB_FUEGO}<b>${r}</b></span>` : ''}${hbCuota(h, datos.marcas, hoy)}<div class="hb-ult-l">${hbUlt(h, datos.marcas, hoy)}</div></td>`;
         for (const x of Habitos.siete(h, datos.marcas, hoy, desde, HB_N)) {
-          const d = hbDia(x.dia), esHoy = x.dia === hoy;
-          t += `<td><button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${d.largo[0].toUpperCase() + d.largo.slice(1)} ${d.n}${esHoy ? ' (hoy)' : ''}: ${HB_ESTADO[x.estado]}" aria-pressed="${x.estado === 'ok'}">${HB_SIMB[x.estado] || ''}</button></td>`;
+          const d = hbDia(x.dia), esHoy = x.dia === hoy, cant = hbCant(h, datos.marcas, x);
+          const simb = x.estado === 'parcial' ? esc(String(cant.split(' ')[0])) : HB_SIMB[x.estado] || '';
+          t += `<td><button class="hb-d hb-${x.estado}${esHoy ? ' hb-hoy' : ''}" data-h="${id}" data-d="${x.dia}" aria-label="${hbAria(d, esHoy, x, cant)}" aria-pressed="${x.estado === 'ok'}">${simb}</button></td>`;
         }
         return t + '</tr>';
       }).join('') + '</tbody></table>';

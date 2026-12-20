@@ -90,6 +90,23 @@ fs.rmSync(d, { recursive: true });
   const L = S.leerRemotos(d, 'otro'); assert.strictEqual(L[0].habitos[0].id, 'h1'); assert.strictEqual(L[0].habitos_marcas[0].e, 'ok');
   fs.rmSync(d, { recursive: true });
 }
+// marcas con cantidad: `parcial` y `c` viajan por saneado, fusión y escritura/lectura sin perderse
+{
+  const Hb = require('../habitos');
+  const p = { id: 'hq|2026-12-17', h: 'hq', d: '2026-12-17', e: 'parcial', c: 2, mod: 7 }, o = { id: 'hq|2026-12-18', h: 'hq', d: '2026-12-18', e: 'ok', c: 3, mod: 8 };
+  const san = S.sanearRemoto({ v: 1, habitos_marcas: [p, o] });
+  assert.deepStrictEqual(san.habitos_marcas, [p, o], 'sanearRemoto conserva c, parcial y mod');
+  assert.deepStrictEqual(san.habitos_marcas.map(Hb.limpiaMarca), [p, o], 'limpiaMarca los deja igual');
+  const f = S.fusionar([], [], [{ items: [p, o], borrados: [] }]);
+  assert.deepStrictEqual(f.lista, [p, o], 'fusionar conserva c y mod');
+  const gana = S.fusionar([{ ...p, c: 1, mod: 3 }], [], [{ items: [p], borrados: [] }]); assert.deepStrictEqual(gana.lista, [p], 'gana el mod nuevo con su c');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  assert.strictEqual(S.escribir(d, { tareas: [], habitos_marcas: [p, o] }, 'PC3'), true);
+  assert.deepStrictEqual(S.leerRemotos(d, 'otro')[0].habitos_marcas, [p, o], 'escribir/leer conserva c y mod');
+  fs.rmSync(d, { recursive: true });
+  const g = S.registrar([p], [{ ...p, c: 3 }], [], 700); assert.deepStrictEqual([g.lista[0].c, g.lista[0].mod], [3, 700], 'cambiar solo c cuenta como cambio (mod nuevo)');
+  assert.strictEqual(S.registrar([p], [{ ...p }], [], 700).lista[0].mod, 7, 'sin cambios conserva el mod');
+}
 assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
 
 // revisión: el tope de la fusión es un parámetro (las marcas de hábitos no deben recortarse a 500) y los ids de marca largos viajan

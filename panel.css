@@ -467,6 +467,8 @@ select.campo option { background: #111; color: #fff; }
 #hb-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 #hb-form label { display: flex; flex-direction: column; gap: 4px; color: var(--sec); font-size: 11px; }
 #hb-form h2 { margin: 0; }
+.hb-grupo { display: flex; flex-direction: column; gap: 8px; }
+#hb-form label.hb-chk { flex-direction: row; align-items: center; gap: 6px; }
 .hb-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .hb-fila { margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
 .hb-cab { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -477,6 +479,7 @@ select.campo option { background: #111; color: #fff; }
 .hb-d { width: 38px; height: 38px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 1.5px solid var(--b1); color: var(--txt); position: relative; flex: none; }
 .hb-d small { font-size: 9px; color: inherit; opacity: .75; font-weight: 600; }
 .hb-d b { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.hb-q { position: absolute; right: -3px; bottom: -4px; font-size: 8px; font-weight: 700; line-height: 1; font-style: normal; padding: 1px 3px; border-radius: 6px; background: var(--b1); color: var(--txt); pointer-events: none; } /* cantidad «2/4» sin alterar el tamaño del círculo */
 .hb-d:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 /* colores fijos por estado, los mismos que el widget: verde claro = toca, verde = hecho, gris oscuro = saltado, blanco = no toca, rojo = no hecho (pasado) */
 .hb-pendiente { background: #b5e8c1; border-color: #b5e8c1; color: #1d2433; }
@@ -486,6 +489,10 @@ select.campo option { background: #111; color: #fff; }
 .hb-skip::after { content: ''; position: absolute; left: 11px; right: 11px; top: 50%; height: 1.5px; background: #c4c8cf; transform: rotate(-20deg); }
 .hb-notoca { background: #fff; border-color: #fff; color: #1d2433; }
 .hb-notoca b { font-weight: 400; }
+.hb-libre { background: transparent; border: 1.5px dashed var(--sec); color: var(--txt); } /* cuota semanal sin marca: neutro pero se ve que se puede marcar */
+.hb-parcial { background: #7fd09a; border-color: #7fd09a; color: #14301e; } /* cantidad a medias: medio tono entre pendiente y hecho */
+.hb-ult-l { margin-top: -4px; } .hb-ult, .hb-cuota { font-size: 11px; color: var(--sec); white-space: nowrap; }
+.hb-cuota { font-weight: 600; } .hb-perdonada { text-decoration: underline dotted; }
 .hb-hoy { box-shadow: 0 0 0 2px var(--tinte), 0 0 0 3.5px var(--txt); }
 .hb-verarch { margin: 4px 0 8px; }
 .hb-arch { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: var(--sec); }

@@ -157,3 +157,42 @@ Alcance: solo widgets de Gestor-Alarma en PC. El panel lateral no se rompe. Sinc
 - Ampliar `docs/datos.md` con este formato (y `docs/flujograma.md` si cambia quién lee o escribe qué) y probar en `tests/` la fusión: dos equipos, marcas en conflicto, borrado, archivado.
 - Punto abierto: la app móvil Nothing Agenda debe leer/escribir estos campos; ese cambio queda fuera de este repo y hay que decirlo al terminar (no se puede probar aquí contra el móvil real).
 - Con `--humo` no se sincroniza (regla existente).
+
+# Plan: más periodicidades y cantidad en los hábitos (2026-12-20)
+
+## Contexto
+Hoy hay tres periodos (`diaria`, `semana` con días fijos, `cada` N días desde la creación). «Limpiar la habitación los domingos» ya se cubre con `semana` marcando solo el domingo. Falta lo que no tiene día fijo («voy al menos un día a la semana a ver a las abuelas»), lo mensual, lo quincenal y objetivos con cantidad.
+
+## Decisiones
+| Decisión | Elegida | Motivo |
+|---|---|---|
+| Cuota semanal | Nuevo periodo «N veces por semana» (lun–dom natural); cualquier día cuenta | Es lo que describe «al menos un día a la semana» |
+| Fallo en cuota | Neutro toda la semana; rojo solo si acaba sin cumplir | No se castiga un día suelto |
+| Sobrecumplir | Se permite y suma (2/1) | No se pierde lo hecho de más |
+| Mensual | Día del mes (1–31, o «último día») y n-ésimo día de la semana («primer lunes», «último domingo»); un mes sin ese día usa el último | Cubre las formas habituales |
+| Cada N semanas | Cuenta semanas desde la semana de creación, eligiendo los días dentro de la semana | Coherente con «cada N días» actual; sin campo extra |
+| Cantidad por día | Campo opcional `objetivo` (2–99) combinable con cualquier periodo; cada clic suma 1 y la casilla se llena al llegar | Cubre «3 vasos» y «2 páginas los lunes»; el sí/no no cambia |
+| Rejilla de cuota | Días libres marcables, neutros, con contador «0/1» junto al nombre; semana verde al cumplir, roja si acaba sin cumplir | Se ve el progreso sin rojos falsos |
+| Racha | En periodos sin día fijo cuenta periodos seguidos cumplidos (semanas o meses) | Un día suelto no dice si cumpliste |
+| Skip | En cuota y mensual perdona el periodo entero | No rompe la racha por vacaciones o enfermedad |
+| «Última vez» | Texto «última vez: hace N días» (o «hoy») en cada hábito, en pestaña y widget | Responde a la idea de «7 días desde la última vez» |
+| Móvil | Primero el PC; la app del móvil después, en su repo (`Widget Movil`, `Habitos.kt`) | Dos proyectos, dos cambios; el APK no se puede probar en el móvil real desde aquí |
+
+## Cambios previstos (PC)
+1. `habitos.js`: nuevos tipos en `toca`, `siete`, `racha`, `limpiaPeriodo` y `limpiaHabito`; `objetivo` opcional en el hábito y `n` (cantidad) opcional en la marca; función de «última vez» y de progreso del periodo. Pruebas primero en `tests/test_habitos.js`.
+2. `pestana_habitos.js` y `panel.*`: selector con los tipos nuevos, campos de cuota, mensual, semanas y objetivo; contador y «hace N días»; clic que suma hacia el objetivo.
+3. `graficos.js`, `widget.*`: rejilla de cuota y contador en el widget (con `morph()`); `main.js` solo si cambia algo de disco.
+4. `sync_movil.js` y `docs/datos.md`: formato v1 con campos opcionales (los dos nuevos y `objetivo` y `n`); una app antigua descarta el hábito que no entiende, no lo borra.
+5. Docs (`docs/datos.md`, `docs/widgets.md`, `docs/pruebas.md`), versión nueva y `npm test` + `npm run humo`.
+
+## Riesgos y puntos abiertos
+- Hasta adaptar el móvil, los hábitos con periodo nuevo no se ven allí (`limpiaPeriodo` los descarta al leer) y una marca con `n` pierde la cantidad si el móvil la reescribe.
+- Cambiar el periodo de un hábito existente recalcula también el pasado (los rojos antiguos pueden cambiar): ya ocurre hoy con los periodos actuales.
+- Quedan sin decidir los detalles del formulario (orden y textos); se resuelven al implementarlo.
+- Outlook y capturas reales no intervienen; el humo usa datos inventados.
+
+## Siguientes pasos
+1. Pruebas de lógica pura para cada tipo nuevo, luego implementar `habitos.js`.
+2. Formulario, pestaña y widget.
+3. Formato de sincronización y documentación.
+4. Segundo paso: adaptar `Widget Movil` (Kotlin) al mismo formato.
