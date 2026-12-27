@@ -58,7 +58,7 @@ const encaja = (r, tr) => { const a = norm(r.campo === 'exe' ? tr.exe : tr.t), v
 function clasificar(tr, cfg) {
   if (tr.n === 'i') return 'Inactivo';
   const r = cfg.reglas.find(x => encaja(x, tr));
-  return r ? r.cat : SIN;
+  return r ? r.cat : tr.j && cfg.categorias.some(c => c.nombre === 'Juegos') ? 'Juegos' : SIN; // tr.j = juego detectado por el vigía; una regla siempre manda
 }
 // título de navegador sin el sufijo « - Opera», « - Personal - Microsoft Edge»…: corta desde el último « - »
 const sinSufijo = t => { t = String(t || ''); const i = t.lastIndexOf(' - '); return (i > 0 ? t.slice(0, i) : t).trim(); };

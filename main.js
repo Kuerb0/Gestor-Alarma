@@ -284,7 +284,7 @@ function vigilarCompleta() {
         const v = l === '1'; if (v !== completa) { completa = v; log('pantalla completa ' + v); aplicarCompleta(); }
       }
     });
-    vigia.on('exit', c => { log('vigía de pantalla completa salió ' + c); vigia = null; if (completa) { completa = false; aplicarCompleta(); } });
+    vigia.on('exit', c => { log('vigía de pantalla completa salió ' + c); vigia = null; uso && uso.cerrar(); if (completa) { completa = false; aplicarCompleta(); } });
   } catch (e) { log('vigía ' + e.message); }
 }
 // ---- widgets siempre al fondo: widgets_fondo.ps1 reenvía a HWND_BOTTOM las ventanas «Widget ·» unas 10 veces por segundo (showInactive, Windows o un clic las suben un instante)
@@ -301,8 +301,8 @@ app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia &&
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
-const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
 const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
@@ -401,7 +401,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   widgets.set(id, w);
   cargarWidget(w, id);
   if (!HUMO && temaDe(id) === 'auto' && (temaComun || TEMAS.includes(gw(id).temaMedido))) temaEf.set(id, temaComun || gw(id).temaMedido); // abrir ya con el último tema medido
-  w.webContents.on('did-finish-load', () => { ['tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
+  w.webContents.on('did-finish-load', () => { ['juego', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
   const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); if (!w.isDestroyed() && !completa && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
@@ -595,6 +595,7 @@ const menu = () => Menu.buildFromTemplate([
     { label: 'Pausar hasta reanudar', click: () => pausarUso(Infinity) },
     ...(uso && uso.pausado() ? [{ type: 'separator' }, { label: 'Reanudar', click: () => pausarUso(0) }] : []),
   ] },
+  { label: 'Límite de tiempo de juego…', click: () => avisoJuego(['limite']) },
   { label: 'Widgets en el escritorio', submenu: [...Object.entries(WIDGETS).map(([t, w]) => { const n = abiertosDe(t).length; return { label: 'Añadir ' + w.nombre + (n ? ` (${n} en el escritorio)` : ''), click: () => nuevoWidget(t) }; }),
     { type: 'separator' }, { label: 'Quitar todos', enabled: widgets.size > 0, click: () => [...widgets.keys()].forEach(id => ponerWidget(id, false)) }] },
   { label: 'Iniciar con Windows', type: 'checkbox', checked: !!ajustes.iniciarConWindows, click: i => { ajustes.iniciarConWindows = i.checked; guardarAjustes(); aplicarInicio(); } },
@@ -883,6 +884,38 @@ ipcMain.handle('uso:datos', (_, desde, hasta) => { // tramos de [desde, hasta] (
     return { cats: cfg.categorias, tramos: l.filter(t => t && t.f > a && t.i < b).map(t => ({ i: t.i, f: t.f, n: t.n, c: CatUso.clasificar(t, cfg), d: t.d })) };
   } catch (e) { log('uso ' + e.message); return vacio; }
 });
+// ---- tiempo de juego (juego.js): sale de los tramos de uso ya clasificados; límites en %APPDATA%\panel\juego.json
+const Juego = require('./juego'), JUEGO = () => path.join(app.getPath('userData'), 'juego.json');
+let juegoEst = null, juegoPrev = { k: '', cfg: null, l: [] }, avisoW = null, tAviso = null;
+const leerJuego = () => juegoEst || (juegoEst = (() => { try { return Juego.sanear(JSON.parse(fs.readFileSync(JUEGO(), 'utf8'))); } catch { return Juego.sanear(null); } })());
+function guardarJuego(e) { if (JSON.stringify(e) === JSON.stringify(leerJuego())) return; juegoEst = e; try { escribirJson(JUEGO(), e); } catch (x) { log('juego ' + x.message); } }
+function resumenJuego(ahora = Date.now()) {
+  const cfg = leerCatsUso(), { d, s } = Juego.claves(ahora), solo = l => l.filter(t => Juego.esJuego(t, CatUso.clasificar(t, cfg))), ayer = new Date(ahora); ayer.setDate(ayer.getDate() - 1);
+  const k = d + diaUso(ahora - 6e5); // cambia a medianoche y otra vez a las 0:10, cuando ya está escrito el tramo que la cruzó
+  if (juegoPrev.k !== k || juegoPrev.cfg !== cfg) juegoPrev = { k, cfg, l: uso && s < d ? solo(uso.leerDias(s, diaUso(ayer.getTime()))) : [] }; // los días pasados (≈1 MB cada uno) se leen una vez; cambiar una regla los relee
+  const ab = uso && uso.vivo(ahora) ? solo(uso.abiertos(ahora)) : [];
+  return { ...Juego.resumen([...juegoPrev.l, ...(uso ? solo(uso.leerDias(d, d)) : []), ...ab], leerJuego(), ahora, ab[0]), pausado: !!(uso && uso.pausado()) };
+}
+function ticJuego() {
+  try {
+    const ahora = Date.now(), r = resumenJuego(ahora), v = Juego.revisar(r, leerJuego(), ahora); enviar('juego', r); guardarJuego(v.est);
+    const pasado = v.avisos.filter(a => a !== 'limite'); if (pasado.length) avisoJuego(pasado); else if (v.avisos.length) avisoJuego(['limite']);
+  } catch (e) { log('juego ' + e.message); }
+}
+// Tarjeta abajo a la derecha, por encima del juego y sin quitarle el foco (Windows calla sus notificaciones con un juego a pantalla completa). Se cierra sola al minuto.
+function avisoJuego(que) {
+  if (avisoW && !avisoW.isDestroyed()) avisoW.destroy();
+  const a = area(), W = 340, H = que[0] === 'limite' ? 212 : 132 + que.length * 27;
+  const w = avisoW = new BrowserWindow({ x: HUMO ? -30000 : a.x + a.width - W - 16, y: a.y + a.height - H - 16, width: W, height: H, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, icon: ICONO,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+  w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: { que: que.join(',') } });
+  w.once('ready-to-show', () => { if (w.isDestroyed()) return; w.showInactive(); w.moveTop(); if (que[0] !== 'limite' && !HUMO) shell.beep(); });
+  clearTimeout(tAviso); tAviso = setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 6e4);
+  return w;
+}
+ipcMain.on('juego:cerrar-aviso', () => { if (avisoW && !avisoW.isDestroyed()) avisoW.destroy(); });
+ipcMain.handle('juego:leer', () => resumenJuego());
+ipcMain.handle('juego:limite', (_, que, min) => { guardarJuego(Juego.ponLimite(leerJuego(), que, min, Date.now())); const r = resumenJuego(); enviar('juego', r); return r; });
 ipcMain.handle('uso:importar', (_, texto) => { const r = CatUso.importar(String(texto || '').slice(0, 2e5), leerCatsUso()); if (r.n) guardarCatsUso(r.cfg); return { n: r.n, errores: r.errores, cfg: leerCatsUso() }; });
 
 ipcMain.on('abrir-outlook', () => { try { spawn('cmd', ['/c', 'start', '', 'outlook'], { detached: true, windowsHide: true, stdio: 'ignore', cwd: require('os').homedir() }).unref(); } catch (e) { log('outlook ' + e.message); } });
@@ -933,7 +966,7 @@ app.whenReady().then(async () => {
   cargarCacheWidgets(); cargarCacheCorreo(); // lo guardado, antes de abrir los widgets (no pisa datos más nuevos)
   cache.tareas = leerTareas(); cache.notas = leerNotas(); cache.habitos = { habitos: leerHabitos(), marcas: leerMarcas() }; // para que los widgets de Notas la tengan al abrirse
   if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
-  vigilarCompleta(); vigilarFondoWidgets();
+  vigilarCompleta(); vigilarFondoWidgets(); ticJuego(); setInterval(ticJuego, 15e3);
   Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
   aplicarOcultos(Ocultos.leer()); iniciarOcultos(); // tras restaurar los widgets: si el estado compartido está en «escondidos», salen escondidos
   estado(); if (ajustes.fijado) abrir();
@@ -1107,7 +1140,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 45 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 47 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   { // auditoría: cada una de las 45 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
     const vs = JSON.parse(await js(win, `JSON.stringify(WVARIANTES)`)); const cortes = [];
@@ -1395,6 +1428,24 @@ async function humo() {
       if (await n(win, '#hb-lista .hb-fila') !== 3) fallos.push('widget Hábitos: la pestaña ya no tiene sus filas');
     }
     ponerWidget('habitos', false); await esp(200); }
+  // widget Juego y sus dos tarjetas: partida inventada que acaba ahora; se pone límite desde la tarjeta y se comprueba el aviso de pasado
+  { const f = path.join(app.getPath('userData'), 'uso', diaUso(Date.now()) + '.jsonl'), t = Date.now();
+    fs.appendFileSync(f, JSON.stringify({ i: Math.max(new Date().setHours(0, 0, 0, 0), t - 125 * 6e4), f: t, n: 'a', exe: 'inventado.exe', d: 'inventado', j: 'Juego Inventado' }) + '\n');
+    ponerWidget('juego', true, { tam: 'm', semana: true, juegos: true, ajustar: true }); await esp(900);
+    const wj = widgets.get('juego'), txt = w => js(w, `document.body.textContent`);
+    if (!/Juego Inventado/.test(await txt(wj)) || !/Límite sin poner/.test(await txt(wj))) fallos.push('widget Juego: falta el juego o el estado sin límite');
+    let av = avisoJuego(['limite']); await esp(900); await captura('aviso-juego-limite', av);
+    const cabe = w => js(w, `(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)(document.getElementById('aj'))`);
+    if (await n(av, '.jg-b') !== 4 || !await cabe(av)) fallos.push('aviso de límite: faltan botones o no cabe');
+    await js(av, `(() => { for (let i = 0; i < 3; i++) document.querySelector('.jg-b[data-que=dia][data-s="-1"]').click(); document.querySelector('[data-a=guardar]').click(); })()`); await esp(600);
+    if (!av.isDestroyed() || leerJuego().limites['d' + diaUso(t)] !== 30) fallos.push('aviso de límite: no guarda 30 min o no se cierra');
+    if (!/de más|alcanzado/.test(await txt(wj)) || await n(wj, 'progress.alto') !== 1) fallos.push('widget Juego: no marca que se ha pasado');
+    await captura('widget-juego', wj);
+    await js(wj, `document.querySelector('.jg-b[data-que=semana][data-s="1"]').click()`); await esp(400);
+    if (leerJuego().limites['s' + Juego.claves(t).s] !== 660) fallos.push('widget Juego: el botón + no sube el límite de la semana');
+    av = avisoJuego(['dia', 'semana']); await esp(900); await captura('aviso-juego-pasado', av);
+    if (!/Te has pasado/.test(await txt(av)) || !await cabe(av)) fallos.push('aviso de pasado: no sale o no cabe');
+    av.destroy(); ponerWidget('juego', false); await esp(200); }
   // widgets mini: 'paraguas' y 'semana' pintan su cuadro
   for (const q of ['paraguas', 'semana']) {
     ponerWidget('mini', true, { tam: 'm', que: q }); await esp(900);

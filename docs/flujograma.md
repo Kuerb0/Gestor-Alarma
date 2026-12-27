@@ -25,6 +25,7 @@ flowchart TD
         PW[posicion_widgets.js]
         CU[categorias_uso.js]
         US[uso.js]
+        JU[juego.js<br/>tiempo de juego y límites]
         SY[sync_movil.js]
         HB[habitos.js<br/>días, estados y racha]
         NA[notas_arbol.js]
@@ -39,7 +40,9 @@ flowchart TD
     EF --> M[main.js<br/>proceso principal]
     PU2 --> M
     AL[alarmas.js<br/>motor de alarmas] --> M
-    PC[pantalla_completa.ps1<br/>vigía y uso de apps] --> US
+    PC[pantalla_completa.ps1<br/>vigía, uso de apps y juegos] --> US
+    US --> JU
+    JU --> AJ[aviso_juego.js<br/>tarjeta de límite y de pasado]
     M --> PL[preload.js<br/>lista blanca de canales]
     PL --> PA[panel.js<br/>pestana_alarmas.js<br/>pestana_habitos.js]
     PL --> WI[widget.js]

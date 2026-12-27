@@ -498,3 +498,12 @@ select.campo option { background: #111; color: #fff; }
 .hb-arch { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: var(--sec); }
 #hb-form[hidden], #hb-form [hidden], #hb-nuevo[hidden] { display: none; }
 .hb-racha { display: inline-flex; align-items: center; gap: 3px; } .hb-racha .hb-fuego { color: #e8590c; } .hb-racha b { font-weight: 700; }
+/* widget Juego y su tarjeta de aviso (graficos.js htmlJuego, aviso_juego.js) */
+.jg-big { font-size: 34px; font-weight: 700; line-height: 1; margin: 2px 0 12px; } .jg-big.pasado, .jg-f.pasado small { color: var(--rojo); }
+.jg-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; } .jg-l > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jg-l b { color: var(--txt); font-weight: 600; white-space: nowrap; }
+.jg-f progress + .jg-l { margin-top: 6px; } .jg-pm { display: flex; gap: 4px; flex: none; }
+.jg-b { width: 24px; height: 20px; padding: 0; border-radius: 10px; font-size: 14px; line-height: 1; color: var(--txt); background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--b2); }
+.jg-js { margin-top: 10px; display: grid; gap: 4px; font-size: 12px; color: var(--sec); } .jg-ya { font-size: 11px; color: var(--rojo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aj { position: fixed; inset: 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: var(--tinte); border: 1px solid var(--b1); border-radius: 20px; }
+.aj h1 { font-size: 16px; font-weight: 600; } .aj h1.mal { color: #ff6b5e; } .aj p { color: var(--sec); } .aj p b { color: var(--txt); } .aj .jg-l b { margin-left: auto; } .aj .jg-b { width: 34px; height: 26px; }
+.aj-p { display: flex; gap: 8px; margin-top: auto; } .aj-b { flex: 1; height: 34px; font-size: 13px; color: var(--txt); background: var(--vidrio-h); } .aj-b.si { background: var(--txt); color: #000; }

@@ -1,5 +1,6 @@
 # Vigila si hay una app en pantalla completa (juego, vídeo, presentación) y escribe 1 o 0 cada vez que cambia. Lo lanza main.js y vive con él.
 # Dos pistas: el estado de notificaciones de Windows (ocupado / D3D a pantalla completa / presentación) y si la ventana activa tapa entero su monitor.
+# Alt+Tab, la vista de tareas (Win+Tab) y el recorte de pantalla también lo tapan, pero no son una app: mientras están delante se conserva el estado que hubiera.
 # Además recoge el uso de apps (líneas «U {json}», ver uso.js): activa cada 1 s, visibles/segundo plano cada 5 s, fondo cada 60 s.
 param([int]$Excluir = 0, [string]$Propio = '')
 $ErrorActionPreference = 'Stop'
@@ -12,8 +13,20 @@ public static class PC {
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MI i);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   public struct R { public int L, T, Rr, B; }
   [StructLayout(LayoutKind.Sequential)] public struct MI { public int cb; public R mon, work; public uint f; }
+  // Capas de Windows que tapan el monitor un momento (Alt+Tab, vista de tareas, recorte)
+  public static bool EsCapa(string clase, string proceso) {
+    return clase == "ForegroundStaging" || clase == "MultitaskingViewFrame" || clase.StartsWith("XamlExplorerHostIslandWindow") || proceso == "snippingtool" || proceso == "screenclippinghost";
+  }
+  public static bool Capa() {
+    IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+    var c = new StringBuilder(64); GetClassName(h, c, 64);
+    uint p; GetWindowThreadProcessId(h, out p); string n = "";
+    try { using (var q = System.Diagnostics.Process.GetProcessById((int)p)) n = q.ProcessName.ToLowerInvariant(); } catch {}
+    return EsCapa(c.ToString(), n);
+  }
   public static bool Completa() {
     // Las fichas y el panel viven en el monitor principal: solo cuenta lo que pasa ahí (una app a pantalla completa en otro monitor no los esconde)
     IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
@@ -101,18 +114,34 @@ function Datos([string]$ruta, $pid_) {
   $n = 'desconocido'; try { $n = (Get-Process -Id $pid_ -ErrorAction Stop).ProcessName } catch {}  # proceso elevado: no se puede abrir
   @{ exe = $n.ToLower() + '.exe'; d = $n }
 }
+# Juegos: por la carpeta (Steam, Xbox, Epic, GOG, Riot) o porque Windows lo tiene en su lista de juegos (Game Bar). Devuelve su nombre o ''
+$juegos = @{}; $proxJ = [DateTime]::MinValue
+function JuegosDeWindows { try { @(Get-ItemProperty 'HKCU:\System\GameConfigStore\Children\*' -ErrorAction Stop | ForEach-Object { $_.MatchedExeFullPath } | Where-Object { $_ }) } catch { @() } }
+function Juego([string]$ruta) {
+  if (-not $ruta) { return '' }
+  if (-not $juegos.ContainsKey($ruta)) {
+    $n = ''
+    if ($ruta -match '\\(?:steamapps\\common|XboxGames|Epic Games|GOG Games|GOG Galaxy\\Games|Riot Games)\\([^\\]+)\\') {
+      $c = $Matches[1]; if (@('wallpaper_engine', 'Steamworks Shared', 'Steam Controller Configs', 'SteamVR', 'Launcher', 'Riot Client') -notcontains $c) { $n = $c }
+    } elseif ((JuegosDeWindows) -contains $ruta) { if ($ruta -match 'minecraft') { $n = 'Minecraft' } else { $n = (Datos $ruta 0).d } }
+    $juegos[$ruta] = $n
+  }
+  $juegos[$ruta]
+}
 function Linea($o) { [Console]::Out.WriteLine('U ' + (ConvertTo-Json -InputObject $o -Compress -Depth 5)); [Console]::Out.Flush() }
 $sesion = (Get-Process -Id $PID).SessionId
-$antes = $null; $ultA = $null; $prox5 = [DateTime]::MinValue; $prox60 = [DateTime]::MinValue
+$antes = $null; $previa = 0; $ultA = $null; $prox5 = [DateTime]::MinValue; $prox60 = [DateTime]::MinValue
 while ($true) {
-  $v = try { [int][PC]::Completa() } catch { 0 }
+  # para esconder hacen falta dos lecturas seguidas (otra capa de un instante no cuenta); para volver basta una
+  $v = try { if ([PC]::Capa()) { [int]$antes } else { $lee = [int][PC]::Completa(); $dos = $lee -and ($previa -or $antes -eq 1); $previa = $lee; [int]$dos } } catch { 0 }
   if ($v -ne $antes) { [Console]::Out.WriteLine($v); [Console]::Out.Flush(); $antes = $v }
   $ahora = [DateTime]::UtcNow
   if ($uso) {
+    if ($ahora -ge $proxJ) { $juegos.Clear(); $proxJ = $ahora.AddMinutes(10) }  # un juego recién instalado entra en la lista de Windows más tarde
     try {  # activa, cada 1 s, solo si cambia algo
       $a = [UW]::Activa(); $ina = ([UW]::Inactivo() -ge 300) -and ($v -eq 0)
-      if ($a) { $x = Datos $a.Ruta $a.Pid; $act = [ordered]@{ k = 'a'; exe = $x.exe; d = $x.d; t = $a.T; i = $ina } } else { $act = [ordered]@{ k = 'a'; exe = ''; d = ''; t = ''; i = $ina } }
-      $clave = $act.exe + '|' + $act.t + '|' + $act.i
+      if ($a) { $x = Datos $a.Ruta $a.Pid; $act = [ordered]@{ k = 'a'; exe = $x.exe; d = $x.d; t = $a.T; i = $ina; j = (Juego $a.Ruta) } } else { $act = [ordered]@{ k = 'a'; exe = ''; d = ''; t = ''; i = $ina } }
+      $clave = $act.exe + '|' + $act.t + '|' + $act.i + '|' + $act.j
       if ($clave -ne $ultA) { Linea $act; $ultA = $clave }
     } catch {}
     if ($ahora -ge $prox5) {

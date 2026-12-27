@@ -17,6 +17,8 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `ajustes_widget.js` | controles visuales por widget (letra, opacidad, acento) y migración del esquema de `ajustes.json`. |
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
+| `juego.js` | tiempo de juego de hoy y de la semana a partir de los tramos de uso, límites y cuándo avisar. |
+| `aviso_juego.html`, `aviso_juego.js` | tarjeta de aviso del tiempo de juego (`avisoJuego` en `main.js`): elegir límite o «te has pasado». |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
 | `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
 | `notas.html`, `notas.js`, `notas.css` | ventana grande de Notas (`abrirNotasApp` en `main.js`): árbol, burbujas y editor con tablas y autoguardado; usa `notas_arbol`, `notas_burbujas` y `notas_tablas`. |

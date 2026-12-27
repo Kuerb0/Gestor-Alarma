@@ -1,12 +1,12 @@
 // Seguimiento de uso de apps: convierte las líneas del vigía (pantalla_completa.ps1) en tramos por día (<dir>/AAAA-MM-DD.jsonl). Solo recoge y guarda.
-// Tramo: { i, f, n, exe, d, t?, cpu? } con i/f en ms; n = a (activa) | v (visible) | s (segundo plano) | b (fondo) | i (inactivo).
+// Tramo: { i, f, n, exe, d, t?, j?, cpu? } con i/f en ms; j = nombre del juego si el vigía reconoce la ruta como juego (solo n = a); n = a (activa) | v (visible) | s (segundo plano) | b (fondo) | i (inactivo).
 const fs = require('fs'), path = require('path');
 const HUECO = 30e3, LARGO = 5 * 60e3, MIN = 1e3; // huecos > 30 s cierran todo; los tramos se parten cada 5 min; menos de 1 s se descarta
 const p2 = n => String(n).padStart(2, '0');
 const dia = ms => { const d = new Date(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const sigMedianoche = ms => { const d = new Date(ms); d.setHours(24, 0, 0, 0); return d.getTime(); };
 const txt = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-const clave = o => o.n === 'b' ? 'b|' + o.exe : o.n + '|' + o.exe + '|' + (o.t || '');
+const clave = o => o.n === 'b' ? 'b|' + o.exe : o.n + '|' + o.exe + '|' + (o.t || '') + '|' + (o.j || '');
 
 function crear({ dir, ahora = Date.now }) {
   const abiertos = new Map(); // clave -> { i, n, exe, d, t?, cpu0?, cpu? }
@@ -22,6 +22,7 @@ function crear({ dir, ahora = Date.now }) {
       if (fin - i >= MIN) {
         const tr = { i, f: fin, n: o.n, exe: o.exe, d: o.d };
         if (o.t) tr.t = o.t;
+        if (o.j) tr.j = o.j;
         if (cpu !== null) tr.cpu = Math.round(cpu * (fin - i) / total * 10) / 10;
         escribir(tr);
       }
@@ -36,7 +37,7 @@ function crear({ dir, ahora = Date.now }) {
   function partir(t) { // tramos largos: se cierran y se reabren, así un cierre brusco pierde ≤ 5 min
     for (const o of abiertos.values()) if (t - o.i >= LARGO) { cerrarUno(o, t); o.i = t; o.cpu0 = o.cpu; }
   }
-  const fich = (x, n) => x && typeof x === 'object' ? { n, exe: txt(x.exe, 260).toLowerCase(), d: txt(x.d, 200), ...(typeof x.t === 'string' && x.t ? { t: x.t.slice(0, 300) } : {}) } : null;
+  const fich = (x, n) => x && typeof x === 'object' ? { n, exe: txt(x.exe, 260).toLowerCase(), d: txt(x.d, 200), ...(typeof x.t === 'string' && x.t ? { t: x.t.slice(0, 300) } : {}), ...(n === 'a' && typeof x.j === 'string' && x.j ? { j: x.j.slice(0, 80) } : {}) } : null;
 
   function entrada(linea, t) {
     try {
@@ -81,9 +82,10 @@ function crear({ dir, ahora = Date.now }) {
   }
   function abiertosAhora(t = ahora()) { // copia de los tramos abiertos como si se cerraran en t (sin tocar el estado, sin cpu)
     const r = [];
-    try { for (const o of abiertos.values()) if (t - o.i >= MIN) { const tr = { i: o.i, f: t, n: o.n, exe: o.exe, d: o.d }; if (o.t) tr.t = o.t; r.push(tr); } } catch {}
+    try { for (const o of abiertos.values()) if (t - o.i >= MIN) { const tr = { i: o.i, f: t, n: o.n, exe: o.exe, d: o.d }; if (o.t) tr.t = o.t; if (o.j) tr.j = o.j; r.push(tr); } } catch {}
     return r;
   }
+  const vivo = (t = ahora()) => ultima !== 0 && t - ultima <= HUECO; // el vigía escribe cada 5 s: si calla (suspensión, caída), lo abierto no es de fiar
   function limpiar(t = ahora()) { // borra los ficheros de hace más de 365 días
     try {
       for (const f of fs.readdirSync(dir)) {
@@ -92,6 +94,6 @@ function crear({ dir, ahora = Date.now }) {
       }
     } catch {}
   }
-  return { entrada, pausar, pausado, cerrar, leerDias, abiertos: abiertosAhora, limpiar };
+  return { entrada, pausar, pausado, cerrar, leerDias, abiertos: abiertosAhora, vivo, limpiar };
 }
 module.exports = { crear };
