@@ -20,7 +20,7 @@ Estado: en uso, versión en `package.json` (publicada como Release de GitHub `Ku
 - La versión visible en la UI sale de package.json (app.getVersion); no la dupliques. El proceso principal la pasa al preload (`--version-app=`) que dibuja la etiqueta `vX.Y.Z` fija y la pone en el título de la ventana.
 - Antes de dar algo por terminado: `npm test` (y `npm run humo` si tocaste `main.js`, `panel.*` o `widget.*`).
 - Probar y escribir primero la prueba cuando se cambie lógica pura; no tocar a la vez lógica y estilo.
-- La posición y el tamaño de un widget guardados **mandan**: solo los cambia el usuario (soltar tras arrastrar, soltar un borde, duplicar). Windows puede moverlos o reescalarlos y eso nunca se guarda (`docs/widgets.md`).
+- La posición y el tamaño de un widget guardados **mandan**: solo los cambia el usuario (soltar tras arrastrar, soltar un borde, duplicar, sacarlo de la galería o la bandeja: sale al centro). Windows puede moverlos o reescalarlos y eso nunca se guarda (`docs/widgets.md`).
 - Los widgets se repintan con `morph()` (`graficos.js`), nunca con `innerHTML` entero, para no perder hover, foco ni scroll.
 - Estado compartido con Consumo y Bancos (Ctrl+Alt+J): `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json`; compartir el estado, no la tecla.
 - Sincronización con el móvil: cada equipo escribe SOLO su fichero `nothing-<equipo>.json`; gana el `mod` más reciente por id. Ver `docs/datos.md`.

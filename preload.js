@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'habitos', 'juego', 'widget:tema', 'nota-abrir'];
+const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'habitos', 'juego', 'lectura', 'widget:tema', 'nota-abrir'];
 contextBridge.exposeInMainWorld('api', {
   on: (canal, fn) => { if (CANALES.includes(canal)) ipcRenderer.on(canal, (_, d) => fn(d)); },
   abrirCorreo: id => ipcRenderer.send('abrir-correo', id),
@@ -30,8 +30,13 @@ contextBridge.exposeInMainWorld('api', {
   habitosGuardar: h => ipcRenderer.invoke('habitos:guardar', h),
   habitosBorrar: id => ipcRenderer.invoke('habitos:borrar', id),
   habitosMarcar: (id, dia, e) => ipcRenderer.invoke('habitos:marcar', id, dia, e),
+  lecturaPoner: v => ipcRenderer.send('lectura:poner', v), // empezar / terminar el modo lectura
+  lecturaAbrir: app => ipcRenderer.invoke('lectura:abrir', app), // whatsapp | zapfast | ytmusic; devuelve '' o el motivo del fallo
   juegoLeer: () => ipcRenderer.invoke('juego:leer'),
-  juegoLimite: (que, min) => ipcRenderer.invoke('juego:limite', que, min), // que = 'dia' | 'semana'; 0 = sin límite
+  juegoLimite: min => ipcRenderer.invoke('juego:limite', min), // solo hoy; 0 = sin límite
+  juegoPlan: p => ipcRenderer.invoke('juego:plan', p), // minutos de lunes a domingo
+  juegoElegir: () => ipcRenderer.send('juego:elegir'),
+  juegoSigue: () => ipcRenderer.send('juego:sigue'), // cada toque vuelve a dar un minuto a la tarjeta
   juegoCerrarAviso: () => ipcRenderer.send('juego:cerrar-aviso'),
   usoCategorias: () => ipcRenderer.invoke('uso:categorias'),
   usoGuardarCategorias: c => ipcRenderer.invoke('uso:guardarCategorias', c),

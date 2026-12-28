@@ -23,33 +23,35 @@ const tr = (i, min, d = 'Factorio', extra = {}) => ({ i, f: i + min * M, n: 'a',
   const r = J.resumen(l, {}, en(27, 12));
   assert.strictEqual(r.hoy, 55 * M); assert.strictEqual(r.semana, 125 * M);
   assert.deepStrictEqual(r.juegos, [{ d: 'CK3', ms: 30 * M }, { d: 'Factorio', ms: 25 * M }]);
-  assert.strictEqual(r.limHoy, null); assert.strictEqual(r.limSem, null); assert.strictEqual(r.jugando, null);
+  assert.strictEqual(r.limHoy, null); assert.deepStrictEqual(r.dias.map(x => x.ms / M), [0, 0, 0, 60, 0, 10, 55]); assert.deepStrictEqual(r.dias.map(x => x.hoy), [false, false, false, false, false, false, true]); assert.strictEqual(r.jugando, null);
   assert.strictEqual(J.resumen(l, {}, en(27, 12), tr(en(27, 11), 60)).jugando, 'Factorio');
 }
-{ // límites: valen para ese día o esa semana; al siguiente quedan solo como sugerencia
-  let e = J.ponLimite({}, 'dia', 120, en(27, 10)); e = J.ponLimite(e, 'semana', 600, en(27, 10));
-  let r = J.resumen([], e, en(27, 12)); assert.strictEqual(r.limHoy, 120); assert.strictEqual(r.limSem, 600);
-  r = J.resumen([], e, en(28, 12)); assert.strictEqual(r.limHoy, null); assert.strictEqual(r.limSem, null); assert.strictEqual(r.sugHoy, 120); assert.strictEqual(r.sugSem, 600);
-  assert.strictEqual(J.resumen([], J.ponLimite(e, 'dia', 0, en(27, 11)), en(27, 12)).limHoy, 0, '0 = sin límite');
-  assert.strictEqual(J.resumen([], J.ponLimite({}, 'dia', 9999, en(27, 11)), en(27, 12)).limHoy, 1440);
-  for (const m of [NaN, 'x', null, -5]) assert.deepStrictEqual(J.ponLimite(e, 'dia', m, en(27, 11)), e);
-  assert.deepStrictEqual(J.ponLimite(e, 'otro', 5, en(27, 11)), e);
-  assert.deepStrictEqual(J.sanear('basura'), J.sanear({})); assert.strictEqual(J.sanear({ limites: { '2026-12-27': 'x' } }).limites['2026-12-27'], undefined);
+const PLAN = [60, 60, 60, 60, 120, 180, 180];
+{ // plan: horas de cada día, se repite cada semana; un cambio suelto vale solo para ese día
+  let e = J.ponPlan({}, PLAN, en(24, 10)); // jueves
+  let r = J.resumen([], e, en(24, 12)); assert.strictEqual(r.limHoy, 60); assert.deepStrictEqual(r.dias.map(x => x.lim), PLAN);
+  e = J.ponLimite(e, 90, en(24, 13)); assert.strictEqual(J.resumen([], e, en(24, 14)).limHoy, 90); assert.deepStrictEqual(e.plan, PLAN);
+  assert.strictEqual(J.resumen([], e, en(25, 12)).limHoy, 120); assert.strictEqual(J.resumen([], e, en(31, 12)).limHoy, 60, 'el jueves siguiente vuelve al plan');
+  assert.strictEqual(J.resumen([], J.ponPlan(e, [0, 0, 0, 30, 0, 0, 0], en(24, 15)), en(24, 16)).limHoy, 30, 'un plan nuevo manda desde hoy');
+  assert.strictEqual(J.resumen([], J.ponLimite({}, 120, en(27, 10)), en(28, 12)).limHoy, null, 'sin plan, el límite suelto no pasa a mañana');
+  assert.strictEqual(J.resumen([], J.ponLimite({}, 9999, en(27, 11)), en(27, 12)).limHoy, 1440);
+  for (const m of [NaN, 'x', null, -5]) assert.deepStrictEqual(J.ponLimite(e, m, en(24, 16)), e);
+  for (const p of [null, 'x', [1, 2], [1, 2, 3, 4, 5, 6, 'x'], [1, 2, 3, 4, 5, 6, -1]]) assert.deepStrictEqual(J.ponPlan(e, p, en(24, 16)), e);
+  assert.deepStrictEqual(J.sanear('basura'), J.sanear({})); assert.deepStrictEqual(J.sanear({ limites: { 'd2026-12-27': 'x', 's2026-12-21': 600 } }).limites, {}, 'el total semanal de la 1.48.0 se ignora');
 }
 { // avisos
   const t = en(27, 12), rev = (min, e, jugando = 'CK3', ahora = t) => J.revisar({ ...J.resumen([tr(ahora - min * M, min)], e, ahora), jugando }, e, ahora);
   let x = rev(0.5, {}); assert.deepStrictEqual(x.avisos, [], 'el primer minuto no pregunta');
   x = rev(2, {}); assert.deepStrictEqual(x.avisos, ['limite']);
-  assert.deepStrictEqual(rev(5, x.est).avisos, [], 'solo pregunta una vez al día');
+  assert.deepStrictEqual(rev(5, x.est).avisos, [], 'solo pregunta una vez al día'); assert.deepStrictEqual(rev(5, x.est, 'CK3', en(28, 12)).avisos, ['limite'], 'sin plan, pregunta cada día');
   assert.deepStrictEqual(rev(2, {}, null).avisos, [], 'sin jugar no pregunta');
-  let e = J.ponLimite(x.est, 'dia', 60, t);
-  assert.deepStrictEqual(rev(59, e).avisos, []);
-  x = rev(60, e); assert.deepStrictEqual(x.avisos, ['dia']); assert.deepStrictEqual(rev(70, x.est).avisos, [], 'solo avisa una vez');
-  e = J.ponLimite(x.est, 'dia', 90, t); assert.deepStrictEqual(rev(80, e).avisos, []); x = rev(91, e); assert.deepStrictEqual(x.avisos, ['dia'], 'ampliar el límite vuelve a avisar');
-  assert.deepStrictEqual(rev(95, J.ponLimite(x.est, 'dia', 30, t)).avisos, [], 'bajarlo después no repite');
-  e = J.ponLimite(J.ponLimite({}, 'dia', 60, t), 'semana', 60, t); assert.deepStrictEqual(rev(61, e).avisos, ['dia', 'semana']);
-  assert.deepStrictEqual(rev(300, J.ponLimite({}, 'dia', 0, t)).avisos, [], 'sin límite no avisa');
-  assert.deepStrictEqual(rev(61, e, null).avisos, [], 'fuera del juego no molesta');
+  const p = J.ponPlan({}, PLAN, en(21, 12)); assert.deepStrictEqual(rev(5, p, 'CK3', en(23, 12)).avisos, [], 'con plan no pregunta entre semana');
+  x = rev(5, p, 'CK3', en(29, 12)); assert.deepStrictEqual(x.avisos, ['limite'], 'semana nueva: propone el plan otra vez'); assert.deepStrictEqual(rev(9, x.est, 'CK3', en(30, 12)).avisos, []);
+  assert.deepStrictEqual(rev(59, p, 'CK3', en(22, 12)).avisos, []); x = rev(60, p, 'CK3', en(22, 12)); assert.deepStrictEqual(x.avisos, ['dia']); assert.deepStrictEqual(rev(61, x.est, 'CK3', en(23, 12)).avisos, ['dia'], 'cada día avisa por su cuenta');
+  let e = J.ponLimite(x.est, 60, t); x = rev(60, e); assert.deepStrictEqual(x.avisos, ['dia']); assert.deepStrictEqual(rev(70, x.est).avisos, [], 'solo avisa una vez');
+  e = J.ponLimite(x.est, 90, t); assert.deepStrictEqual(rev(80, e).avisos, []); x = rev(91, e); assert.deepStrictEqual(x.avisos, ['dia'], 'ampliar el límite vuelve a avisar');
+  assert.deepStrictEqual(rev(95, J.ponLimite(x.est, 30, t)).avisos, [], 'bajarlo después no repite');
+  assert.deepStrictEqual(rev(300, J.ponLimite({}, 0, t)).avisos, [], 'sin límite no avisa'); assert.deepStrictEqual(rev(61, J.ponLimite({}, 60, t), null).avisos, [], 'fuera del juego no molesta');
 }
 { // uso.js guarda el nombre del juego y sabe si el vigía sigue vivo
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'juego-test-')), t0 = en(27, 10), u = crear({ dir, ahora: () => t0 });

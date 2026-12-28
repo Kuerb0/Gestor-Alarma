@@ -138,7 +138,7 @@ function detalles(hs, o = {}) {
   return s ? `<div class="det">${s}</div>` : '';
 }
 // Galería de widgets (pestaña «Widgets»): cada variante = un tipo + su configuración completa. WANCHO = ancho real de la ventana (como en main.js).
-const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, habitos: { p: 260, m: 320, g: 420 }, juego: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
+const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, habitos: { p: 260, m: 320, g: 420 }, juego: { p: 260, m: 320, g: 420 }, lectura: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
 const WVARIANTES = [
   { tipo: 'tiempo', nombre: 'Tiempo · Gráfico', cfg: { tam: 'p', ciu: false, graf: true, ico: false, lluvia: false, tmp: true, res: false, det: false, dias: false, ndias: 5 } },
   { tipo: 'tiempo', nombre: 'Tiempo · Ahora y próximos días', cfg: { tam: 'p', ciu: false, graf: false, ico: true, lluvia: true, tmp: true, res: true, det: false, dias: true, ndias: 3 } },
@@ -171,6 +171,8 @@ const WVARIANTES = [
   { tipo: 'habitos', nombre: 'Hábitos · Compacto', cfg: { tam: 'p', racha: false } },
   { tipo: 'juego', nombre: 'Juego · Normal', cfg: { tam: 'm', semana: true, juegos: true, ajustar: true } },
   { tipo: 'juego', nombre: 'Juego · Solo hoy', cfg: { tam: 'p', semana: false, juegos: false, ajustar: false } },
+  { tipo: 'lectura', nombre: 'Lectura · Con apps', cfg: { tam: 'm', apps: true } },
+  { tipo: 'lectura', nombre: 'Lectura · Solo botón', cfg: { tam: 'p', apps: false } },
   { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
   { tipo: 'alarmas', nombre: 'Alarmas · Solo Atención', cfg: { tam: 'm', n: 5, solo: 'atencion' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
@@ -405,20 +407,30 @@ function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que 
   return cab + aviso + `<div class="wt-lista hb-lw wt-${['p', 'm', 'g'].includes(o.tam) ? o.tam : 'm'}">${cuerpo}</div>`;
 }
 
-// Tiempo de juego (widget, galería y tarjeta de aviso). `j` = resumen de juego.js: hoy/semana en ms, límites en minutos (null = sin decidir, 0 = sin límite)
+// Tiempo de juego (widget, galería y tarjeta de aviso). `j` = resumen de juego.js: ms jugados y límites en minutos (null = sin decidir, 0 = sin límite)
 const durJuego = ms => { const m = Math.floor(ms / 6e4), h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; };
-const pasoJuego = (que, min, s) => { const p = que === 'dia' ? 30 : 60; return Math.max(0, Math.min(que === 'dia' ? 1440 : 10080, s > 0 ? (Math.floor(min / p) + 1) * p : (Math.ceil(min / p) - 1) * p)); }; // de media en media hora (día) o de hora en hora (semana)
-const pasosJuego = (que, n) => `<button class="jg-b" data-que="${que}" data-s="-1" aria-label="${n}: bajar el límite" title="Bajar el límite">−</button><button class="jg-b" data-que="${que}" data-s="1" aria-label="${n}: subir el límite" title="Subir el límite">+</button>`;
+const cortoJuego = min => min === null ? '–' : !min ? '∞' : Math.floor(min / 60) + ':' + String(Math.floor(min % 60)).padStart(2, '0'); // para las columnas de los 7 días
+const pasoJuego = (min, s) => Math.max(0, Math.min(1440, s > 0 ? (Math.floor(min / 30) + 1) * 30 : (Math.ceil(min / 30) - 1) * 30)); // de media en media hora
+const DIAS_JG = [['L', 'Lunes'], ['M', 'Martes'], ['X', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
+const botonJuego = (s, n, dia = '') => `<button class="jg-b" data-dia="${dia}" data-s="${s}" aria-label="${n}: ${s > 0 ? 'subir' : 'bajar'} el límite" title="${s > 0 ? 'Subir' : 'Bajar'} el límite">${s > 0 ? '+' : '−'}</button>`;
 function htmlJuego(j, o = {}) {
   if (!j) return ESQ;
-  const fila = (que, n, ms, lim) => {
-    const max = lim * 6e4, pasado = lim > 0 && ms >= max;
-    const txt = lim === null ? 'Límite sin poner' : !lim ? 'Sin límite' : pasado ? (ms - max >= 6e4 ? durJuego(ms - max) + ' de más' : 'Límite alcanzado') : 'Quedan ' + durJuego(Math.ceil((max - ms) / 6e4) * 6e4);
-    return `<div class="barra jg-f${pasado ? ' pasado' : ''}"><div class="jg-l"><span>${n}</span><b>${durJuego(ms)}${lim ? ' / ' + durJuego(max) : ''}</b></div>${lim ? `<progress max="100" value="${Math.min(100, Math.round(ms / max * 100))}"${pasado ? ' class="alto"' : ''} aria-label="${n}"></progress>` : ''}<div class="jg-l"><small>${txt}</small>${o.ajustar === false ? '' : `<span class="jg-pm">${pasosJuego(que, n)}</span>`}</div></div>`;
-  };
+  const lim = j.limHoy, max = lim * 6e4, pasado = lim > 0 && j.hoy >= max;
+  const txt = lim === null ? 'Límite sin poner' : !lim ? 'Sin límite' : pasado ? (j.hoy - max >= 6e4 ? durJuego(j.hoy - max) + ' de más' : 'Límite alcanzado') : 'Quedan ' + durJuego(Math.ceil((max - j.hoy) / 6e4) * 6e4);
+  const hoy = `<div class="barra jg-f${pasado ? ' pasado' : ''}"><div class="jg-l"><span>Hoy</span><b>${durJuego(j.hoy)}${lim ? ' / ' + durJuego(max) : ''}</b></div>${lim ? `<progress max="100" value="${Math.min(100, Math.round(j.hoy / max * 100))}"${pasado ? ' class="alto"' : ''} aria-label="Hoy"></progress>` : ''}<div class="jg-l"><small>${txt}</small>${o.ajustar === false ? '' : `<span class="jg-pm">${botonJuego(-1, 'Hoy')}${botonJuego(1, 'Hoy')}</span>`}</div></div>`;
+  const col = (d, i) => { const m = d.lim * 6e4, mal = d.lim > 0 && d.ms >= m, v = Math.round(d.ms / 6e4); return `<div class="jg-d${d.hoy ? ' hoy' : ''}${mal ? ' pasado' : ''}" title="${DIAS_JG[i][1]}: ${durJuego(d.ms)}${d.lim ? ' de ' + durJuego(m) : ''}"><small>${DIAS_JG[i][0]}</small><b>${v ? cortoJuego(v) : '·'}</b><progress max="100" value="${d.lim ? Math.min(100, Math.round(d.ms / m * 100)) : 0}"${mal ? ' class="alto"' : ''} aria-label="${DIAS_JG[i][1]}"></progress><small>${cortoJuego(d.lim)}</small></div>`; };
+  const sem = o.semana === false ? '' : `<div class="barra jg-f jg-sem"><div class="jg-l"><span>Semana</span>${o.ajustar === false ? '' : '<button class="jg-plan" title="Elegir las horas de cada día">Horas por día</button>'}</div><div class="jg-7">${j.dias.map(col).join('')}</div></div>`;
   const estado = j.pausado ? 'Seguimiento en pausa' : j.jugando ? '● ' + esc(j.jugando) : '';
-  return `<div class="wt-cab"><span class="wt-l">JUEGO</span>${estado ? `<span class="jg-ya">${estado}</span>` : ''}</div><div class="jg-big puntos${j.limHoy && j.hoy >= j.limHoy * 6e4 ? ' pasado' : ''}">${durJuego(j.hoy)}</div><div class="barras">${fila('dia', 'Hoy', j.hoy, j.limHoy)}${o.semana === false ? '' : fila('semana', 'Semana', j.semana, j.limSem)}</div>` +
+  return `<div class="wt-cab"><span class="wt-l">JUEGO</span>${estado ? `<span class="jg-ya">${estado}</span>` : ''}</div><div class="jg-big puntos${pasado ? ' pasado' : ''}">${durJuego(j.hoy)}</div><div class="barras">${hoy}${sem}</div>` +
     (o.juegos === false || !j.juegos.length ? '' : `<div class="jg-js">${j.juegos.slice(0, 5).map(x => `<div class="jg-l"><span>${esc(x.d)}</span><b>${durJuego(x.ms)}</b></div>`).join('')}</div>`);
+}
+
+// Modo lectura (widget y galería). `l` = { desde: ms | null }; `o.msg` = aviso de una app que no se pudo abrir
+const APPS_LC = [['whatsapp', 'WhatsApp'], ['zapfast', 'ZapFast'], ['ytmusic', 'YouTube Music']];
+function htmlLectura(l, o = {}, ahora = Date.now()) {
+  const si = !!(l && l.desde);
+  return `<div class="wt-cab"><span class="wt-l">LECTURA</span></div><button class="lc-b" aria-pressed="${si}"><b>${si ? 'Leyendo · ' + durJuego(ahora - l.desde) : 'Empezar a leer'}</b><small>${si ? 'Pulsa para terminar' : 'Minimiza todo menos las 3 apps'}</small></button>` +
+    (o.apps === false ? '' : `<div class="lc-as">${APPS_LC.map(([k, n]) => `<button class="lc-a" data-app="${k}">${n}</button>`).join('')}</div>`) + (o.msg ? `<div class="lc-m" role="status">${esc(o.msg)}</div>` : '');
 }
 
 // Motor de alarmas para el panel (pestaña Inicio): `lista` = alarmas del motor, `ahora` en ms. El widget Alarmas ya no usa esto: pinta eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js).

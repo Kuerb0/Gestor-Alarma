@@ -24,4 +24,9 @@ function destinoWidget(guardado, actual, areas, anchoAuto) {
   return ok ? null : d;
 }
 
-module.exports = { posicionValida, destinoWidget, TOL };
+// Centro de un área (workArea) para un widget recién sacado; `n` = cuántos hay ya delante: cada uno sale 30 px más abajo a la derecha para que no se tapen
+function centrado(area, ancho, alto, n = 0) {
+  return { x: Math.round(area.x + Math.max(0, (area.width - ancho) / 2)) + n * 30, y: Math.round(area.y + Math.max(0, (area.height - alto) / 2)) + n * 30 };
+}
+
+module.exports = { posicionValida, destinoWidget, centrado, TOL };

@@ -46,6 +46,7 @@ flowchart TD
     M --> PL[preload.js<br/>lista blanca de canales]
     PL --> PA[panel.js<br/>pestana_alarmas.js<br/>pestana_habitos.js]
     PL --> WI[widget.js]
+    M --> LE[lectura.ps1<br/>modo lectura]
     PL --> OV[overlay.js]
     NA --> PA
     NA --> NB

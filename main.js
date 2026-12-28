@@ -296,13 +296,36 @@ function vigilarFondoWidgets() {
     fondoW.on('exit', c => { log('widgets al fondo: el script salió ' + c); fondoW = null; });
   } catch (e) { log('widgets al fondo ' + e.message); }
 }
-app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia && vigia.kill(); } catch {} try { fondoW && fondoW.kill(); } catch {} });
+app.on('will-quit', () => { try { uso && uso.cerrar(); } catch {} try { vigia && vigia.kill(); } catch {} try { fondoW && fondoW.kill(); } catch {} try { lecturaP && lecturaP.kill(); } catch {} });
+
+// ---- modo lectura: lectura.ps1 minimiza todo menos WhatsApp, ZapFast, YouTube Music y esta app. No se guarda: al reabrir la app siempre está apagado
+const APPS_LECTURA = { whatsapp: 'WhatsApp', zapfast: 'ZapFast', ytmusic: 'YouTube Music' };
+let lecturaP = null; // proceso que vigila
+const lecturaPs = args => spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'lectura.ps1'), ...args], { windowsHide: true, stdio: 'ignore' });
+function pintarLectura(desde) { enviar('lectura', { desde }); tray && tray.setContextMenu(menu()); }
+function ponerLectura(v) {
+  if (!v) { const p = lecturaP; lecturaP = null; if (p) p.kill(); pintarLectura(null); return; }
+  if (lecturaP) return;
+  if (!HUMO) { // la prueba no minimiza las ventanas de verdad
+    const p = lecturaP = lecturaPs(['-Excluir', String(process.pid), '-Propio', process.execPath]);
+    const fin = m => { if (lecturaP !== p) return; log('modo lectura: el script salió (' + m + ')'); lecturaP = null; pintarLectura(null); }; // si se cae, el botón no miente
+    p.on('exit', fin); p.on('error', e => fin(e.message));
+  }
+  pintarLectura(Date.now());
+}
+ipcMain.on('lectura:poner', (_, v) => ponerLectura(v === true));
+ipcMain.handle('lectura:abrir', (_, k) => new Promise(res => {
+  const n = Object.hasOwn(APPS_LECTURA, k) ? APPS_LECTURA[k] : null; if (!n || HUMO) return res('');
+  const p = lecturaPs(['-Abrir', n]);
+  p.on('error', e => { log('lectura ' + e.message); res('No se pudo abrir ' + n); });
+  p.on('exit', c => res(!c ? '' : c === 3 ? n + ' no está en el menú Inicio' : 'No se pudo abrir ' + n));
+}));
 
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
-const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, lectura: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Lectura' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar'], lectura: ['apps'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
 const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
@@ -401,7 +424,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   widgets.set(id, w);
   cargarWidget(w, id);
   if (!HUMO && temaDe(id) === 'auto' && (temaComun || TEMAS.includes(gw(id).temaMedido))) temaEf.set(id, temaComun || gw(id).temaMedido); // abrir ya con el último tema medido
-  w.webContents.on('did-finish-load', () => { ['juego', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
+  w.webContents.on('did-finish-load', () => { ['juego', 'lectura', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
   const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); if (!w.isDestroyed() && !completa && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
@@ -430,6 +453,22 @@ function notasAlFrente() {
     w.once('blur', volver);
   });
 }
+// Un widget recién sacado (galería o bandeja) sale en el centro del monitor principal y por delante de todo, para encontrarlo. Esa posición se guarda (la pidió el usuario al sacarlo).
+// Se queda delante mientras el foco siga en esta app (así se puede arrastrar a su sitio, o sacar varios); al pasar a otra ventana vuelve al fondo como los demás.
+// Tope de 60 s: si Windows no llegó a darle el foco, Electron no avisa de que se pierde.
+const delante = new Set(); let tDelante = null;
+function alFondo() { clearTimeout(tDelante); delante.forEach(w => { if (!w.isDestroyed()) { w.setAlwaysOnTop(false); w.setTitle(TITULO_W); } }); delante.clear(); }
+function alCentro(id) {
+  const w = widgets.get(id); if (HUMO || !w || w.isDestroyed()) return;
+  w.once('show', () => { // ya con su alto real y con el <title> de widget.html cargado
+    const b = w.getBounds(), p = PosW.centrado(area(), b.width, b.height, delante.size); delante.add(w);
+    w.setBounds({ ...b, ...p }); ponGw(id, p); guardarAjustes();
+    w.setTitle('Nuevo · Gestor-Alarma'); w.setAlwaysOnTop(true, 'floating'); w.moveTop(); w.focus(); // otro título: widgets_fondo.ps1 no lo hunde
+    clearTimeout(tDelante); tDelante = setTimeout(alFondo, 6e4);
+  });
+  w.once('closed', () => delante.delete(w));
+}
+app.on('browser-window-blur', () => setTimeout(() => { if (!BrowserWindow.getFocusedWindow()) alFondo(); }, 150));
 function nuevoWidget(tipo, c, desde) { // añade otro widget de `tipo`; `desde`: id del que se duplica (copia ajustes, estilo y tamaño, y sale desplazado)
   if (!WIDGETS[tipo]) return;
   if (widgetsOcultos) ponerOcultos(false); // sacar uno a mano con los widgets escondidos: vuelven todos (aquí y en las otras apps)
@@ -437,6 +476,7 @@ function nuevoWidget(tipo, c, desde) { // añade otro widget de `tipo`; `desde`:
   if (id !== tipo) ajustes.widgets = { ...ajustes.widgets, [id]: { tipo } };
   if (desde && widgets.has(desde)) { const o = gw(desde), b = widgets.get(desde).getBounds(); ponGw(id, { cfg: o.cfg, estilo: o.estilo, tema: o.tema, ancho: o.ancho, alto: o.alto, x: b.x + 28, y: b.y + 28 }); }
   ponerWidget(id, true, c);
+  if (!desde) alCentro(id); // la copia sale junto al original
   return id;
 }
 const idWidget = wc => [...widgets].find(([, w]) => !w.isDestroyed() && w.webContents === wc)?.[0];
@@ -595,7 +635,8 @@ const menu = () => Menu.buildFromTemplate([
     { label: 'Pausar hasta reanudar', click: () => pausarUso(Infinity) },
     ...(uso && uso.pausado() ? [{ type: 'separator' }, { label: 'Reanudar', click: () => pausarUso(0) }] : []),
   ] },
-  { label: 'Límite de tiempo de juego…', click: () => avisoJuego(['limite']) },
+  { label: 'Modo lectura (solo WhatsApp, ZapFast y YouTube Music)', type: 'checkbox', checked: !!(cache.lectura && cache.lectura.desde), click: i => ponerLectura(i.checked) },
+  { label: 'Horas de juego por día…', click: () => avisoJuego('limite') },
   { label: 'Widgets en el escritorio', submenu: [...Object.entries(WIDGETS).map(([t, w]) => { const n = abiertosDe(t).length; return { label: 'Añadir ' + w.nombre + (n ? ` (${n} en el escritorio)` : ''), click: () => nuevoWidget(t) }; }),
     { type: 'separator' }, { label: 'Quitar todos', enabled: widgets.size > 0, click: () => [...widgets.keys()].forEach(id => ponerWidget(id, false)) }] },
   { label: 'Iniciar con Windows', type: 'checkbox', checked: !!ajustes.iniciarConWindows, click: i => { ajustes.iniciarConWindows = i.checked; guardarAjustes(); aplicarInicio(); } },
@@ -899,23 +940,28 @@ function resumenJuego(ahora = Date.now()) {
 function ticJuego() {
   try {
     const ahora = Date.now(), r = resumenJuego(ahora), v = Juego.revisar(r, leerJuego(), ahora); enviar('juego', r); guardarJuego(v.est);
-    const pasado = v.avisos.filter(a => a !== 'limite'); if (pasado.length) avisoJuego(pasado); else if (v.avisos.length) avisoJuego(['limite']);
+    if (v.avisos.length) avisoJuego(v.avisos.includes('dia') ? 'dia' : 'limite');
   } catch (e) { log('juego ' + e.message); }
 }
-// Tarjeta abajo a la derecha, por encima del juego y sin quitarle el foco (Windows calla sus notificaciones con un juego a pantalla completa). Se cierra sola al minuto.
+// Tarjeta abajo a la derecha, por encima del juego y sin quitarle el foco (Windows calla sus notificaciones con un juego a pantalla completa). Se cierra sola al minuto sin tocarla.
+const cierraAviso = () => { clearTimeout(tAviso); const w = avisoW; tAviso = setTimeout(() => { if (w && !w.isDestroyed()) w.destroy(); }, 6e4); };
 function avisoJuego(que) {
   if (avisoW && !avisoW.isDestroyed()) avisoW.destroy();
-  const a = area(), W = 340, H = que[0] === 'limite' ? 212 : 132 + que.length * 27;
+  const a = area(), W = que === 'limite' ? 430 : 340, H = que === 'limite' ? 256 : 146;
   const w = avisoW = new BrowserWindow({ x: HUMO ? -30000 : a.x + a.width - W - 16, y: a.y + a.height - H - 16, width: W, height: H, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, icon: ICONO,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
-  w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: { que: que.join(',') } });
-  w.once('ready-to-show', () => { if (w.isDestroyed()) return; w.showInactive(); w.moveTop(); if (que[0] !== 'limite' && !HUMO) shell.beep(); });
-  clearTimeout(tAviso); tAviso = setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 6e4);
+  w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: { que } });
+  w.once('ready-to-show', () => { if (w.isDestroyed()) return; w.showInactive(); w.moveTop(); if (que === 'dia' && !HUMO) shell.beep(); });
+  cierraAviso();
   return w;
 }
+const cambiaJuego = e => { guardarJuego(e); const r = resumenJuego(); enviar('juego', r); return r; };
 ipcMain.on('juego:cerrar-aviso', () => { if (avisoW && !avisoW.isDestroyed()) avisoW.destroy(); });
 ipcMain.handle('juego:leer', () => resumenJuego());
-ipcMain.handle('juego:limite', (_, que, min) => { guardarJuego(Juego.ponLimite(leerJuego(), que, min, Date.now())); const r = resumenJuego(); enviar('juego', r); return r; });
+ipcMain.handle('juego:limite', (_, min) => cambiaJuego(Juego.ponLimite(leerJuego(), min, Date.now())));
+ipcMain.handle('juego:plan', (_, p) => cambiaJuego(Juego.ponPlan(leerJuego(), p, Date.now())));
+ipcMain.on('juego:sigue', cierraAviso);
+ipcMain.on('juego:elegir', () => avisoJuego('limite'));
 ipcMain.handle('uso:importar', (_, texto) => { const r = CatUso.importar(String(texto || '').slice(0, 2e5), leerCatsUso()); if (r.n) guardarCatsUso(r.cfg); return { n: r.n, errores: r.errores, cfg: leerCatsUso() }; });
 
 ipcMain.on('abrir-outlook', () => { try { spawn('cmd', ['/c', 'start', '', 'outlook'], { detached: true, windowsHide: true, stdio: 'ignore', cwd: require('os').homedir() }).unref(); } catch (e) { log('outlook ' + e.message); } });
@@ -1140,7 +1186,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 47 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 49 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   { // auditoría: cada una de las 45 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
     const vs = JSON.parse(await js(win, `JSON.stringify(WVARIANTES)`)); const cortes = [];
@@ -1434,18 +1480,29 @@ async function humo() {
     ponerWidget('juego', true, { tam: 'm', semana: true, juegos: true, ajustar: true }); await esp(900);
     const wj = widgets.get('juego'), txt = w => js(w, `document.body.textContent`);
     if (!/Juego Inventado/.test(await txt(wj)) || !/Límite sin poner/.test(await txt(wj))) fallos.push('widget Juego: falta el juego o el estado sin límite');
-    let av = avisoJuego(['limite']); await esp(900); await captura('aviso-juego-limite', av);
-    const cabe = w => js(w, `(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)(document.getElementById('aj'))`);
-    if (await n(av, '.jg-b') !== 4 || !await cabe(av)) fallos.push('aviso de límite: faltan botones o no cabe');
-    await js(av, `(() => { for (let i = 0; i < 3; i++) document.querySelector('.jg-b[data-que=dia][data-s="-1"]').click(); document.querySelector('[data-a=guardar]').click(); })()`); await esp(600);
-    if (!av.isDestroyed() || leerJuego().limites['d' + diaUso(t)] !== 30) fallos.push('aviso de límite: no guarda 30 min o no se cierra');
-    if (!/de más|alcanzado/.test(await txt(wj)) || await n(wj, 'progress.alto') !== 1) fallos.push('widget Juego: no marca que se ha pasado');
+    let av = avisoJuego('limite'); await esp(900); await captura('aviso-juego-limite', av);
+    const cabe = w => js(w, `(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)(document.getElementById('aj'))`), iHoy = (new Date(t).getDay() + 6) % 7;
+    if (await n(av, '.jg-b') !== 14 || !await cabe(av)) fallos.push('aviso de límite: faltan días o no cabe');
+    await js(av, `(() => { for (let i = 0; i < 3; i++) document.querySelector('.jg-b[data-dia="${iHoy}"][data-s="-1"]').click(); document.querySelector('[data-a=guardar]').click(); })()`); await esp(600);
+    if (!av.isDestroyed() || JSON.stringify(leerJuego().plan) !== JSON.stringify([0, 1, 2, 3, 4, 5, 6].map(i => i === iHoy ? 30 : 120))) fallos.push('aviso de límite: no guarda las horas de cada día o no se cierra');
+    if (!/de más|alcanzado/.test(await txt(wj)) || await n(wj, '.jg-f > progress.alto') !== 1 || await n(wj, '.jg-d.hoy.pasado') !== 1) fallos.push('widget Juego: no marca que se ha pasado');
     await captura('widget-juego', wj);
-    await js(wj, `document.querySelector('.jg-b[data-que=semana][data-s="1"]').click()`); await esp(400);
-    if (leerJuego().limites['s' + Juego.claves(t).s] !== 660) fallos.push('widget Juego: el botón + no sube el límite de la semana');
-    av = avisoJuego(['dia', 'semana']); await esp(900); await captura('aviso-juego-pasado', av);
+    av = avisoJuego('dia'); await esp(900); await captura('aviso-juego-pasado', av);
     if (!/Te has pasado/.test(await txt(av)) || !await cabe(av)) fallos.push('aviso de pasado: no sale o no cabe');
+    await js(wj, `document.querySelector('.jg-b[data-s="1"]').click()`); await esp(400);
+    if (leerJuego().limites['d' + diaUso(t)] !== 60 || leerJuego().plan[iHoy] !== 30) fallos.push('widget Juego: el botón + no sube solo el límite de hoy');
     av.destroy(); ponerWidget('juego', false); await esp(200); }
+  // widget Lectura: el botón empieza y termina (en la prueba no se lanza el script que minimiza)
+  { ponerWidget('lectura', true, { tam: 'm', apps: true }); await esp(900);
+    const wl = widgets.get('lectura'), pul = () => js(wl, `document.querySelector('.lc-b').getAttribute('aria-pressed')`);
+    if (await n(wl, '.lc-a') !== 3 || await pul() !== 'false') fallos.push('widget Lectura: faltan las 3 apps o nace encendido');
+    await captura('widget-lectura', wl);
+    await js(wl, `document.querySelector('.lc-b').click()`); await esp(300);
+    if (await pul() !== 'true' || !/Leyendo/.test(await js(wl, `document.body.textContent`))) fallos.push('widget Lectura: el botón no empieza');
+    await captura('widget-lectura-on', wl);
+    await js(wl, `document.querySelector('.lc-b').click()`); await esp(300);
+    if (await pul() !== 'false') fallos.push('widget Lectura: el botón no termina');
+    ponerWidget('lectura', false); await esp(200); }
   // widgets mini: 'paraguas' y 'semana' pintan su cuadro
   for (const q of ['paraguas', 'semana']) {
     ponerWidget('mini', true, { tam: 'm', que: q }); await esp(900);

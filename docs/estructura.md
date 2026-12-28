@@ -17,7 +17,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `ajustes_widget.js` | controles visuales por widget (letra, opacidad, acento) y migración del esquema de `ajustes.json`. |
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
-| `juego.js` | tiempo de juego de hoy y de la semana a partir de los tramos de uso, límites y cuándo avisar. |
+| `juego.js` | tiempo de juego de cada día de la semana a partir de los tramos de uso, límite de cada día (plan) y cuándo avisar. |
 | `aviso_juego.html`, `aviso_juego.js` | tarjeta de aviso del tiempo de juego (`avisoJuego` en `main.js`): elegir límite o «te has pasado». |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
 | `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
@@ -34,7 +34,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 ## Con efectos
 - `alarmas.js`: motor de alarmas (estado, disco, IPC); antes era Gestor-Alarmas.
 - `correo.js` + `outlook.ps1` / `outlook_escribir.ps1`: leer y escribir Outlook clásico. `correo.js` nunca lanza: devuelve `{ ok:false, motivo }`.
-- `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `widgets_fondo.ps1` (widgets siempre al fondo), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
+- `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `widgets_fondo.ps1` (widgets siempre al fondo), `lectura.ps1` (modo lectura: minimiza lo que no sea WhatsApp, ZapFast o YouTube Music, y abre esas tres), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
 
 ## Resto
 - `app.json`: configuración del empaquetado (`construir.py`). `package.json`: versión (fuente única), scripts, Electron.

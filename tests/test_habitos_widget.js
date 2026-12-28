@@ -64,18 +64,18 @@ test('tamaño y CSP: clases wt-p/m/g, sin style= ni on…=; la pestaña añade e
   const p = htmlHabitoFila(hab[0], marcas, HOY, { editar: true, tarjeta: true });
   assert.ok(p.includes('hb-ed') && p.includes('tarjeta'));
 });
-test('galería: dos variantes de Hábitos con ancho propio; 47 en total', () => {
+test('galería: dos variantes de Hábitos con ancho propio; 49 en total', () => {
   const v = WVARIANTES.filter(x => x.tipo === 'habitos');
   assert.strictEqual(v.map(x => x.nombre).join('|'), 'Hábitos · Normal|Hábitos · Compacto');
   assert.ok(v.every(x => ['p', 'm', 'g'].includes(x.cfg.tam) && typeof x.cfg.racha === 'boolean'));
-  assert.strictEqual(WANCHO.habitos.m, 320); assert.strictEqual(WVARIANTES.length, 47);
+  assert.strictEqual(WANCHO.habitos.m, 320); assert.strictEqual(WVARIANTES.length, 49);
 });
 test('cableado: main.js (tipo, interruptor, cache al abrir), widget.js, widget.html y panel.js', () => {
   const main = leer('main.js'), w = leer('widget.js');
   assert.ok(/habitos: \{ ancho: \{ p: 260, m: 320, g: 420 \}, nombre: 'Hábitos' \}/.test(main));
   assert.ok(main.includes("habitos: ['racha']"));
   assert.ok(/did-finish-load[^\n]*'tareas', 'habitos'\]/.test(main));
-  assert.ok(/\['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas', 'mini', 'juego'\]/.test(w));
+  assert.ok(/\['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas', 'mini', 'juego', 'lectura'\]/.test(w));
   assert.ok(w.includes('api.habitosMarcar(b.dataset.h, b.dataset.d, e)') && w.includes("marcar(b, 'skip')") && w.includes("window.addEventListener('focus', pinta)"));
   assert.ok(leer('widget.html').includes('<script src="habitos.js">'));
   assert.ok(leer('panel.js').includes('htmlHabitos(habitosW'));
