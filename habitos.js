@@ -73,7 +73,7 @@ function cuentaSemana(h, marcas, lunes) { // marcas ok y skip del hábito en la 
   return { oks, skips };
 }
 
-function siete(h, marcas, hoy, desde = hoy, n = 7) { // ventana de `n` días (7 por defecto; el widget usa 9: ayer + hoy + 7) desde `desde` (por defecto hoy)
+function siete(h, marcas, hoy, desde = hoy, n = 7) { // ventana de `n` días (7 por defecto) desde `desde` (por defecto hoy; la pestaña y el widget empiezan 3 días antes)
   // estados: ok | skip | parcial (marca; parcial = cantidad a medias de un hábito con objetivo) · fallo = tocaba, ya pasó y no hay marca (desde que se creó) · pendiente = toca hoy o después · notoca
   // cuota: sin marca el día es `libre` (marcable y neutro); solo falla el domingo de una semana pasada incumplida y sin skip (la semana de creación no falla)
   const c = creadaDe(h), cuota = h && h.periodo && h.periodo.tipo === 'cuota';
@@ -99,7 +99,6 @@ function alternar(marcas, h, dia, e, hoy, ahora) {
   if (!esDia(dia) || !esDia(hoy)) return { ok: false, motivo: 'fecha no válida' };
   if (e !== 'ok' && e !== 'skip') return { ok: false, motivo: 'estado no válido' };
   if (e === 'ok' && dia > hoy) return { ok: false, motivo: 'no se puede completar un día futuro' };
-  if (e === 'skip' && dia < hoy) return { ok: false, motivo: 'no se puede saltar un día pasado' };
   const id = idMarca(h.id, dia), actual = (marcas || []).find(x => x.id === id);
   const resto = (marcas || []).filter(x => x.id !== id);
   const obj = objetivoDe(h);
@@ -111,6 +110,15 @@ function alternar(marcas, h, dia, e, hoy, ahora) {
   }
   if (actual && actual.e === e) return { ok: true, marcas: resto };
   return { ok: true, marcas: [...resto, { id, h: h.id, d: dia, e, mod: ahora }] };
+}
+
+// ¿Se cumple el plazo de un hábito «cada N» en `dia`? Es lo que la rejilla señala con un recuadro translúcido.
+// cada N días / cada N semanas: los días que toca · cuota (veces por semana): cuando se cumplen 7 días desde la última vez hecho. Devuelve los días del plazo (0 = no).
+function plazo(h, marcas, dia) {
+  const p = h && h.periodo, c = creadaDe(h);
+  if (!p || !esDia(dia)) return 0;
+  if (p.tipo === 'cada' || p.tipo === 'semanas') return toca(h, dia) && !(esDia(c) && dia < c) ? p.n * (p.tipo === 'cada' ? 1 : 7) : 0;
+  return p.tipo === 'cuota' && ultimaVez(h, marcas, suma(dia, -1)) === 6 ? 7 : 0;
 }
 
 function rachaCuota(h, marcas, hoy, c) { // semanas naturales seguidas cumplidas; la actual suma si ya cumple pero no rompe; skip en la semana = perdonada (si no cumple, neutra; si cumple, suma)
@@ -202,6 +210,6 @@ function limpiaMarca(x) {
   return { id: idMarca(x.h, x.d), h: x.h, d: x.d, e: x.e, ...(x.e !== 'skip' && cantOk(x.c) ? { c: x.c } : {}), ...modOk(x) };
 }
 
-const API = { sumaDias: suma, toca, siete, alternar, racha, ultimaVez, progreso, cantidad, limpiaHabito, limpiaMarca, idMarca };
+const API = { sumaDias: suma, toca, siete, alternar, racha, ultimaVez, plazo, progreso, cantidad, limpiaHabito, limpiaMarca, idMarca };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Habitos = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,6 +12,9 @@ if (process.platform === 'win32') {
     ['XamlWindow', 'otra', 0], ['Chrome_WidgetWin_1', 'opera', 0], ['Window Class', 'zapfast', 0], ['UnityWndClass', 'juego', 0], ['Progman', 'explorer', 0]];
   const r = correr("Add-Type @'\n" + cs + "\n'@\n" + casos.map(([c, p]) => `[int][PC]::EsCapa('${c}','${p}')`).join('\n')).split(/\s+/).map(Number);
   casos.forEach(([c, p, v], i) => assert.strictEqual(r[i], v, c + ' / ' + p));
+  // fantasmas: una ventana normal no lo es; oculta, cloaked, de herramienta, transparente al ratón o que no se activa, sí (apps de la bandeja)
+  const f = correr("Add-Type @'\n" + cs + "\n'@\n" + [['$true', 0, 0x100, 0], ['$false', 0, 0, 1], ['$true', 2, 0, 1], ['$true', 0, 0x80, 1], ['$true', 0, 0x80020, 1], ['$true', 0, 0x08000000, 1], ['$true', 0, 0x40008, 0]].map(([v, k, x]) => `[int][PC]::EsFantasma(${v},${k},${x})`).join('\n')).split(/\s+/).map(Number);
+  assert.deepStrictEqual(f, [0, 1, 1, 1, 1, 1, 0], 'ventanas fantasma');
   // N = ventana normal, F = app a pantalla completa, C = capa de Windows
   const estados = s => correr(`Add-Type 'public static class PC { public static string S = "${s}"; public static int I = 0; public static bool Capa() { return S[I] == (char)67; } public static bool Completa() { return S[I] == (char)70; } }'
 $antes = $null; $previa = 0; $o = ''
@@ -26,4 +29,7 @@ $o`);
   assert.strictEqual(estados('FFCCFN'), '011110', 'Alt+Tab desde un juego los deja escondidos');
   assert.strictEqual(estados('CN'), '00', 'arrancar con una capa delante');
 }
+assert.ok(!/s == 2/.test(cs), 'el «ocupado» de Windows es global: no vale como pista');
+const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), ap = main.slice(main.indexOf('function aplicarCompleta'), main.indexOf('function vigilarCompleta'));
+assert.ok(!/\.hide\(\)[^\n]*widgets|widgets\.forEach/.test(ap), 'la pantalla completa no esconde los widgets');
 console.log('TEST OK');

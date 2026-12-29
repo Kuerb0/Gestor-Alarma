@@ -12,32 +12,41 @@ const hab = [
 ];
 const marcas = [{ id: 'a|2026-12-15', h: 'a', d: '2026-12-15', e: 'ok', mod: 1 }, { id: 'a|2026-12-14', h: 'a', d: '2026-12-14', e: 'ok', mod: 1 }, { id: 'a|2026-12-18', h: 'a', d: '2026-12-18', e: 'skip', mod: 1 }];
 
-test('una fila por hábito no archivado con 9 cuadrados (ayer + hoy + 7) y hoy resaltado', () => {
+test('una fila por hábito no archivado con 7 cuadrados (3 atrás, hoy y 3 adelante) y hoy resaltado', () => {
   const h = htmlHabitos({ habitos: hab, marcas }, HOY, {});
   assert.strictEqual(cuenta(h, /<tr class="hb-tr"/g), 2);
-  assert.strictEqual(cuenta(h, /<th class=/g), 10, 'fechas arriba (9 días + la esquina)'); assert.strictEqual(cuenta(h, /hb-th-hoy/g), 1);
-  assert.strictEqual(cuenta(h, /<button class="hb-d /g), 18);
-  assert.ok(h.indexOf('data-d="2026-12-15"') < h.indexOf('data-d="2026-12-16"') && h.includes('data-d="2026-12-23"') && !h.includes('data-d="2026-12-24"'), 'empieza en ayer y acaba en hoy + 7');
+  assert.strictEqual(cuenta(h, /<th class=/g), 8, 'fechas arriba (7 días + la esquina)'); assert.strictEqual(cuenta(h, /hb-th-hoy/g), 1);
+  assert.strictEqual(cuenta(h, /<button class="hb-d /g), 14);
+  assert.ok(h.includes('data-d="2026-12-13"') && !h.includes('data-d="2026-12-12"') && h.includes('data-d="2026-12-19"') && !h.includes('data-d="2026-12-20"'), 'de hoy - 3 a hoy + 3');
   assert.strictEqual(cuenta(h, /hb-hoy/g), 2);
   assert.ok(!h.includes('Archivado'));
   assert.ok(h.includes('Beber &lt;agua&gt;'), 'el nombre se escapa');
 });
 test('estados: hecho, saltado, pendiente y no toca (como en la pestaña)', () => {
   const f = htmlHabitoFila(hab[0], marcas, HOY, {});
-  assert.strictEqual(cuenta(f, /hb-skip/g), 1); assert.strictEqual(cuenta(f, /hb-pendiente/g), 6);
+  assert.strictEqual(cuenta(f, /hb-skip/g), 1); assert.strictEqual(cuenta(f, /hb-pendiente/g), 3, 'hoy, 17 y 19');
   assert.ok(htmlHabitoFila(hab[0], marcas, '2026-12-15', {}).includes('hb-ok'));
   const g = htmlHabitoFila(hab[1], marcas, HOY, {});
   assert.ok(g.includes('hb-notoca') && g.includes('hb-pendiente'));
   assert.ok(f.includes('aria-pressed="false"') && f.includes('Miércoles 16 (hoy): pendiente'));
 });
 test('colores: fallo (rojo) en días pasados sin marca, con símbolo; hecho y saltado también', () => {
-  const h = htmlHabitos({ habitos: hab, marcas }, '2026-12-17', {}); // ayer (16) sin marca en «a» = fallo; «b» (L X V) el 16 tocaba
-  assert.strictEqual(cuenta(h, /hb-fallo/g), 2);
+  const h = htmlHabitos({ habitos: hab, marcas }, '2026-12-17', {}); // del 14 al 20: el 16 sin marca en «a» = fallo; en «b» (L X V) tocaban el 14 y el 16
+  assert.strictEqual(cuenta(h, /hb-fallo/g), 3);
   assert.ok(h.includes('Miércoles 16: no hecho'));
   assert.ok(/hb-fallo[^>]*>✕</.test(h) && /hb-skip[^>]*>–</.test(h));
-  const ok = htmlHabitos({ habitos: hab, marcas }, HOY, {}); // ayer (15) hecho
+  const ok = htmlHabitos({ habitos: [hab[0]], marcas }, HOY, { desde: '2026-12-14' }); // 14 y 15 hechos
   assert.ok(/hb-ok[^>]*>✓</.test(ok) && !ok.includes('hb-fallo'));
   assert.ok(htmlHabitoFila(hab[0], marcas, '2026-12-17', { desde: '2026-12-16' }).includes('hb-fallo'), 'la pestaña también lo pinta');
+});
+test('recuadro translúcido (hb-plazo) en los hábitos «cada N», con su texto; los demás no lo llevan', () => {
+  const c = { id: 'c3', nombre: 'Regar', periodo: { tipo: 'cada', n: 3 }, creada: '2026-12-10', mod: 1 }, q = { id: 'q1', nombre: 'Piano', periodo: { tipo: 'cuota', n: 1 }, creada: '2026-11-01', mod: 1 };
+  const mq = [{ id: 'q1|2026-12-11', h: 'q1', d: '2026-12-11', e: 'ok', mod: 1 }];
+  for (const f of [h => htmlHabitoFila(h, mq, HOY, {}), h => htmlHabitos({ habitos: [h], marcas: mq }, HOY, {})]) {
+    assert.strictEqual(cuenta(f(c), /hb-plazo/g), 3, '13, 16 y 19'); assert.ok(f(c).includes('toca (cada 3 días)'));
+    assert.ok(/hb-plazo" data-h="q1" data-d="2026-12-18"/.test(f(q)) && cuenta(f(q), /hb-plazo/g) === 1 && f(q).includes('se cumplen 7 días'));
+    assert.ok(!f(hab[0]).includes('hb-plazo'));
+  }
 });
 test('racha: «Racha n» si hay y se puede ocultar; hoy pendiente no la rompe', () => {
   assert.strictEqual(H.racha(hab[0], marcas, HOY), 2);
@@ -137,7 +146,7 @@ test('sin marcas: «sin marcar»; mesdia y sí/no clásicos no rompen', () => {
   assert.ok(!htmlHabitos({ habitos: [hab[1]], marcas: [] }, HOY, {}).includes('hb-cuota'), 'sin contador si no es de cuota');
 });
 test('cabecera: una cuota ya cumplida esta semana no cuenta como «toca hoy»', () => {
-  const cq = { id: 'q', nombre: 'Abuelas', periodo: { tipo: 'cuota', n: 1 }, creada: '2026-11-01T10:00:00Z', mod: 1 };
+  const cq = { id: 'q', nombre: 'Piano', periodo: { tipo: 'cuota', n: 1 }, creada: '2026-11-01T10:00:00Z', mod: 1 };
   const mk = (h, d) => ({ id: h + '|' + d, h, d, e: 'ok', mod: 1 });
   const base = htmlHabitos({ habitos: [hab[0], cq], marcas: [] }, HOY, {});
   assert.ok(base.includes('>0/2<'), 'cuota sin cumplir: cuenta');

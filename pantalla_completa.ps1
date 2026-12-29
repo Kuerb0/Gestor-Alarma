@@ -1,5 +1,6 @@
 # Vigila si hay una app en pantalla completa (juego, vídeo, presentación) y escribe 1 o 0 cada vez que cambia. Lo lanza main.js y vive con él.
-# Dos pistas: el estado de notificaciones de Windows (ocupado / D3D a pantalla completa / presentación) y si la ventana activa tapa entero su monitor.
+# Dos pistas: Direct3D a pantalla completa exclusiva y si la ventana activa tapa entero el monitor principal. El «ocupado» de Windows no se usa: es global y
+# sigue puesto con una ventana normal delante. Tampoco cuentan las ventanas fantasma (capas invisibles o que dejan pasar el ratón, típicas de las apps de la bandeja).
 # Alt+Tab, la vista de tareas (Win+Tab) y el recorte de pantalla también lo tapan, pero no son una app: mientras están delante se conserva el estado que hubiera.
 # Además recoge el uso de apps (líneas «U {json}», ver uso.js): activa cada 1 s, visibles/segundo plano cada 5 s, fondo cada 60 s.
 param([int]$Excluir = 0, [string]$Propio = '')
@@ -16,12 +17,21 @@ public static class PC {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   public struct R { public int L, T, Rr, B; }
   [StructLayout(LayoutKind.Sequential)] public struct MI { public int cb; public R mon, work; public uint f; }
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  // Ventana que no se ve o que no es de una app: oculta, «cloaked», de herramienta (0x80), transparente al ratón (0x20) o que no se activa (0x08000000)
+  public static bool EsFantasma(bool visible, int cloaked, int ex) { return !visible || cloaked != 0 || (ex & 0x080000A0) != 0; }
+  static bool Fantasma(IntPtr h, bool soloOculta) {
+    int c; if (DwmGetWindowAttribute(h, 14, out c, 4) != 0) c = 0;
+    return EsFantasma(IsWindowVisible(h), c, soloOculta ? 0 : GetWindowLong(h, -20));
+  }
   // Capas de Windows que tapan el monitor un momento (Alt+Tab, vista de tareas, recorte)
   public static bool EsCapa(string clase, string proceso) {
     return clase == "ForegroundStaging" || clase == "MultitaskingViewFrame" || clase.StartsWith("XamlExplorerHostIslandWindow") || proceso == "snippingtool" || proceso == "screenclippinghost";
   }
   public static bool Capa() {
-    IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+    IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero || Fantasma(h, true)) return false;  // una capa que se quedó con el foco sin verse no congela el estado
     var c = new StringBuilder(64); GetClassName(h, c, 64);
     uint p; GetWindowThreadProcessId(h, out p); string n = "";
     try { using (var q = System.Diagnostics.Process.GetProcessById((int)p)) n = q.ProcessName.ToLowerInvariant(); } catch {}
@@ -32,9 +42,10 @@ public static class PC {
     IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
     var i = new MI(); i.cb = Marshal.SizeOf(typeof(MI));
     if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref i) || (i.f & 1) == 0) return false;  // 1 = MONITORINFOF_PRIMARY
-    int s; if (SHQueryUserNotificationState(out s) == 0 && (s == 2 || s == 3 || s == 4)) return true;  // ocupado, D3D, presentación
+    int s; if (SHQueryUserNotificationState(out s) == 0 && s == 3) return true;  // D3D exclusivo
     var c = new StringBuilder(64); GetClassName(h, c, 64); string k = c.ToString();
     if (k == "Progman" || k == "WorkerW" || k == "Shell_TrayWnd") return false;  // el escritorio también «tapa» el monitor
+    if (Fantasma(h, false)) return false;
     R r; if (!GetWindowRect(h, out r)) return false;
     return r.L <= i.mon.L && r.T <= i.mon.T && r.Rr >= i.mon.Rr && r.B >= i.mon.B;
   }

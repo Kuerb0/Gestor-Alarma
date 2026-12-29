@@ -35,7 +35,7 @@ assert.deepStrictEqual(s.map(x => x.estado), ['ok', 'skip', 'skip', 'notoca', 'n
 assert.strictEqual(H.siete(diaria, [], '2026-12-30')[6].dia, '2027-01-05', 'cruza de año');
 assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-10')[0].dia, '2026-12-10', 'desde otro día (semana pasada)');
 assert.strictEqual(H.siete(diaria, [], hoy, '2026-12-24')[6].dia, '2026-12-30', 'semana futura');
-// fallo: tocaba, ya pasó y no hay marca (rojo). Antes de crearse no cuenta. Ventana de n días (el widget usa ayer + hoy + 7 = 9)
+// fallo: tocaba, ya pasó y no hay marca (rojo). Antes de crearse no cuenta. Ventana de n días (aquí 9)
 s = H.siete(diaria, [m('h1', '2026-12-14', 'ok'), m('h1', '2026-12-13', 'skip')], hoy, '2026-12-13', 9);
 assert.strictEqual(s.length, 9); assert.strictEqual(s[8].dia, '2026-12-21');
 assert.deepStrictEqual(s.map(x => x.estado), ['skip', 'ok', 'fallo', 'pendiente', 'pendiente', 'pendiente', 'pendiente', 'pendiente', 'pendiente'], 'ayer sin marca = fallo; hoy pendiente');
@@ -54,7 +54,7 @@ assert.strictEqual(JSON.stringify(orig), copia, 'no muta la original');
 assert.strictEqual(H.alternar([], diaria, '2026-12-17', 'ok', hoy, 1).ok, false, 'ok en futuro no');
 assert.strictEqual(typeof H.alternar([], diaria, '2026-12-17', 'ok', hoy, 1).motivo, 'string');
 assert.strictEqual(H.alternar([], diaria, '2026-12-17', 'skip', hoy, 1).ok, true, 'skip planificado en futuro');
-assert.strictEqual(H.alternar([], diaria, '2026-12-15', 'skip', hoy, 1).ok, false, 'skip en pasado no');
+assert.strictEqual(H.alternar([], diaria, '2026-12-15', 'skip', hoy, 1).ok, true, 'skip en pasado: los días pasados se corrigen');
 assert.strictEqual(H.alternar([], diaria, '2026-12-15', 'ok', hoy, 1).ok, true, 'ok en pasado');
 assert.strictEqual(H.alternar([], { ...diaria, archivado: true }, hoy, 'ok', hoy, 1).ok, false, 'archivado no admite marcas');
 assert.strictEqual(H.alternar([], diaria, 'mal', 'ok', hoy, 1).ok, false);
@@ -73,6 +73,16 @@ assert.strictEqual(H.racha(diaria, [m('h1', '2026-12-15', 'ok'), m('h2', '2026-1
 const largo = []; for (let i = 0; i < 500; i++) { const t = Date.UTC(2026, 11, 16) - i * 864e5; largo.push(m('h1', new Date(t).toISOString().slice(0, 10), 'ok')); }
 assert.strictEqual(H.racha({ ...diaria, creada: '2020-01-01' }, largo, hoy), 400, 'tope de 400 días');
 assert.strictEqual(H.racha(diaria, largo, hoy) <= 16, true, 'no cuenta antes de crearse');
+
+// plazo: el recuadro de los hábitos «cada N»
+const plazos = (h, mk, desde, n) => H.siete(h, mk, hoy, desde, n).map(x => H.plazo(h, mk, x.dia));
+assert.deepStrictEqual(plazos(cada3, [], '2026-12-09', 8), [0, 3, 0, 0, 3, 0, 0, 3], 'cada 3 días: los días que toca, desde que se creó');
+const sem1 = { id: 'h7', nombre: 'Piano', periodo: { tipo: 'cuota', n: 1 }, creada: '2026-11-01', mod: 1 };
+assert.deepStrictEqual(plazos(sem1, [m('h7', '2026-12-10', 'ok')], '2026-12-13', 7), [0, 0, 0, 0, 7, 0, 0], 'una vez por semana: a los 7 días de la última');
+assert.deepStrictEqual(plazos(sem1, [m('h7', '2026-12-10', 'ok'), m('h7', '2026-12-14', 'ok')], '2026-12-15', 7), [0, 0, 0, 0, 0, 0, 7], 'hacerlo antes vuelve a contar desde ese día');
+assert.deepStrictEqual(plazos(sem1, [m('h7', '2026-12-10', 'ok'), m('h7', '2026-12-17', 'ok')], '2026-12-17', 1), [7], 'hacerlo justo ese día no quita el recuadro');
+assert.deepStrictEqual(plazos(sem1, [m('h7', '2026-12-10', 'skip')], '2026-12-13', 7), [0, 0, 0, 0, 0, 0, 0], 'saltado no es hecho; sin ninguna vez no hay plazo');
+assert.deepStrictEqual([H.plazo(diaria, [], hoy), H.plazo(lmv, [], hoy), H.plazo(null, [], hoy), H.plazo(cada3, [], 'mal')], [0, 0, 0, 0], 'los demás no llevan recuadro');
 
 // limpiaHabito
 assert.deepStrictEqual(H.limpiaHabito({ id: 'a', nombre: '  Beber agua ', periodo: { tipo: 'cada', n: 2 }, creada: '2026-12-01', mod: 5, archivado: true, extra: 1 }),

@@ -1,17 +1,18 @@
-// Pestaña Hábitos: rejilla de 7 días (hoy + 6), clic izquierdo = hecho, clic derecho = saltar; formulario para crear y editar.
+// Pestaña Hábitos: rejilla de 7 días (3 atrás, hoy y 3 adelante; ‹ › cambia de semana), clic izquierdo = hecho, clic derecho = saltar; formulario para crear y editar.
 // La lógica de días, estados y racha está en habitos.js (global `Habitos`); el disco y la sincronización, en main.js (api.habitos*).
 (() => {
   const $ = id => document.getElementById(id), api = window.api, H = window.Habitos;
   if (!api || !H || !$('hb-lista')) return;
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }, esc = s => String(s).replace(/[&<>"]/g, c => ESC[c]);
   const SEM = HB_SEM;
-  let datos = null, hoy = '', editId = null, verArch = false, borrando = null, tBorrar = 0, tMsg = 0;
+  let datos = null, hoy = '', editId = null, verArch = false, borrando = null, tBorrar = 0, tMsg = 0, sem = 0;
 
   function html() {
     const activos = datos.habitos.filter(h => !h.archivado), arch = datos.habitos.filter(h => h.archivado);
-    let s = activos.length ? '' : '<div class="vacio">Aún no hay hábitos. Crea el primero con «+ Nuevo hábito».</div>';
+    let s = activos.length ? hbNav(sem) : '<div class="vacio">Aún no hay hábitos. Crea el primero con «+ Nuevo hábito».</div>';
+    const desde = H.sumaDias(hoy, 7 * sem - HB_ATRAS);
     for (const h of activos) {
-      s += htmlHabitoFila(h, datos.marcas, hoy, { editar: true, tarjeta: true }); // el constructor de la fila es el mismo que usa el widget (graficos.js)
+      s += htmlHabitoFila(h, datos.marcas, hoy, { editar: true, tarjeta: true, desde }); // el constructor de la fila es el mismo que usa el widget (graficos.js)
     }
     if (arch.length) {
       s += `<button class="btn-sec hb-verarch" aria-expanded="${verArch}">Archivados (${arch.length}) ${verArch ? '▴' : '▾'}</button>`;
@@ -26,12 +27,13 @@
 
   // ---- clic izquierdo = hecho, derecho = saltar (el mismo clic otra vez lo quita); lo que no vale lo dice main.js
   async function marcar(b, e) {
-    if (!b || !b.dataset.d || b.classList.contains('hb-notoca')) return;
+    if (!b || !b.dataset.d || (b.classList.contains('hb-notoca') && b.dataset.d > hoy)) return; // un día pasado se corrige siempre, aunque no tocara
     const r = await api.habitosMarcar(b.dataset.h, b.dataset.d, e);
     if (r && r.ok === false) msg(r.motivo); else msg('');
   }
   $('hb-lista').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('hb-fl')) { sem = b.dataset.sem === '0' ? 0 : sem + +b.dataset.sem; return pinta(); }
     if (b.classList.contains('hb-d')) return marcar(b, 'ok');
     if (b.classList.contains('hb-ed')) return abreForm(b.dataset.h);
     if (b.classList.contains('hb-verarch')) { verArch = !verArch; pinta(); }

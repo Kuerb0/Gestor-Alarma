@@ -47,6 +47,7 @@ flowchart TD
     PL --> PA[panel.js<br/>pestana_alarmas.js<br/>pestana_habitos.js]
     PL --> WI[widget.js]
     M --> LE[lectura.ps1<br/>modo lectura]
+    M --> IW[inicio_windows.js<br/>tarea al iniciar sesión]
     PL --> OV[overlay.js]
     NA --> PA
     NA --> NB

@@ -23,7 +23,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
 | `notas.html`, `notas.js`, `notas.css` | ventana grande de Notas (`abrirNotasApp` en `main.js`): árbol, burbujas y editor con tablas y autoguardado; usa `notas_arbol`, `notas_burbujas` y `notas_tablas`. |
 | `notas_burbujas.js` | vista «Burbujas» del widget Notas: coloca cada nota raíz como círculo con una burbuja por descendiente (puro; lo dibuja `htmlNotas`). |
-| `habitos.js` | pestaña Hábitos: cuándo toca un hábito (diaria, días de la semana, cada N días), estado de hoy + 6 días, alternar hecho/saltado con sus reglas y racha (el salto no la rompe). Recibe «hoy» y «ahora». Se carga también como `<script>` en el panel. |
+| `habitos.js` | pestaña Hábitos: cuándo toca un hábito (diaria, días de la semana, cada N días), estado de una ventana de 7 días, plazo cumplido (recuadro), alternar hecho/saltado con sus reglas y racha (el salto no la rompe). Recibe «hoy» y «ahora». Se carga también como `<script>` en el panel. |
 | `sync_movil.js` | fusión de tareas, notas y hábitos con el móvil (formato v1). |
 | `clasificador_correo.js` | decide qué correos son importantes: puntúa por señales de Outlook (importancia, bandera), VIP, silenciados, palabras de urgencia y envíos automáticos; solo marca, nunca borra (puro). |
 | `etiquetas_correo.js` | etiquetas a mano (importante / no) de los correos: guarda, lista pendientes, evalúa las reglas contra ellas (aciertos, fallos) y sugiere VIP y silenciados (puro). |
@@ -34,6 +34,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 ## Con efectos
 - `alarmas.js`: motor de alarmas (estado, disco, IPC); antes era Gestor-Alarmas.
 - `correo.js` + `outlook.ps1` / `outlook_escribir.ps1`: leer y escribir Outlook clásico. `correo.js` nunca lanza: devuelve `{ ok:false, motivo }`.
+- `inicio_windows.js`: registra o quita la tarea programada que abre la app al iniciar sesión (`definicion` es pura; `aplicar` llama a `schtasks`).
 - `meteo.js` (Open-Meteo, sin clave), `sistema.js` + `dispositivos.ps1` (CPU, RAM, disco, baterías), `pantalla_completa.ps1` (vigía de pantalla completa y uso de apps), `widgets_fondo.ps1` (widgets siempre al fondo), `lectura.ps1` (modo lectura: minimiza lo que no sea WhatsApp, ZapFast o YouTube Music, y abre esas tres), `puente.js` (solo lectura de Post-It), `actualizar.js` (actualizador).
 
 ## Resto

@@ -493,6 +493,13 @@ select.campo option { background: #111; color: #fff; }
 .hb-parcial { background: #7fd09a; border-color: #7fd09a; color: #14301e; } /* cantidad a medias: medio tono entre pendiente y hecho */
 .hb-ult-l { margin-top: -4px; } .hb-ult, .hb-cuota { font-size: 11px; color: var(--sec); white-space: nowrap; }
 .hb-cuota { font-weight: 600; } .hb-perdonada { text-decoration: underline dotted; }
+/* plazo cumplido de un hábito «cada N» (Habitos.plazo): recuadro translúcido por encima del día, sin tapar su color ni su símbolo */
+.hb-plazo { position: relative; }
+.hb-plazo::before { content: ''; position: absolute; inset: -5px -3px; border: 1.5px solid rgba(58,134,255,.8); border-radius: 9px; background: rgba(58,134,255,.24); pointer-events: none; }
+#hb-lista > .hb-nav { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin: -4px 0 6px; }
+#hb-lista .hb-fl { background: none; border: 0; color: var(--sec); font-size: 16px; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: 6px; }
+#hb-lista .hb-fl:hover { color: var(--txt); background: rgba(128,128,128,.2); }
+#hb-lista .hb-hoyb { font-size: 11px; color: var(--ac-t); }
 .hb-hoy { box-shadow: 0 0 0 2px var(--tinte), 0 0 0 3.5px var(--txt); }
 .hb-verarch { margin: 4px 0 8px; }
 .hb-arch { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: var(--sec); }

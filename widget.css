@@ -213,6 +213,7 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .t-habitos .hb-tb { width: 100%; border-collapse: collapse; table-layout: auto; }
 .t-habitos .hb-tb th, .t-habitos .hb-tb td { border: 1px solid rgba(128,128,128,.3); padding: 0; text-align: center; }
 .t-habitos .hb-tb th { font-size: 10px; font-weight: 500; padding: 2px 0; color: var(--sec); }
+.t-habitos .hb-tb th:not(.hb-nm) { width: 12%; } /* los 7 días igual de anchos, tenga la fecha una cifra o dos */
 .t-habitos .hb-tb th small { font-size: 9px; }
 .t-habitos .hb-tb th.hb-th-hoy { background: var(--txt); color: var(--tinte); }
 .t-habitos .hb-tb .hb-nm { width: 1%; white-space: nowrap; border: 0; text-align: left; padding-right: 4px; }
@@ -233,6 +234,8 @@ body { padding: 10px; height: auto; overflow: hidden; }
 .t-habitos .hb-cuota { margin-left: 3px; font-weight: 600; } .t-habitos .hb-perdonada { text-decoration: underline dotted; }
 .t-habitos .hb-tb .hb-fallo { background: #e5484d; color: #fff; }
 .t-habitos .hb-tb .hb-hoy { position: relative; z-index: 1; outline: 2px solid var(--txt); outline-offset: 1px; } /* outline: el estilo consumo quita los box-shadow */
+.t-habitos .hb-tb .hb-plazo { position: relative; }
+.t-habitos .hb-tb .hb-plazo::before { inset: 2px; border-width: 2px; border-radius: 5px; background: rgba(58,134,255,.32); }
 .t-habitos .hb-aviso { margin-bottom: 6px; font-size: 11px; color: var(--acento); }
 #w.fijo.t-habitos .hb-lw { flex: 0 1 auto; }
 .t-habitos .hb-nav { display: flex; gap: 2px; align-items: center; }

@@ -185,7 +185,7 @@ function iniciar(o) { // llamar con la app lista; `ventanas()` devuelve las vent
   pendientesBorrar = leer(PEND(), []).filter(x => typeof x === 'string');
   alarmas = leer(DATOS, []).filter(a => a && a.id && T.fase(a, 0)); // descarta registros dañados
   tic(); setInterval(tic, 1000);
-  if (!HUMO) { sincronizar(); setInterval(sincronizar, 3e4); }
+  if (!HUMO) { setTimeout(sincronizar, 3e3); setInterval(sincronizar, 3e4); } // la primera espera a que los widgets estén pintados
 }
 
 // Datos inventados para la prueba de humo: 9 propias + 3 externas

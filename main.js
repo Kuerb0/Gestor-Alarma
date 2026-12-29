@@ -7,6 +7,7 @@ const Ocultos = require('./ocultos'); // estado compartido «widgets escondidos�
 const TemaFondo = require('./tema_fondo'); // tema de contraste automático de los widgets (mide el fondo del escritorio)
 const SM = require('./sync_movil'); // tareas y notas con la app del móvil por una carpeta de OneDrive
 const Hab = require('./habitos'); // lógica pura de la pestaña Hábitos
+const InicioWin = require('./inicio_windows'); // tarea programada «al iniciar sesión»
 const Alarmas = require('./alarmas'); // motor del antiguo Gestor-Alarmas (datos, Post-It/Outlook)
 
 const HUMO = process.argv.includes('--humo'); // prueba: userData temporal, datos inventados, captura y salir
@@ -266,8 +267,7 @@ let completa = false, vigia = null, uso = null;
 function aplicarCompleta() {
   if (completa && abierto && !ajustes.fijado) poner(false);
   if (raya && !raya.isDestroyed()) completa || abierto ? raya.hide() : raya.showInactive();
-  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // al salir de pantalla completa se vuelve a medir el fondo y se devuelven a su sitio (los juegos cambian la resolución)
-  if (!completa) { medirTodos(); programarRecolocar(); }
+  if (!completa) { medirTodos(); programarRecolocar(); } // los widgets no se esconden (van por debajo de todo: la app ya los tapa); al salir se mide el fondo y se devuelven a su sitio, porque los juegos cambian la resolución
   pintarAct();
 }
 function vigilarCompleta() {
@@ -371,7 +371,7 @@ function guardarPosWidget(id) { const w = widgets.get(id); if (!w || w.isDestroy
 // ---- Ctrl+Alt+J: esconde o devuelve los widgets del escritorio a la vez que los de Consumo y Bancos (lo que se comparte es el estado, en un fichero)
 function aplicarOcultos(v) { // poner (no alternar): idempotente
   widgetsOcultos = !!v;
-  widgets.forEach(w => !w.isDestroyed() && (completa || widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // los que aún esperan su primer pintado los muestra `mostrar`
+  widgets.forEach(w => !w.isDestroyed() && (widgetsOcultos ? w.hide() : mostrarW.has(w.webContents.id) || w.showInactive())); // los que aún esperan su primer pintado los muestra `mostrar`
   if (!widgetsOcultos && !completa) medirTodos();
   tray && tray.setContextMenu(menu());
 }
@@ -402,6 +402,12 @@ function programarRecolocar() { // tras un cambio de pantallas o de sesión: Win
   clearTimeout(recolocarT1); clearTimeout(recolocarT2);
   recolocarT1 = setTimeout(recolocarWidgets, 1500); recolocarT2 = setTimeout(recolocarWidgets, 5000);
 }
+// Una línea en panel.log con lo que tardan en verse los widgets al arrancar (desde que nace el proceso): sirve para notar si algo vuelve a frenar el inicio.
+let arranqueMedido = HUMO, widgetsVistos = null;
+function medirArranque() {
+  if (arranqueMedido || mostrarW.size) return; arranqueMedido = true; if (widgetsVistos) widgetsVistos();
+  log('arranque: ' + widgets.size + ' widgets a la vista en ' + Math.round(Date.now() - process.getCreationTime()) + ' ms');
+}
 const cargarWidget = (w, id) => w.loadFile('widget.html', { query: { tipo: tipoDe(id), cfg: JSON.stringify(cfgWidget(id)), estilo: gw(id).estilo || 'nothing', tema: temaDe(id), ef: efectivoDe(id), fijo: altoFijo(id) ? '1' : '' } });
 function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcional): configuración que se aplica al abrirlo; si ya está abierto se recarga con ella
   if (!tipoDe(id)) return;
@@ -427,7 +433,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   w.webContents.on('did-finish-load', () => { ['juego', 'lectura', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
-  const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); if (!w.isDestroyed() && !completa && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
+  const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); medirArranque(); if (!w.isDestroyed() && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
   tSeg = setTimeout(mostrar, 1500); mostrarW.set(wcId, mostrar);
   w.once('closed', () => { clearTimeout(tSeg); mostrarW.delete(wcId); });
   w.on('moved', () => { if (widgets.get(id) === w) medirLuego(id); }); // no se guarda: puede haberla movido Windows; el arrastre del usuario se guarda en widget:mover
@@ -603,13 +609,16 @@ async function instalarAct() {
 // así que app.isPackaged es siempre false: no sirve para distinguirla de la copia de desarrollo.
 const LANZADOR = (f => fs.existsSync(f) ? f : null)(path.join(__dirname, '..', 'GestorAlarma.exe'));
 const LNK = () => path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Gestor-Alarma.lnk');
-function aplicarInicio() { // acceso directo en la carpeta Inicio (la entrada de Run la omite Windows en este equipo)
+async function aplicarInicio() { // tarea «al iniciar sesión» (inicio_windows.js); si no se puede registrar, acceso directo en la carpeta Inicio, que Windows atiende minutos después
   if (HUMO || process.env.PANEL_SIN_INICIO === '1') return;
   try {
     app.setLoginItemSettings({ openAtLogin: false, name: 'Panel', path: process.execPath, args: [__dirname] }); // borra la entrada antigua de Run
     fs.rmSync(path.join(path.dirname(LNK()), 'Panel.lnk'), { force: true }); // acceso directo del nombre anterior
-    if (ajustes.iniciarConWindows) shell.writeShortcutLink(LNK(), 'create', { target: LANZADOR || process.execPath, args: LANZADOR ? '' : `"${__dirname}"`, cwd: __dirname, icon: path.join(__dirname, 'assets', 'icon.ico') });
-    else fs.rmSync(LNK(), { force: true });
+    const exe = LANZADOR || process.execPath, args = LANZADOR ? '' : `"${__dirname}"`;
+    const r = await InicioWin.aplicar({ activo: !!ajustes.iniciarConWindows, exe, args, cwd: __dirname, usuario: process.env.USERDOMAIN + '\\' + process.env.USERNAME, tmp: require('os').tmpdir() });
+    if (r.cambio || !r.ok) log('inicio con Windows: tarea ' + (r.ok ? (ajustes.iniciarConWindows ? 'registrada' : 'quitada') : 'no aplicada (' + r.error + ')'));
+    if (r.ok || !ajustes.iniciarConWindows) fs.rmSync(LNK(), { force: true }); // con los dos se abriría dos veces
+    else shell.writeShortcutLink(LNK(), 'create', { target: exe, args, cwd: __dirname, icon: path.join(__dirname, 'assets', 'icon.ico') });
   } catch (e) { log('inicio ' + e.message); }
 }
 const menu = () => Menu.buildFromTemplate([
@@ -971,6 +980,19 @@ ipcMain.on('cerrar', cerrar);
 ipcMain.on('actualizacion:instalar', instalarAct);
 ipcMain.on('actualizacion:tarde', () => { if (nueva && !ocupado) { ajustes.masTarde = nueva.version; guardarAjustes(); pintarAct(); } });
 
+function cargarDatosWidgets() { // lo guardado, antes de abrir los widgets (no pisa datos más nuevos): así nacen ya con contenido
+  cargarCacheWidgets(); cargarCacheCorreo();
+  cache.tareas = leerTareas(); cache.notas = leerNotas(); cache.habitos = { habitos: leerHabitos(), marcas: leerMarcas() };
+}
+function restaurarWidgets() { // abre los widgets guardados y espera a que estén a la vista (cada uno tiene su tope de 1,5 s en ponerWidget)
+  cargarDatosWidgets();
+  widgetsOcultos = !!Ocultos.leer(); // si el estado compartido está en «escondidos», nacen escondidos
+  return new Promise(res => {
+    widgetsVistos = res;
+    Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
+    if (!mostrarW.size) { arranqueMedido = true; res(); }
+  });
+}
 app.whenReady().then(async () => {
   if (!(await bloqueoListo)) return; // relanzando fuera del paquete, o ya hay otra instancia
   AJUSTES = path.join(app.getPath('userData'), 'ajustes.json');
@@ -987,9 +1009,11 @@ app.whenReady().then(async () => {
       }
     } catch (e) { log('ajustes: migración omitida, sin copia de seguridad (' + e.message + ')'); }
   }
-  crearVentana();
   Alarmas.iniciar({ app, log, HUMO, alAbrir: abrirAlarmas, ventanas: () => [win, ...abiertosDe('alarmas').map(id => widgets.get(id)), ...abiertosDe('agenda').map(id => widgets.get(id)), ...abiertosDe('mini').map(id => widgets.get(id))] }); // el panel y los widgets de Alarmas reciben los cambios del motor
-  uso = require('./uso').crear({ dir: path.join(app.getPath('userData'), 'uso') }); uso.limpiar(); setInterval(() => uso.limpiar(), 864e5);
+  uso = require('./uso').crear({ dir: path.join(app.getPath('userData'), 'uso') });
+  if (!HUMO) await restaurarWidgets(); // lo primero que se ve; todo lo demás (panel, bandeja, vigías, correo) espera a que estén pintados
+  crearVentana();
+  uso.limpiar(); setInterval(() => uso.limpiar(), 864e5);
   if (HUMO) { // datos de uso inventados de ayer y hoy, para que los gráficos tengan algo que enseñar
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const H = 36e5, M = 6e4, udir = path.join(app.getPath('userData'), 'uso'); fs.mkdirSync(udir, { recursive: true });
     [[-1, [[9, 0, 120, 'a', 'code.exe', 'Visual Studio Code', 'panel.js'], [11, 30, 45, 'a', 'discord.exe', 'Discord', 'Discord'], [14, 0, 90, 'a', 'opera.exe', 'Opera', 'YouTube - música'], [16, 0, 60, 'a', 'winword.exe', 'Word', 'Apuntes']]],
@@ -1009,12 +1033,9 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', programarRecolocar); powerMonitor.on('unlock-screen', programarRecolocar);
   setInterval(recolocarWidgets, 30000);
   setInterval(sondear, 80);
-  cargarCacheWidgets(); cargarCacheCorreo(); // lo guardado, antes de abrir los widgets (no pisa datos más nuevos)
-  cache.tareas = leerTareas(); cache.notas = leerNotas(); cache.habitos = { habitos: leerHabitos(), marcas: leerMarcas() }; // para que los widgets de Notas la tengan al abrirse
-  if (HUMO) { iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
+  if (HUMO) { cargarDatosWidgets(); iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
   vigilarCompleta(); vigilarFondoWidgets(); ticJuego(); setInterval(ticJuego, 15e3);
-  Object.keys(ajustes.widgets || {}).forEach(id => gw(id).abierto && ponerWidget(id, true));
-  aplicarOcultos(Ocultos.leer()); iniciarOcultos(); // tras restaurar los widgets: si el estado compartido está en «escondidos», salen escondidos
+  iniciarOcultos(); pintarWidgets();
   estado(); if (ajustes.fijado) abrir();
   asegurarOutlook(); // lo guardado ya se cargó arriba; ahora se abre Outlook si hace falta (esa función ya hace la primera lectura al terminar)
   actualizar();
@@ -1109,7 +1130,14 @@ async function humo() {
       const q = s => js(win, `document.querySelectorAll('#hb-lista ${s}').length`);
       if (await q('.hb-fila') !== 3) fallos.push('Hábitos: filas ' + await q('.hb-fila') + ' (esperadas 3)');
       if (await q('.hb-d') !== 21) fallos.push('Hábitos: botones de día ' + await q('.hb-d') + ' (esperados 21)');
-      if (!(await q('.hb-skip') > 0)) fallos.push('Hábitos: ningún día saltado'); // la rejilla solo enseña hoy y 6 días más: el primer «hecho» sale al marcar hoy
+      if (!(await q('.hb-skip') > 0)) fallos.push('Hábitos: ningún día saltado'); // la rejilla enseña 3 días atrás, hoy y 3 adelante
+      if (!(await q('.hb-plazo') > 0)) fallos.push('Hábitos: sin recuadro en los días de «cada 3 días»');
+      { // un día pasado se corrige: hecho → sin marca → saltado → como estaba
+        const ay = `#hb-lista [data-h="hh-diaria"][data-d="${hoyLocal(new Date(h0 - d + 12 * h))}"]`, ver = () => js(win, `document.querySelector('${ay}').className.match(/hb-(ok|skip|fallo)/)?.[1]`);
+        const toque = async ev => { await js(win, `document.querySelector('${ay}').dispatchEvent(new MouseEvent('${ev}', { bubbles: true, cancelable: true }))`); await esp(300); return ver(); };
+        const v = [await ver(), await toque('click'), await toque('contextmenu'), await toque('click')].join();
+        if (v !== 'ok,fallo,skip,ok') fallos.push('Hábitos: ayer no se puede corregir (' + v + ')');
+      }
       const hoyD = `#hb-lista [data-h="hh-diaria"].hb-hoy`, est = () => js(win, `(b => b ? b.className.match(/hb-(ok|skip|fallo|pendiente|notoca)/)[1] : 'sin botón')(document.querySelector('${hoyD}'))`);
       const der = () => js(win, `document.querySelector('${hoyD}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`);
       const e0 = await est(); if (e0 !== 'pendiente') fallos.push('Hábitos: hoy empieza ' + e0 + ' (esperado pendiente)');
@@ -1206,6 +1234,9 @@ async function humo() {
   await js(win, `document.querySelector('button[data-tab="sistema"]').click()`); await esp(300); // la galería se vacía al salir de su pestaña
   ponerWidget('tiempo', true); ponerWidget('sistema', true); await esp(1200);
   const wt = widgets.get('tiempo'), ws = widgets.get('sistema');
+  completa = true; aplicarCompleta(); await esp(200); // una app a pantalla completa los tapa, pero no los esconde
+  if ([...widgets.values()].some(w => !w.isVisible())) fallos.push('pantalla completa: esconde los widgets');
+  completa = false; aplicarCompleta(); await esp(100);
   { // Ctrl+Alt+J: poner escondidos oculta los widgets sin cerrarlos; devolver los enseña; también por el fichero compartido (ruta temporal)
     aplicarOcultos(true);
     if (!widgetsOcultos || [...widgets.values()].some(w => w.isVisible())) fallos.push('Ctrl+Alt+J: esconder no oculta los widgets');
@@ -1453,7 +1484,7 @@ async function humo() {
     if (!wh) fallos.push('widget Hábitos: no se abre');
     else {
       const nh = await n(wh, '.hb-tr'), nd = await n(wh, '.hb-tr .hb-d');
-      if (nh !== 3 || nd !== 27) fallos.push('widget Hábitos: ' + nh + ' filas y ' + nd + ' cuadrados (esperados 3 y 27: ayer + hoy + 7)');
+      if (nh !== 3 || nd !== 21) fallos.push('widget Hábitos: ' + nh + ' filas y ' + nd + ' cuadrados (esperados 3 y 21: 3 atrás, hoy y 3 adelante)');
       if (await n(wh, 'button.hb-hoy') !== 3) fallos.push('widget Hábitos: hoy no está resaltado en cada fila');
       if (!(await n(wh, '.hb-ok') > 0 && await n(wh, '.hb-skip') > 0 && await n(wh, '.hb-notoca') > 0 && await n(wh, '.hb-pendiente') > 0)) fallos.push('widget Hábitos: faltan estados (hecho, saltado, no toca o pendiente)');
       if (!(await js(wh, `document.getElementById('w-c').textContent.includes('Beber agua') && /Racha \\d/i.test(document.querySelector('.hb-racha').getAttribute('aria-label'))`))) fallos.push('widget Hábitos: falta el nombre o la racha');

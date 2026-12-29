@@ -30,7 +30,7 @@ function pintaVista() {
   }
   else if (tipo === 'notas') pintaNotasW();
   else if (tipo === 'tareas') pintaTareasW();
-  else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: hbSem ? Habitos.sumaDias(hoyLocal(), 7 * hbSem - 1) : undefined })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
+  else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: Habitos.sumaDias(hoyLocal(), 7 * hbSem - HB_ATRAS) })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
   else if (tipo === 'juego') morph($('w-c'), htmlJuego(juego, cfg));
   else if (tipo === 'lectura') morph($('w-c'), htmlLectura(lectura, { ...cfg, msg: lcMsg }));
   else if (tipo === 'alarmas') pintaAlarmasW();
@@ -271,7 +271,7 @@ else if (tipo === 'habitos') { // canal habitos = { habitos, marcas } (como el p
   const pon = d => { if (d) { habitos = { habitos: d.habitos || [], marcas: d.marcas || [] }; pinta(); } };
   api.on('habitos', pon); api.habitosLeer().then(pon).catch(() => {});
   const marcar = async (b, e) => {
-    if (!b || !b.dataset.d || b.classList.contains('hb-notoca')) return;
+    if (!b || !b.dataset.d || (b.classList.contains('hb-notoca') && b.dataset.d > hoyLocal())) return; // un día pasado se corrige siempre, aunque no tocara
     const r = await api.habitosMarcar(b.dataset.h, b.dataset.d, e); hbMsg = r && r.ok === false ? r.motivo : ''; clearTimeout(hbT);
     if (hbMsg) hbT = setTimeout(() => { hbMsg = ''; pinta(); }, 4000); pinta();
   };
