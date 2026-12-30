@@ -36,6 +36,13 @@ const cfg = { categorias: [{ nombre: 'Ocio', color: '#ff8a3d' }, { nombre: 'Estu
   const t = C.textoSugerencias(C.sinClasificar([tr('zeta.exe', null, 300)], cfg), cfg);
   assert.ok(t.includes('zeta.exe') && t.includes('5 min') && t.includes('Ocio') && /SOLO con un array JSON/.test(t));
 }
+{ // paraMovil: nombres y colores, sin reglas ni «Sin clasificar»
+  const m = C.paraMovil(C.porDefecto(), 12.6);
+  assert.deepStrictEqual(Object.keys(m), ['mod', 'lista']); assert.strictEqual(m.mod, 13);
+  assert.deepStrictEqual(m.lista[0], { nombre: 'Estudio', color: '#4a9eff' });
+  assert.ok(m.lista.some(c => c.nombre === 'Juegos') && !m.lista.some(c => c.nombre === C.SIN));
+  assert.strictEqual(C.paraMovil(C.porDefecto()).mod, 0);
+}
 { // importar
   const txt = 'Claro, aquí van:\n```json\n[{"campo":"exe","op":"es","valor":"zeta.exe","cat":"Ocio"},{"campo":"titulo","op":"contiene","valor":"netflix","cat":"Ocio"},{"campo":"exe","op":"es","valor":"OPERA.exe","cat":"Ocio"},{"campo":"exe","op":"es","valor":"q.exe","cat":"Fantasma"}]\n```\nListo.';
   const r = C.importar(txt, cfg);

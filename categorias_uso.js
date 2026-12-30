@@ -121,4 +121,7 @@ function importar(texto, cfg) {
   return { cfg: nuevo, n: titulo.length + exe.length, errores };
 }
 
-module.exports = { SIN, CATS, norm, porDefecto, sanear, clasificar, sinClasificar, textoSugerencias, importar };
+// Lo que se comparte con el móvil en `nothing-<equipo>.json`: solo nombres y colores (nunca las reglas, que llevan títulos de ventanas). Entre varios PC gana el `mod` mayor.
+const paraMovil = (cfg, mod) => ({ mod: Number.isFinite(mod) ? Math.round(mod) : 0, lista: cfg.categorias.filter(c => norm(c.nombre) !== norm(SIN)).map(({ nombre, color }) => ({ nombre, color })) });
+
+module.exports = { SIN, CATS, norm, porDefecto, sanear, paraMovil, clasificar, sinClasificar, textoSugerencias, importar };

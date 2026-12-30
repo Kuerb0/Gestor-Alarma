@@ -789,6 +789,7 @@ function smFusionar(rem) {
     if (ok.length !== mio.habitos_marcas.length) { mio.habitos_marcas = ok; escribirJson(MARCAS(), ok); cambioHab = true; } }
   if (cambioHab) { const d = { habitos: mio.habitos, marcas: mio.habitos_marcas }; cache.habitos_marcas = d.marcas; enviar('habitos', d); }
   if (cambioLim) enviar('juego', resumenJuego());
+  { let mod = 0; try { mod = fs.statSync(CATS_USO()).mtimeMs; } catch { /* sin fichero: son las de serie */ } mio.uso_categorias = CatUso.paraMovil(leerCatsUso(), mod); } // el móvil las ofrece como etiquetas de sus apps
   escribirJson(SMF(), e); return mio;
 }
 // Uso de apps del móvil (uso_movil.js). `uso-movil.json` de la carpeta lo escribe solo el móvil; aquí se guarda la última lectura buena (uso_movil.json) por si falta o llega a medias.
@@ -933,7 +934,7 @@ ipcMain.handle('habitos:marcar', (_, id, dia, e) => {
 const CatUso = require('./categorias_uso'), CATS_USO = () => path.join(app.getPath('userData'), 'categorias_uso.json');
 let catsUso = null;
 function leerCatsUso() { if (catsUso) return catsUso; try { catsUso = CatUso.sanear(JSON.parse(fs.readFileSync(CATS_USO(), 'utf8'))); } catch { catsUso = CatUso.porDefecto(); } return catsUso; }
-function guardarCatsUso(cfg) { catsUso = CatUso.sanear(cfg); try { fs.writeFileSync(CATS_USO() + '.tmp', JSON.stringify(catsUso)); fs.renameSync(CATS_USO() + '.tmp', CATS_USO()); } catch (e) { log('categorias_uso ' + e.message); } return catsUso; }
+function guardarCatsUso(cfg) { catsUso = CatUso.sanear(cfg); try { fs.writeFileSync(CATS_USO() + '.tmp', JSON.stringify(catsUso)); fs.renameSync(CATS_USO() + '.tmp', CATS_USO()); } catch (e) { log('categorias_uso ' + e.message); } smPronto(); return catsUso; }
 const diaUso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const sinClasUso = dias => { if (!uso) return []; const h = Date.now(); try { return CatUso.sinClasificar(uso.leerDias(diaUso(h - dias * 864e5), diaUso(h)), leerCatsUso()); } catch (e) { log('uso ' + e.message); return []; } };
 ipcMain.handle('uso:categorias', leerCatsUso);
