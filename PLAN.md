@@ -196,3 +196,44 @@ Hoy hay tres periodos (`diaria`, `semana` con días fijos, `cada` N días desde 
 2. Formulario, pestaña y widget.
 3. Formato de sincronización y documentación.
 4. Segundo paso: adaptar `Widget Movil` (Kotlin) al mismo formato.
+
+# Plan: uso del móvil (juegos e Instagram) en Nothing Agenda y el widget Juego (2026-12-30)
+
+## Decisiones
+| Decisión | Elegida | Motivo |
+|---|---|---|
+| Objetivo | Ver y avisar; no bloquea nada | Bloquear exige permisos delicados y es frágil |
+| App que mide | Nothing Agenda (repo `Widget Movil`) | Ya sincroniza con el panel por la carpeta compartida; el lector de uso se copia de `Consumo-Movil` (`UsoMovil.kt`) |
+| Qué se mide | Todas las apps: nombre y minutos por app y día, nunca contenido | Basta para límites y totales; fichero pequeño |
+| Límites | Separados de los del PC: uno para todos los juegos del móvil y uno por app elegida (la primera, Instagram) | Pedido por el usuario |
+| Forma del límite | Minutos de lunes a domingo; 0 = sin límite | Igual que el plan del PC |
+| Dónde se cambian | En el PC y en el móvil; gana el `mod` más reciente | Reutiliza `registrar()` y `fusionar()` de `sync_movil.js` |
+| Avisos | En el móvil: unos 5 min antes y al llegar; no repite ese día salvo que se suba el límite | |
+| En el PC | Sección «Móvil» en el widget Juego: juegos, apps con límite, las 5 apps más usadas hoy y cuándo se actualizó; se puede ocultar | Sin widget nuevo ni cambios en la pestaña Uso |
+| Editar en el PC | Tarjeta «Horas por día» con selector: PC, juegos del móvil, Instagram… | |
+| En el móvil | Pantalla (permiso, uso de hoy, límites) y widget con lo que queda de cada límite | |
+| Orden | Primero la medición en el móvil; después PC y límites | Es lo más incierto |
+
+## Diseño técnico (propuesto, sin objeciones del usuario pero no preguntado)
+- **Uso**: fichero nuevo `uso-movil.json` en la carpeta compartida, escrito solo por el móvil: `{ v:1, t, dias:{ 'AAAA-MM-DD':[{ p:paquete, d:nombre, m:minutos, j?:true }] } }`, últimos 35 días. No empieza por `nothing-` para que las versiones actuales no lo tomen por un equipo.
+- **Límites**: campos opcionales en `nothing-<equipo>.json` (sigue en v1): `limites_movil:[{ id:'juegos'|'app:<paquete>', nombre, plan:[7], mod }]` y `limites_movil_borradas:[{ id, mod }]`. Una versión antigua los ignora.
+- **Qué es un juego**: la categoría que la app declara en Android, corregible a mano en la pantalla del móvil. No cuentan el lanzador ni la interfaz del sistema.
+- **Comprobación**: aprovecha la alarma de 5 min que ya existe (`Scheduler.tick`); si queda menos para un límite, la siguiente se adelanta.
+- Si el fichero falta o está roto, el PC conserva el último dato bueno y lo marca como antiguo; nunca enseña 0 por un fallo de lectura.
+
+## Riesgos y puntos abiertos
+- La medición no se puede probar aquí: hay que comparar unos días con «Bienestar digital» en el móvil real.
+- El usuario tiene que dar a mano el permiso «Acceso a datos de uso»; sin él la app debe decirlo, no enseñar 0.
+- El ahorro de batería puede retrasar la comprobación y, con ella, el aviso. Los 5 min son una estimación sin probar.
+- El PC ve el dato con retraso: comprobación del móvil + Syncthing. Por eso el widget dice cuándo se actualizó.
+- Android conserva los eventos solo unos días: el historial empieza al instalar, y un hueco largo sin la app no se recupera.
+- La lista de apps usadas pasa por OneDrive (carpeta privada del usuario). Nunca va al repo; las pruebas usan apps inventadas.
+- Casos que deben tener prueba: medianoche, cambio de hora, pantalla apagada con la app abierta, app sin cierre, límite editado a la vez en PC y móvil, límite de una app desinstalada.
+
+## Siguientes pasos
+1. **Móvil, medición** (`Widget Movil`): lógica pura de minutos por app y día con pruebas primero; permiso, pantalla con el uso de hoy y escritura de `uso-movil.json`. Entregar APK.
+2. **Comprobar** 2 o 3 días contra «Bienestar digital». No seguir si no cuadra.
+3. **PC, lectura**: módulo puro nuevo que sanea `uso-movil.json` (añadirlo a `app.json`), sección «Móvil» del widget Juego y prueba de humo con datos inventados.
+4. **Límites**: sincronización en `sync_movil.js` y `TaskSync.kt`, selector en la tarjeta «Horas por día», edición y avisos en el móvil.
+5. **Widget del móvil** con lo que queda de cada límite.
+6. Actualizar `docs/` de los dos repos, `npm test`, `npm run humo`, reinstalar y publicar versión.

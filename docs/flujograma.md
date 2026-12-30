@@ -27,6 +27,7 @@ flowchart TD
         US[uso.js]
         JU[juego.js<br/>tiempo de juego y límites]
         SY[sync_movil.js]
+        UM[uso_movil.js<br/>uso de apps del móvil y límites]
         HB[habitos.js<br/>días, estados y racha]
         NA[notas_arbol.js]
         NB[notas_burbujas.js]
@@ -112,6 +113,8 @@ flowchart TD
     S --> OD[carpeta OneDrive<br/>NothingSync]
     OD <-->|Syncthing| MO[móvil<br/>nothing-agenda]
     OD --> E[escribe solo<br/>nothing-equipo.json]
+    MO --> UJ[uso-movil.json<br/>solo lo escribe el móvil] --> U[uso_movil.js<br/>widget Juego y límites del móvil]
+    U --> LM[limites_movil.json] --> S
     S --> B[borrados con mod<br/>tareas_borradas, notas_borradas,<br/>habitos_borradas, habitos_marcas_borradas]
 ```
 

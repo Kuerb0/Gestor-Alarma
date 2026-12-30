@@ -127,4 +127,17 @@ assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
   assert.strictEqual(S.fusionar(r.lista, r.borrados, [{ items: [{ id: 'a', texto: 'x', mod: fut }, { id: 'b', mod: fut }], borrados: [] }]).lista.map(x => x.texto).join(), 'y');
   assert.strictEqual(S.registrar([{ id: 'c', texto: 'x', mod: 5 }], [{ id: 'c', texto: 'z' }], [], ahora).lista[0].mod, ahora, 'sin futuro: ahora');
 }
+// límites del móvil: ids de hasta 260, gana el mod más reciente, borrado y remotos antiguos sin los campos
+{
+  const sin = S.sanearRemoto({ v: 1 }); assert.deepStrictEqual([sin.limites_movil, sin.limites_movil_borradas], [[], []]);
+  const id = 'app:' + 'x'.repeat(256), l = (nombre, mod, i = id) => ({ id: i, nombre, plan: [1, 0, 0, 0, 0, 0, 0], mod });
+  const san = S.sanearRemoto({ v: 1, limites_movil: [l('a', 9), l('no', 9, id + 'x')], limites_movil_borradas: [{ id, mod: 3 }, { id: id + 'x', mod: 3 }] });
+  assert.deepStrictEqual([san.limites_movil, san.limites_movil_borradas], [[l('a', 9)], [{ id, mod: 3 }]]);
+  let f = S.fusionar([l('pc', 5)], [], [{ items: san.limites_movil, borrados: [] }]); assert.deepStrictEqual(f.lista, [l('a', 9)]);
+  f = S.fusionar([l('pc', 12)], [], [{ items: san.limites_movil, borrados: [] }]); assert.deepStrictEqual(f.lista, [l('pc', 12)]);
+  f = S.fusionar([l('pc', 5)], [], [{ items: [], borrados: [{ id, mod: 8 }] }]); assert.deepStrictEqual([f.lista, f.borrados], [[], [{ id, mod: 8 }]]);
+  // borrado en un móvil con el reloj adelantado y vuelto a poner en el PC: no lo mata el borrado viejo
+  const futuro = [{ id, mod: 900 }], rr = S.registrar([], [l('pc', 0)], futuro, 100); assert.strictEqual(rr.lista[0].mod, 901);
+  assert.strictEqual(S.fusionar(rr.lista, rr.borrados, [{ items: [], borrados: futuro }]).lista.length, 1);
+}
 console.log('test_sync_movil OK');

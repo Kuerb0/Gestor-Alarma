@@ -325,7 +325,7 @@ ipcMain.handle('lectura:abrir', (_, k) => new Promise(res => {
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
 const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, lectura: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Lectura' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar'], lectura: ['apps'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar', 'movil'], lectura: ['apps'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
 const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
@@ -769,26 +769,41 @@ const escribirJson = (f, d) => { fs.writeFileSync(f + '.tmp', JSON.stringify(d))
 // ---- sincronización con el móvil: ver sync_movil.js. Los borrados (con su hora) se guardan en sync_movil.json; cada cambio local pone `mod` a lo tocado
 const SMF = () => path.join(app.getPath('userData'), 'sync_movil.json');
 let smEstado = null, smTimer = null;
-const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [], habitos: j.habitos || [], habitos_marcas: j.habitos_marcas || [] }; } catch { return { tareas: [], notas: [], habitos: [], habitos_marcas: [] }; } })());
+const smLeer = () => smEstado || (smEstado = (() => { try { const j = JSON.parse(fs.readFileSync(SMF(), 'utf8')); return { tareas: j.tareas || [], notas: j.notas || [], habitos: j.habitos || [], habitos_marcas: j.habitos_marcas || [], limites_movil: j.limites_movil || [] }; } catch { return { tareas: [], notas: [], habitos: [], habitos_marcas: [], limites_movil: [] }; } })());
 const smCarpeta = () => ajustes.sincMovil === false ? null : ajustes.sincMovil || ((process.env.OneDriveConsumer || process.env.OneDrive) ? path.join(process.env.OneDriveConsumer || process.env.OneDrive, 'NothingSync') : null); // personal primero: OneDrive puede ser el de la universidad
 function smRegistrar(tipo, antes, despues) { const r = SM.registrar(antes, despues, smLeer()[tipo]); smLeer()[tipo] = r.borrados; try { escribirJson(SMF(), smLeer()); } catch (e) { log('sync_movil ' + e.message); } return r.lista; }
 const smPronto = () => { clearTimeout(smTimer); smTimer = setTimeout(sincronizarMovil, 2000); }; // tras un cambio local, sube enseguida
 // Fusiona lo remoto con lo local (tareas y notas) y devuelve lo que debe subir este equipo.
 function smFusionar(rem) {
-  const e = smLeer(), mio = {}; let cambioHab = false;
-  const tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, n => limpiaNota(n)], habitos: [HABITOS(), leerHabitos, Hab.limpiaHabito], habitos_marcas: [MARCAS(), leerMarcas, Hab.limpiaMarca] };
+  const e = smLeer(), mio = {}; let cambioHab = false, cambioLim = false;
+  const tipos = { tareas: [TAREAS(), leerTareas, limpiaTarea], notas: [NOTAS(), leerNotas, n => limpiaNota(n)], habitos: [HABITOS(), leerHabitos, Hab.limpiaHabito], habitos_marcas: [MARCAS(), leerMarcas, Hab.limpiaMarca], limites_movil: [LIMITES_MOVIL(), leerLimitesMovil, UsoMovil.limpiaLimite] };
   for (const [k, [f, leer, limpia]] of Object.entries(tipos)) {
-    const l0 = leer(), r = SM.fusionar(l0, e[k] || [], rem.map(x => ({ items: (x[k] || []).map(limpia).filter(Boolean), borrados: x[k + '_borradas'] || [] })), k === 'habitos_marcas' ? 20000 : k === 'habitos' ? 100 : undefined); // sin esto las marcas se recortarían a 500
+    const l0 = leer(), r = SM.fusionar(l0, e[k] || [], rem.map(x => ({ items: (x[k] || []).map(limpia).filter(Boolean), borrados: x[k + '_borradas'] || [] })), k === 'habitos_marcas' ? 20000 : k === 'habitos' ? 100 : k === 'limites_movil' ? MAX_LIMITES : undefined); // sin esto las marcas se recortarían a 500
     if (JSON.stringify(r.lista) !== JSON.stringify(l0)) {
       escribirJson(f, r.lista);
-      if (k === 'habitos' || k === 'habitos_marcas') cambioHab = true; else { cache[k] = r.lista; enviar(k, r.lista); }
+      if (k === 'habitos' || k === 'habitos_marcas') cambioHab = true; else if (k === 'limites_movil') cambioLim = true; else { cache[k] = r.lista; enviar(k, r.lista); }
     }
     e[k] = r.borrados; mio[k] = r.lista; mio[k + '_borradas'] = r.borrados;
   }
   { const vivos = new Set(mio.habitos.map(x => x.id)), ok = mio.habitos_marcas.filter(x => vivos.has(x.h)); // marcas de hábitos ya borrados (p. ej. en otro equipo): fuera
     if (ok.length !== mio.habitos_marcas.length) { mio.habitos_marcas = ok; escribirJson(MARCAS(), ok); cambioHab = true; } }
   if (cambioHab) { const d = { habitos: mio.habitos, marcas: mio.habitos_marcas }; cache.habitos_marcas = d.marcas; enviar('habitos', d); }
+  if (cambioLim) enviar('juego', resumenJuego());
   escribirJson(SMF(), e); return mio;
+}
+// Uso de apps del móvil (uso_movil.js). `uso-movil.json` de la carpeta lo escribe solo el móvil; aquí se guarda la última lectura buena (uso_movil.json) por si falta o llega a medias.
+const UsoMovil = require('./uso_movil'), USO_MOVIL = () => path.join(app.getPath('userData'), 'uso_movil.json'), LIMITES_MOVIL = () => path.join(app.getPath('userData'), 'limites_movil.json'), MAX_LIMITES = 50;
+const leerLimitesMovil = () => leerLista(LIMITES_MOVIL(), UsoMovil.limpiaLimite, MAX_LIMITES);
+let umDatos, umFirma = '';
+const leerUsoMovil = () => umDatos !== undefined ? umDatos : (umDatos = (() => { try { return UsoMovil.sanear(JSON.parse(fs.readFileSync(USO_MOVIL(), 'utf8'))); } catch { return null; } })());
+function cargarUsoMovil(dir) { // true si hay una medición nueva; solo relee si cambió la fecha o el tamaño
+  try {
+    const f = path.join(dir, 'uso-movil.json'), st = fs.statSync(f), firma = st.mtimeMs + ':' + st.size;
+    if (firma === umFirma) return false;
+    const txt = fs.readFileSync(f, 'utf8'); umFirma = firma;
+    const d = UsoMovil.sanear(JSON.parse(txt)); if (!d) return false;
+    umDatos = d; escribirJson(USO_MOVIL(), { v: 1, ...d }); return true;
+  } catch (e) { if (e.code !== 'ENOENT') log('uso_movil ' + e.message); return false; }
 }
 // Estado para el menú de la bandeja. Lo que quede de la antigua sincronización por GitHub (1.29: userData\github.bin con el token cifrado) se borra al arrancar.
 let smEstadoTxt = 'pendiente', smUlt = 0, smOcupado = false;
@@ -800,6 +815,7 @@ async function sincronizarMovil() {
   try {
     const dir = smCarpeta(); if (!dir) return smPoner('sin carpeta');
     if (!fs.existsSync(dir) && fs.existsSync(path.dirname(dir))) fs.mkdirSync(dir); // la crea solo si existe la carpeta de arriba (OneDrive montado)
+    if (cargarUsoMovil(dir)) enviar('juego', resumenJuego()); // no lanza: un uso ilegible no impide sincronizar lo demás
     const rem = SM.leerRemotos(dir); if (!rem) return smPoner('carpeta no disponible'); // carpeta sin montar: no tocar nada
     SM.escribir(dir, smFusionar(rem)); smPoner('OK');
   } catch (err) { log('sync_movil ' + err.message); smPoner('error (ver registro)'); }
@@ -944,7 +960,7 @@ function resumenJuego(ahora = Date.now()) {
   const k = d + diaUso(ahora - 6e5); // cambia a medianoche y otra vez a las 0:10, cuando ya está escrito el tramo que la cruzó
   if (juegoPrev.k !== k || juegoPrev.cfg !== cfg) juegoPrev = { k, cfg, l: uso && s < d ? solo(uso.leerDias(s, diaUso(ayer.getTime()))) : [] }; // los días pasados (≈1 MB cada uno) se leen una vez; cambiar una regla los relee
   const ab = uso && uso.vivo(ahora) ? solo(uso.abiertos(ahora)) : [];
-  return { ...Juego.resumen([...juegoPrev.l, ...(uso ? solo(uso.leerDias(d, d)) : []), ...ab], leerJuego(), ahora, ab[0]), pausado: !!(uso && uso.pausado()) };
+  return { ...Juego.resumen([...juegoPrev.l, ...(uso ? solo(uso.leerDias(d, d)) : []), ...ab], leerJuego(), ahora, ab[0]), pausado: !!(uso && uso.pausado()), movil: UsoMovil.resumen(leerUsoMovil(), leerLimitesMovil(), ahora) };
 }
 function ticJuego() {
   try {
@@ -956,7 +972,7 @@ function ticJuego() {
 const cierraAviso = () => { clearTimeout(tAviso); const w = avisoW; tAviso = setTimeout(() => { if (w && !w.isDestroyed()) w.destroy(); }, 6e4); };
 function avisoJuego(que) {
   if (avisoW && !avisoW.isDestroyed()) avisoW.destroy();
-  const a = area(), W = que === 'limite' ? 430 : 340, H = que === 'limite' ? 256 : 146;
+  const a = area(), W = que === 'limite' ? 430 : 340, H = que !== 'limite' ? 146 : UsoMovil.resumen(leerUsoMovil(), leerLimitesMovil(), Date.now()) ? 292 : 256; // con datos del móvil, sitio para el selector
   const w = avisoW = new BrowserWindow({ x: HUMO ? -30000 : a.x + a.width - W - 16, y: a.y + a.height - H - 16, width: W, height: H, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, icon: ICONO,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: { que } });
@@ -969,6 +985,14 @@ ipcMain.on('juego:cerrar-aviso', () => { if (avisoW && !avisoW.isDestroyed()) av
 ipcMain.handle('juego:leer', () => resumenJuego());
 ipcMain.handle('juego:limite', (_, min) => cambiaJuego(Juego.ponLimite(leerJuego(), min, Date.now())));
 ipcMain.handle('juego:plan', (_, p) => cambiaJuego(Juego.ponPlan(leerJuego(), p, Date.now())));
+ipcMain.handle('juego:planMovil', (_, id, nombre, plan) => { // límite del móvil: se sincroniza; siete ceros lo borran
+  const l = typeof nombre === 'string' ? UsoMovil.limpiaLimite({ id, nombre, plan }) : null; if (!l) return resumenJuego();
+  const antes = leerLimitesMovil(), ya = antes.some(x => x.id === l.id), quita = l.plan.every(m => !m);
+  if (quita ? !ya : !ya && antes.length >= MAX_LIMITES) return resumenJuego();
+  const despues = quita ? antes.filter(x => x.id !== l.id) : ya ? antes.map(x => x.id === l.id ? l : x) : [...antes, l];
+  try { escribirJson(LIMITES_MOVIL(), smRegistrar('limites_movil', antes, despues)); smPronto(); } catch (e) { log('limites_movil ' + e.message); }
+  const r = resumenJuego(); enviar('juego', r); return r;
+});
 ipcMain.on('juego:sigue', cierraAviso);
 ipcMain.on('juego:elegir', () => avisoJuego('limite'));
 ipcMain.handle('uso:importar', (_, texto) => { const r = CatUso.importar(String(texto || '').slice(0, 2e5), leerCatsUso()); if (r.n) guardarCatsUso(r.cfg); return { n: r.n, errores: r.errores, cfg: leerCatsUso() }; });
@@ -1522,7 +1546,28 @@ async function humo() {
     if (!/Te has pasado/.test(await txt(av)) || !await cabe(av)) fallos.push('aviso de pasado: no sale o no cabe');
     await js(wj, `document.querySelector('.jg-b[data-s="1"]').click()`); await esp(400);
     if (leerJuego().limites['d' + diaUso(t)] !== 60 || leerJuego().plan[iHoy] !== 30) fallos.push('widget Juego: el botón + no sube solo el límite de hoy');
-    av.destroy(); ponerWidget('juego', false); await esp(200); }
+    av.destroy();
+    // móvil: uso inventado leído como en la app (a medias se conserva lo bueno) y un límite puesto desde la tarjeta sin tocar el plan del PC
+    const dm = path.join(app.getPath('userData'), 'movil'); fs.mkdirSync(dm, { recursive: true });
+    const fu = path.join(dm, 'uso-movil.json'), apm = (p, d, m, j) => ({ p: 'inventada.' + p, d, m, ...(j ? { j } : {}) });
+    fs.writeFileSync(fu, JSON.stringify({ v: 1, t: Date.now(), dias: { [diaUso(Date.now())]: [{ p: 'com.instagram.android', d: 'Instagram', m: 52 }, apm('juego', 'Gemas Inventadas', 34, true), apm('chat', 'Charla Inventada', 21), apm('mapa', 'Mapas Inventados', 12), apm('foto', 'Fotos Inventadas', 8)] } }));
+    if (!cargarUsoMovil(dm)) fallos.push('móvil: no lee uso-movil.json');
+    fs.writeFileSync(fu, '{"v":1,"t":'); if (cargarUsoMovil(dm) || !leerUsoMovil()) fallos.push('móvil: un fichero a medias borra lo bueno');
+    enviar('juego', resumenJuego()); await esp(600);
+    if (!/MÓVIL/.test(await txt(wj)) || !/Gemas Inventadas/.test(await txt(wj))) fallos.push('widget Juego: falta la sección Móvil');
+    const planPC = JSON.stringify(leerJuego());
+    av = avisoJuego('limite'); await esp(900);
+    await js(av, `document.querySelector('.aj-n[data-p="1"]').click(); document.querySelector('.aj-n[data-p="1"]').click()`); await esp(300); // PC → juegos del móvil → Instagram
+    await js(av, `(() => { const b = () => document.querySelector('.jg-b[data-dia="${iHoy}"][data-s="1"]'); for (let i = 0; i < 3; i++) b().click(); })()`); await esp(300);
+    await js(av, `document.querySelector('.aj-n[data-p="-1"]').click(); document.querySelector('.aj-n[data-p="1"]').click()`); await esp(300); // ir y volver no pierde lo editado
+    if (!/Instagram/.test(await txt(av)) || !/Hoy llevas 52 min/.test(await txt(av)) || !await cabe(av)) fallos.push('tarjeta del móvil: no sale Instagram o no cabe');
+    await captura('aviso-juego-movil', av);
+    await js(av, `document.querySelector('[data-a=guardar]').click()`); await esp(600);
+    const lm = leerLimitesMovil();
+    if (lm.length !== 1 || lm[0].id !== 'app:com.instagram.android' || lm[0].plan[iHoy] !== 45 || !lm[0].mod || JSON.stringify(leerJuego()) !== planPC) fallos.push('tarjeta del móvil: no guarda el límite o toca el del PC');
+    if (!/7 min de más/.test(await txt(wj))) fallos.push('widget Juego: no marca el límite del móvil');
+    await captura('widget-juego', wj);
+    ponerWidget('juego', false); await esp(200); }
   // widget Lectura: el botón empieza y termina (en la prueba no se lanza el script que minimiza)
   { ponerWidget('lectura', true, { tam: 'm', apps: true }); await esp(900);
     const wl = widgets.get('lectura'), pul = () => js(wl, `document.querySelector('.lc-b').getAttribute('aria-pressed')`);

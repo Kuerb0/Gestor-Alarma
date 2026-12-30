@@ -169,8 +169,8 @@ const WVARIANTES = [
   { tipo: 'tareas', nombre: 'Tareas · Con añadir', cfg: { tam: 'm', hechas: false, nueva: true } },
   { tipo: 'habitos', nombre: 'Hábitos · Normal', cfg: { tam: 'm', racha: true } },
   { tipo: 'habitos', nombre: 'Hábitos · Compacto', cfg: { tam: 'p', racha: false } },
-  { tipo: 'juego', nombre: 'Juego · Normal', cfg: { tam: 'm', semana: true, juegos: true, ajustar: true } },
-  { tipo: 'juego', nombre: 'Juego · Solo hoy', cfg: { tam: 'p', semana: false, juegos: false, ajustar: false } },
+  { tipo: 'juego', nombre: 'Juego · Normal', cfg: { tam: 'm', semana: true, juegos: true, ajustar: true, movil: true } },
+  { tipo: 'juego', nombre: 'Juego · Solo hoy', cfg: { tam: 'p', semana: false, juegos: false, ajustar: false, movil: false } },
   { tipo: 'lectura', nombre: 'Lectura · Con apps', cfg: { tam: 'm', apps: true } },
   { tipo: 'lectura', nombre: 'Lectura · Solo botón', cfg: { tam: 'p', apps: false } },
   { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
@@ -412,19 +412,33 @@ function htmlHabitos(datos, hoy, o = {}) { // widget: cabecera «hechos hoy/que 
 // Tiempo de juego (widget, galería y tarjeta de aviso). `j` = resumen de juego.js: ms jugados y límites en minutos (null = sin decidir, 0 = sin límite)
 const durJuego = ms => { const m = Math.floor(ms / 6e4), h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; };
 const cortoJuego = min => min === null ? '–' : !min ? '∞' : Math.floor(min / 60) + ':' + String(Math.floor(min % 60)).padStart(2, '0'); // para las columnas de los 7 días
-const pasoJuego = (min, s) => Math.max(0, Math.min(1440, s > 0 ? (Math.floor(min / 30) + 1) * 30 : (Math.ceil(min / 30) - 1) * 30)); // de media en media hora
+const pasoJuego = (min, s, p = 30) => Math.max(0, Math.min(1440, s > 0 ? (Math.floor(min / p) + 1) * p : (Math.ceil(min / p) - 1) * p)); // de media en media hora (en el móvil, p = 15)
 const DIAS_JG = [['L', 'Lunes'], ['M', 'Martes'], ['X', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
 const botonJuego = (s, n, dia = '') => `<button class="jg-b" data-dia="${dia}" data-s="${s}" aria-label="${n}: ${s > 0 ? 'subir' : 'bajar'} el límite" title="${s > 0 ? 'Subir' : 'Bajar'} el límite">${s > 0 ? '+' : '−'}</button>`;
-function htmlJuego(j, o = {}) {
+// Una barra «jugado / límite» (PC: Hoy; móvil: juegos y cada app con límite). `nombre` ya escapado, `ms` llevados, `lim` en minutos (0 o null = sin barra), `txt` lo que falta, `pie` los botones
+function barraJuego(nombre, ms, lim, txt, pie = '') {
+  const max = lim * 6e4, pasado = lim > 0 && ms >= max;
+  if (txt === undefined) txt = !lim ? '' : pasado ? (ms - max >= 6e4 ? durJuego(ms - max) + ' de más' : 'Límite alcanzado') : 'Quedan ' + durJuego(Math.ceil((max - ms) / 6e4) * 6e4);
+  return `<div class="barra jg-f${pasado ? ' pasado' : ''}"><div class="jg-l"><span>${nombre}</span><b>${durJuego(ms)}${lim ? ' / ' + durJuego(max) : ''}</b></div>${lim ? `<progress max="100" value="${Math.min(100, Math.round(ms / max * 100))}"${pasado ? ' class="alto"' : ''} aria-label="${nombre}"></progress>` : ''}${txt || pie ? `<div class="jg-l"><small>${txt}</small>${pie}</div>` : ''}</div>`;
+}
+// Sección «Móvil» del widget Juego. `m` = resumen de uso_movil.js (minutos); sin ninguna medición no se pinta. Los nombres vienen de fuera: siempre esc()
+function htmlMovil(m, ahora) {
+  if (!m || !m.t) return '';
+  const d = new Date(m.t), hace = Math.max(0, Math.floor((ahora - m.t) / 6e4)), dos = n => String(n).padStart(2, '0');
+  const fila = (n, x) => barraJuego(esc(n), x.min * 6e4, x.lim);
+  const cuerpo = !m.hayHoy ? `<div class="jg-js">Sin datos de hoy · último: ${DIAS_JG[(d.getDay() + 6) % 7][1].slice(0, 3).toLowerCase()} ${d.getDate()}/${d.getMonth() + 1} ${dos(d.getHours())}:${dos(d.getMinutes())}</div>`
+    : `<div class="barras">${fila('Juegos', m.juegos)}${m.apps.map(x => fila(x.d, x)).join('')}</div>` + (m.top.length ? `<div class="jg-js"><small>Más usadas</small>${m.top.map(x => `<div class="jg-l"><span>${esc(x.d)}</span><b>${durJuego(x.min * 6e4)}</b></div>`).join('')}</div>` : '');
+  return `<div class="jg-mv"><div class="jg-l"><span class="wt-l">MÓVIL</span><small class="jg-hace${m.viejo ? ' viejo' : ''}">hace ${hace < 60 ? hace + ' min' : Math.floor(hace / 60) + ' h'}</small></div>${cuerpo}</div>`;
+}
+function htmlJuego(j, o = {}, ahora = Date.now()) {
   if (!j) return ESQ;
   const lim = j.limHoy, max = lim * 6e4, pasado = lim > 0 && j.hoy >= max;
-  const txt = lim === null ? 'Límite sin poner' : !lim ? 'Sin límite' : pasado ? (j.hoy - max >= 6e4 ? durJuego(j.hoy - max) + ' de más' : 'Límite alcanzado') : 'Quedan ' + durJuego(Math.ceil((max - j.hoy) / 6e4) * 6e4);
-  const hoy = `<div class="barra jg-f${pasado ? ' pasado' : ''}"><div class="jg-l"><span>Hoy</span><b>${durJuego(j.hoy)}${lim ? ' / ' + durJuego(max) : ''}</b></div>${lim ? `<progress max="100" value="${Math.min(100, Math.round(j.hoy / max * 100))}"${pasado ? ' class="alto"' : ''} aria-label="Hoy"></progress>` : ''}<div class="jg-l"><small>${txt}</small>${o.ajustar === false ? '' : `<span class="jg-pm">${botonJuego(-1, 'Hoy')}${botonJuego(1, 'Hoy')}</span>`}</div></div>`;
+  const hoy = barraJuego('Hoy', j.hoy, lim, lim === null ? 'Límite sin poner' : !lim ? 'Sin límite' : undefined, o.ajustar === false ? '' : `<span class="jg-pm">${botonJuego(-1, 'Hoy')}${botonJuego(1, 'Hoy')}</span>`);
   const col = (d, i) => { const m = d.lim * 6e4, mal = d.lim > 0 && d.ms >= m, v = Math.round(d.ms / 6e4); return `<div class="jg-d${d.hoy ? ' hoy' : ''}${mal ? ' pasado' : ''}" title="${DIAS_JG[i][1]}: ${durJuego(d.ms)}${d.lim ? ' de ' + durJuego(m) : ''}"><small>${DIAS_JG[i][0]}</small><b>${v ? cortoJuego(v) : '·'}</b><progress max="100" value="${d.lim ? Math.min(100, Math.round(d.ms / m * 100)) : 0}"${mal ? ' class="alto"' : ''} aria-label="${DIAS_JG[i][1]}"></progress><small>${cortoJuego(d.lim)}</small></div>`; };
   const sem = o.semana === false ? '' : `<div class="barra jg-f jg-sem"><div class="jg-l"><span>Semana</span>${o.ajustar === false ? '' : '<button class="jg-plan" title="Elegir las horas de cada día">Horas por día</button>'}</div><div class="jg-7">${j.dias.map(col).join('')}</div></div>`;
   const estado = j.pausado ? 'Seguimiento en pausa' : j.jugando ? '● ' + esc(j.jugando) : '';
   return `<div class="wt-cab"><span class="wt-l">JUEGO</span>${estado ? `<span class="jg-ya">${estado}</span>` : ''}</div><div class="jg-big puntos${pasado ? ' pasado' : ''}">${durJuego(j.hoy)}</div><div class="barras">${hoy}${sem}</div>` +
-    (o.juegos === false || !j.juegos.length ? '' : `<div class="jg-js">${j.juegos.slice(0, 5).map(x => `<div class="jg-l"><span>${esc(x.d)}</span><b>${durJuego(x.ms)}</b></div>`).join('')}</div>`);
+    (o.juegos === false || !j.juegos.length ? '' : `<div class="jg-js">${j.juegos.slice(0, 5).map(x => `<div class="jg-l"><span>${esc(x.d)}</span><b>${durJuego(x.ms)}</b></div>`).join('')}</div>`) + (o.movil === false ? '' : htmlMovil(j.movil, ahora));
 }
 
 // Modo lectura (widget y galería). `l` = { desde: ms | null }; `o.msg` = aviso de una app que no se pudo abrir

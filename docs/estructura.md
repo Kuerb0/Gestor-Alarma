@@ -18,13 +18,14 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
 | `juego.js` | tiempo de juego de cada día de la semana a partir de los tramos de uso, límite de cada día (plan) y cuándo avisar. |
+| `uso_movil.js` | uso de apps del móvil (`uso-movil.json`, solo lectura) y sus límites: saneado, resumen de hoy y opciones del selector (puro). |
 | `aviso_juego.html`, `aviso_juego.js` | tarjeta de aviso del tiempo de juego (`avisoJuego` en `main.js`): elegir límite o «te has pasado». |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |
 | `notas_tablas.js` | tablas dentro de una nota: se guardan como Markdown en `texto`; divide en bloques texto/tabla y los une de nuevo, y añade/quita filas y columnas (puro; el panel las dibuja como cuadrícula). |
 | `notas.html`, `notas.js`, `notas.css` | ventana grande de Notas (`abrirNotasApp` en `main.js`): árbol, burbujas y editor con tablas y autoguardado; usa `notas_arbol`, `notas_burbujas` y `notas_tablas`. |
 | `notas_burbujas.js` | vista «Burbujas» del widget Notas: coloca cada nota raíz como círculo con una burbuja por descendiente (puro; lo dibuja `htmlNotas`). |
 | `habitos.js` | pestaña Hábitos: cuándo toca un hábito (diaria, días de la semana, cada N días), estado de una ventana de 7 días, plazo cumplido (recuadro), alternar hecho/saltado con sus reglas y racha (el salto no la rompe). Recibe «hoy» y «ahora». Se carga también como `<script>` en el panel. |
-| `sync_movil.js` | fusión de tareas, notas y hábitos con el móvil (formato v1). |
+| `sync_movil.js` | fusión de tareas, notas, hábitos y límites de apps con el móvil (formato v1). |
 | `clasificador_correo.js` | decide qué correos son importantes: puntúa por señales de Outlook (importancia, bandera), VIP, silenciados, palabras de urgencia y envíos automáticos; solo marca, nunca borra (puro). |
 | `etiquetas_correo.js` | etiquetas a mano (importante / no) de los correos: guarda, lista pendientes, evalúa las reglas contra ellas (aciertos, fallos) y sugiere VIP y silenciados (puro). |
 | `outlook_salida.js` | planifica y reconcilia alarmas ↔ eventos de Outlook (`aplicar()` llama al `.ps1`). |

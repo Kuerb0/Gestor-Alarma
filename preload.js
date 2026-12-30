@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('api', {
   juegoLeer: () => ipcRenderer.invoke('juego:leer'),
   juegoLimite: min => ipcRenderer.invoke('juego:limite', min), // solo hoy; 0 = sin límite
   juegoPlan: p => ipcRenderer.invoke('juego:plan', p), // minutos de lunes a domingo
+  juegoPlanMovil: (id, nombre, plan) => ipcRenderer.invoke('juego:planMovil', id, nombre, plan), // límite del móvil ('juegos' o 'app:<paquete>'); siete ceros lo borran
   juegoElegir: () => ipcRenderer.send('juego:elegir'),
   juegoSigue: () => ipcRenderer.send('juego:sigue'), // cada toque vuelve a dar un minuto a la tarjeta
   juegoCerrarAviso: () => ipcRenderer.send('juego:cerrar-aviso'),
