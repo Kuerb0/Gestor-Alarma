@@ -140,4 +140,19 @@ assert.strictEqual(S.leerRemotosGitHub, undefined, 'sin transporte GitHub');
   const futuro = [{ id, mod: 900 }], rr = S.registrar([], [l('pc', 0)], futuro, 100); assert.strictEqual(rr.lista[0].mod, 901);
   assert.strictEqual(S.fusionar(rr.lista, rr.borrados, [{ items: [], borrados: futuro }]).lista.length, 1);
 }
+// límites sueltos de un día (`dias`): viajan por escritura, saneado y fusión; en empate de `mod` un remoto de una app antigua no los borra
+{
+  const U = require('../uso_movil'), id = 'app:com.instagram.android';
+  const l = (mod, dias) => ({ id, nombre: 'Instagram', plan: [1, 2, 3, 4, 5, 6, 7], mod, ...(dias ? { dias } : {}) });
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  assert.strictEqual(S.escribir(d, { limites_movil: [l(9, { '2026-12-23': 0 })] }, 'PC4'), true);
+  assert.strictEqual(S.escribir(d, { limites_movil: [l(9, { '2026-12-23': 15 })] }, 'PC4'), true, 'cambiar solo dias reescribe');
+  const rem = S.leerRemotos(d, 'otro')[0].limites_movil; fs.rmSync(d, { recursive: true });
+  assert.deepStrictEqual(rem.map(U.limpiaLimite), [l(9, { '2026-12-23': 15 })]);
+  const f = (loc, r) => S.fusionar([loc], [], [{ items: r, borrados: [] }]).lista;
+  assert.deepStrictEqual(f(l(5, { '2026-12-22': 1 }), rem), rem, 'remoto más nuevo gana entero');
+  assert.deepStrictEqual(f(l(5, { '2026-12-22': 1 }), [l(6)]), [l(6)], 'también si no trae dias');
+  assert.deepStrictEqual(f(l(9, { '2026-12-23': 15 }), [l(9)]), [l(9, { '2026-12-23': 15 })], 'empate: se quedan los locales');
+  assert.strictEqual(S.registrar([l(9)], [U.conHoy(l(9), 20, new Date(2026, 11, 23, 12).getTime())], [], 100).lista[0].mod, 100, 'poner el de hoy cuenta como cambio');
+}
 console.log('test_sync_movil OK');

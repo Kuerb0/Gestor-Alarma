@@ -963,21 +963,34 @@ function resumenJuego(ahora = Date.now()) {
   const ab = uso && uso.vivo(ahora) ? solo(uso.abiertos(ahora)) : [];
   return { ...Juego.resumen([...juegoPrev.l, ...(uso ? solo(uso.leerDias(d, d)) : []), ...ab], leerJuego(), ahora, ab[0]), pausado: !!(uso && uso.pausado()), movil: UsoMovil.resumen(leerUsoMovil(), leerLimitesMovil(), ahora) };
 }
+// Instagram (medido en el móvil): qué se ha avisado ya en este PC, en %APPDATA%\panel\instagram.json; solo se guarda si la tarjeta se enseña
+const IG = UsoMovil.INSTAGRAM, IG_F = () => path.join(app.getPath('userData'), 'instagram.json');
+let igEst;
+const borradoMovil = id => { const b = smLeer().limites_movil.find(x => x.id === id); return b && b.mod; };
+const leerIg = () => igEst !== undefined ? igEst : (igEst = (() => { try { return JSON.parse(fs.readFileSync(IG_F(), 'utf8')); } catch { return null; } })());
+function avisaInstagram(r, ahora) {
+  const v = UsoMovil.revisarInstagram(r.movil, leerLimitesMovil().find(x => x.id === IG) || null, borradoMovil(IG), leerIg(), ahora); if (!v.aviso) return;
+  igEst = v.est; try { escribirJson(IG_F(), igEst); } catch (x) { log('instagram ' + x.message); }
+  const w = avisoJuego(v.aviso, IG, !!r.jugando); w.automatica = true; return w;
+}
 function ticJuego() {
   try {
-    const ahora = Date.now(), r = resumenJuego(ahora), v = Juego.revisar(r, leerJuego(), ahora); enviar('juego', r); guardarJuego(v.est);
+    const ahora = Date.now(), r = resumenJuego(ahora); enviar('juego', r);
+    if (avisoW && !avisoW.isDestroyed() && avisoW.automatica) return; // el aviso de Juego espera a que se cierre la de Instagram (1 min sin tocarla): no la pisa
+    const v = Juego.revisar(r, leerJuego(), ahora); guardarJuego(v.est);
     if (v.avisos.length) avisoJuego(v.avisos.includes('dia') ? 'dia' : 'limite');
+    else if (!HUMO && !(avisoW && !avisoW.isDestroyed()) && powerMonitor.getSystemIdleTime() < 120) avisaInstagram(r, ahora); // una tarjeta cada vez y con alguien delante
   } catch (e) { log('juego ' + e.message); }
 }
 // Tarjeta abajo a la derecha, por encima del juego y sin quitarle el foco (Windows calla sus notificaciones con un juego a pantalla completa). Se cierra sola al minuto sin tocarla.
 const cierraAviso = () => { clearTimeout(tAviso); const w = avisoW; tAviso = setTimeout(() => { if (w && !w.isDestroyed()) w.destroy(); }, 6e4); };
-function avisoJuego(que) {
+function avisoJuego(que, id, mudo) { // id = app del móvil (sin él, el PC); mudo = sin pitido
   if (avisoW && !avisoW.isDestroyed()) avisoW.destroy();
   const a = area(), W = que === 'limite' ? 430 : 340, H = que !== 'limite' ? 146 : UsoMovil.resumen(leerUsoMovil(), leerLimitesMovil(), Date.now()) ? 292 : 256; // con datos del móvil, sitio para el selector
   const w = avisoW = new BrowserWindow({ x: HUMO ? -30000 : a.x + a.width - W - 16, y: a.y + a.height - H - 16, width: W, height: H, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, icon: ICONO,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
-  w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: { que } });
-  w.once('ready-to-show', () => { if (w.isDestroyed()) return; w.showInactive(); w.moveTop(); if (que === 'dia' && !HUMO) shell.beep(); });
+  w.setAlwaysOnTop(true, 'screen-saver'); w.loadFile('aviso_juego.html', { query: id ? { que, app: id } : { que } });
+  w.once('ready-to-show', () => { if (w.isDestroyed()) return; w.showInactive(); w.moveTop(); if (que === 'dia' && !mudo && !HUMO) shell.beep(); });
   cierraAviso();
   return w;
 }
@@ -986,16 +999,28 @@ ipcMain.on('juego:cerrar-aviso', () => { if (avisoW && !avisoW.isDestroyed()) av
 ipcMain.handle('juego:leer', () => resumenJuego());
 ipcMain.handle('juego:limite', (_, min) => cambiaJuego(Juego.ponLimite(leerJuego(), min, Date.now())));
 ipcMain.handle('juego:plan', (_, p) => cambiaJuego(Juego.ponPlan(leerJuego(), p, Date.now())));
-ipcMain.handle('juego:planMovil', (_, id, nombre, plan) => { // límite del móvil: se sincroniza; siete ceros lo borran
-  const l = typeof nombre === 'string' ? UsoMovil.limpiaLimite({ id, nombre, plan }) : null; if (!l) return resumenJuego();
-  const antes = leerLimitesMovil(), ya = antes.some(x => x.id === l.id), quita = l.plan.every(m => !m);
-  if (quita ? !ya : !ya && antes.length >= MAX_LIMITES) return resumenJuego();
-  const despues = quita ? antes.filter(x => x.id !== l.id) : ya ? antes.map(x => x.id === l.id ? l : x) : [...antes, l];
+function guardaLimitesMovil(antes, despues) { // se sincroniza con el móvil; devuelve y envía el resumen
   try { escribirJson(LIMITES_MOVIL(), smRegistrar('limites_movil', antes, despues)); smPronto(); } catch (e) { log('limites_movil ' + e.message); }
   const r = resumenJuego(); enviar('juego', r); return r;
+}
+function ponLimiteMovil(antes, l) { // añade o sustituye, sin pasar del tope
+  const ya = antes.some(x => x.id === l.id);
+  return !ya && antes.length >= MAX_LIMITES ? resumenJuego() : guardaLimitesMovil(antes, ya ? antes.map(x => x.id === l.id ? l : x) : [...antes, l]);
+}
+const nuevoLimiteMovil = (id, nombre, plan) => typeof nombre === 'string' ? UsoMovil.limpiaLimite({ id, nombre, plan }) : null;
+ipcMain.handle('juego:planMovil', (_, id, nombre, plan) => { // plan de la semana; siete ceros borran el límite
+  const l = nuevoLimiteMovil(id, nombre, plan); if (!l) return resumenJuego();
+  const antes = leerLimitesMovil(), previo = antes.find(x => x.id === l.id);
+  if (l.plan.some(m => m)) return ponLimiteMovil(antes, UsoMovil.conPlan(previo, l, Date.now()));
+  if (previo) return guardaLimitesMovil(antes, antes.filter(x => x !== previo));
+  return l.id === IG ? guardaLimitesMovil([...antes, l], antes) : resumenJuego(); // «sin límite» en Instagram también cuenta como contestado: queda su borrado
+});
+ipcMain.handle('juego:limiteMovil', (_, id, nombre, min) => { // solo hoy
+  const antes = leerLimitesMovil(), base = antes.find(x => x.id === id) || nuevoLimiteMovil(id, nombre, [0, 0, 0, 0, 0, 0, 0]), l = UsoMovil.conHoy(base, min, Date.now(), borradoMovil(id));
+  return l === base ? resumenJuego() : ponLimiteMovil(antes, l); // igual = id o minutos no válidos
 });
 ipcMain.on('juego:sigue', cierraAviso);
-ipcMain.on('juego:elegir', () => avisoJuego('limite'));
+ipcMain.on('juego:elegir', (_, id) => avisoJuego('limite', typeof id === 'string' ? id : undefined));
 ipcMain.handle('uso:importar', (_, texto) => { const r = CatUso.importar(String(texto || '').slice(0, 2e5), leerCatsUso()); if (r.n) guardarCatsUso(r.cfg); return { n: r.n, errores: r.errores, cfg: leerCatsUso() }; });
 
 ipcMain.on('abrir-outlook', () => { try { spawn('cmd', ['/c', 'start', '', 'outlook'], { detached: true, windowsHide: true, stdio: 'ignore', cwd: require('os').homedir() }).unref(); } catch (e) { log('outlook ' + e.message); } });
@@ -1550,24 +1575,33 @@ async function humo() {
     av.destroy();
     // móvil: uso inventado leído como en la app (a medias se conserva lo bueno) y un límite puesto desde la tarjeta sin tocar el plan del PC
     const dm = path.join(app.getPath('userData'), 'movil'); fs.mkdirSync(dm, { recursive: true });
-    const fu = path.join(dm, 'uso-movil.json'), apm = (p, d, m, j) => ({ p: 'inventada.' + p, d, m, ...(j ? { j } : {}) });
-    fs.writeFileSync(fu, JSON.stringify({ v: 1, t: Date.now(), dias: { [diaUso(Date.now())]: [{ p: 'com.instagram.android', d: 'Instagram', m: 52 }, apm('juego', 'Gemas Inventadas', 34, true), apm('chat', 'Charla Inventada', 21), apm('mapa', 'Mapas Inventados', 12), apm('foto', 'Fotos Inventadas', 8)] } }));
+    const fu = path.join(dm, 'uso-movil.json'), apm = (p, d, m, j) => ({ p: 'inventada.' + p, d, m, ...(j ? { j } : {}) }), apig = m => ({ p: 'com.instagram.android', d: 'Instagram', m });
+    const semana = Object.fromEntries(Array.from({ length: iHoy }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - iHoy + i); return [diaUso(d.getTime()), [apig([38, 71, 24, 55, 90, 47][i])]]; })); // de lunes a ayer
+    fs.writeFileSync(fu, JSON.stringify({ v: 1, t: Date.now(), dias: { ...semana, [diaUso(Date.now())]: [apig(52), apm('juego', 'Gemas Inventadas', 34, true), apm('chat', 'Charla Inventada', 21)] } }));
     if (!cargarUsoMovil(dm)) fallos.push('móvil: no lee uso-movil.json');
     fs.writeFileSync(fu, '{"v":1,"t":'); if (cargarUsoMovil(dm) || !leerUsoMovil()) fallos.push('móvil: un fichero a medias borra lo bueno');
     enviar('juego', resumenJuego()); await esp(600);
-    if (!/MÓVIL/.test(await txt(wj)) || !/Gemas Inventadas/.test(await txt(wj))) fallos.push('widget Juego: falta la sección Móvil');
-    const planPC = JSON.stringify(leerJuego());
-    av = avisoJuego('limite'); await esp(900);
-    await js(av, `document.querySelector('.aj-n[data-p="1"]').click(); document.querySelector('.aj-n[data-p="1"]').click()`); await esp(300); // PC → juegos del móvil → Instagram
-    await js(av, `(() => { const b = () => document.querySelector('.jg-b[data-dia="${iHoy}"][data-s="1"]'); for (let i = 0; i < 3; i++) b().click(); })()`); await esp(300);
-    await js(av, `document.querySelector('.aj-n[data-p="-1"]').click(); document.querySelector('.aj-n[data-p="1"]').click()`); await esp(300); // ir y volver no pierde lo editado
-    if (!/Instagram/.test(await txt(av)) || !/Hoy llevas 52 min/.test(await txt(av)) || !await cabe(av)) fallos.push('tarjeta del móvil: no sale Instagram o no cabe');
-    await captura('aviso-juego-movil', av);
+    const planPC = JSON.stringify(leerJuego()), deIg = () => leerLimitesMovil().find(x => x.id === IG), hoyIg = () => { const l = deIg(); return l && l.dias && l.dias[diaUso(Date.now())]; };
+    if (!/INSTAGRAM/.test(await txt(wj)) || /MÓVIL|Gemas Inventadas/.test(await txt(wj)) || await n(wj, '.jg-mv .jg-d') !== 7 || await n(wj, '.jg-mv .jg-b') !== 2) fallos.push('widget Juego: falta el bloque Instagram o sobra la lista del móvil');
+    av = avisaInstagram(resumenJuego(), Date.now()); await esp(900);
+    const cifras = () => js(av, `[...document.querySelectorAll('.jg-d b')].map(x => x.textContent).join()`), ir = p => js(av, `document.querySelector('.aj-n[data-p="${p}"]').click()`);
+    if (!av || !/Instagram/.test(await txt(av)) || await cifras() !== Array(7).fill('1:00').join() || !await cabe(av) || !fs.existsSync(IG_F())) fallos.push('tarjeta de Instagram: no sale, no propone 1 h o no cabe');
+    await captura('aviso-instagram-limite', av);
+    await ir(-1); await ir(1); await esp(300);
+    if (await cifras() !== Array(7).fill('1:00').join()) fallos.push('tarjeta de Instagram: al volver con ‹ › no propone 1 h');
     await js(av, `document.querySelector('[data-a=guardar]').click()`); await esp(600);
-    const lm = leerLimitesMovil();
-    if (lm.length !== 1 || lm[0].id !== 'app:com.instagram.android' || lm[0].plan[iHoy] !== 45 || !lm[0].mod || JSON.stringify(leerJuego()) !== planPC) fallos.push('tarjeta del móvil: no guarda el límite o toca el del PC');
-    if (!/7 min de más/.test(await txt(wj))) fallos.push('widget Juego: no marca el límite del móvil');
+    if (leerLimitesMovil().length !== 1 || !deIg() || deIg().plan.join() !== Array(7).fill(60).join() || !deIg().mod || JSON.stringify(leerJuego()) !== planPC) fallos.push('tarjeta de Instagram: no guarda el límite o toca el del PC');
+    await js(wj, `document.querySelector('.jg-b[data-app][data-s="-1"]').click()`); await esp(400);
+    if (hoyIg() !== 45 || deIg().plan[iHoy] !== 60 || JSON.stringify(leerJuego()) !== planPC || !/7 min de más/.test(await txt(wj))) fallos.push('widget Juego: el − de Instagram no baja solo su límite de hoy');
+    await js(wj, `document.querySelector('.jg-plan[data-app]').click()`); await esp(900);
+    if (!avisoW || avisoW.isDestroyed() || !/en Instagram/.test(await txt(avisoW))) fallos.push('widget Juego: «Horas por día» de Instagram no abre su tarjeta');
     await captura('widget-juego', wj);
+    av = avisoJuego('dia', IG); await esp(900); await captura('aviso-instagram-pasado', av);
+    if (!/Instagram · hoy llevas 52 min de 45 min/.test(await txt(av)) || !await cabe(av)) fallos.push('aviso de Instagram pasado: no sale o no cabe');
+    await js(av, `document.querySelector('[data-a=mas]').click()`); await esp(600);
+    if (!av.isDestroyed() || hoyIg() !== 82 || deIg().plan[iHoy] !== 60 || JSON.stringify(leerJuego()) !== planPC) fallos.push('aviso de Instagram pasado: «+30 min» no amplía solo el suyo');
+    await js(wj, `document.querySelector('.jg-b[data-app][data-s="1"]').click()`); await esp(400);
+    if (hoyIg() !== 90) fallos.push('widget Juego: el + de Instagram no sube 15 min');
     ponerWidget('juego', false); await esp(200); }
   // widget Lectura: el botón empieza y termina (en la prueba no se lanza el script que minimiza)
   { ponerWidget('lectura', true, { tam: 'm', apps: true }); await esp(900);

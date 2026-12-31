@@ -68,7 +68,7 @@ function pintaAlarmasW() {
 }
 function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola
-const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'habitos' ? [['racha', 'Racha']] : tipo === 'juego' ? [['semana', 'Semana'], ['juegos', 'Juegos de hoy'], ['ajustar', 'Botones de límite'], ['movil', 'Móvil']] : tipo === 'lectura' ? [['apps', 'Botones de apps']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
+const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'habitos' ? [['racha', 'Racha']] : tipo === 'juego' ? [['semana', 'Semana'], ['juegos', 'Juegos de hoy'], ['ajustar', 'Botones de límite'], ['movil', 'Instagram']] : tipo === 'lectura' ? [['apps', 'Botones de apps']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
   ? [['ciu', 'Ciudades'], ['graf', 'Gráfico'], ['ico', 'Iconos'], ['lluvia', 'Lluvia'], ['tmp', 'Temp. cada 3 h'], ['res', 'Resumen'], ['det', 'Detalles'], ['dias', 'Próx. días']]
   : [['cpu', 'CPU'], ['ram', 'RAM'], ['disco', 'Disco'], ['disp', 'Dispositivos'], ['bat', 'Batería']];
 const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'habitos' ? { Mínimo: { racha: 0 }, Normal: { racha: 1 } } : tipo === 'juego' ? { Mínimo: { semana: 0, juegos: 0, ajustar: 0, movil: 0 }, Normal: { semana: 1, juegos: 0, ajustar: 1, movil: 1 }, Completo: { semana: 1, juegos: 1, ajustar: 1, movil: 1 } } : tipo === 'lectura' ? { Mínimo: { apps: 0 }, Normal: { apps: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
@@ -279,12 +279,14 @@ else if (tipo === 'habitos') { // canal habitos = { habitos, marcas } (como el p
   $('w-c').addEventListener('contextmenu', e => { const b = e.target.closest('.hb-d'); if (!b) return; e.preventDefault(); e.stopPropagation(); marcar(b, 'skip'); }); // sobre un círculo no abre los ajustes del widget
   setInterval(pinta, 6e4); window.addEventListener('focus', pinta); // pasada la medianoche «hoy» cambia
 }
-else if (tipo === 'juego') { // main.js manda el resumen cada 15 s; − y + cambian solo el límite de hoy (sin límite todavía: el primer toque pone el último que se usó) y «Horas por día» abre la tarjeta del plan
+else if (tipo === 'juego') { // main.js manda el resumen cada 15 s; − y + cambian solo el límite de hoy (sin límite todavía: el primer toque pone el último que se usó) y «Horas por día» abre la tarjeta del plan. Los de Instagram llevan data-app (de 15 en 15 min)
   api.on('juego', r => { juego = r; pinta(); }); api.juegoLeer().then(r => { juego = r; pinta(); }).catch(() => {});
   $('w-c').addEventListener('click', async e => {
-    if (e.target.closest('.jg-plan')) { api.juegoElegir(); return; }
+    const p = e.target.closest('.jg-plan'); if (p) { api.juegoElegir(p.dataset.app); return; }
     const b = e.target.closest('.jg-b'); if (!b || !juego) return;
-    juego = await api.juegoLimite(juego.limHoy === null ? juego.sugHoy : pasoJuego(juego.limHoy, +b.dataset.s)); pinta();
+    if (b.dataset.app) { const i = juego.movil.instagram; juego = await api.juegoLimiteMovil(i.id, i.nombre, i.limHoy === null ? 60 : pasoJuego(i.limHoy, +b.dataset.s, 15)); }
+    else juego = await api.juegoLimite(juego.limHoy === null ? juego.sugHoy : pasoJuego(juego.limHoy, +b.dataset.s));
+    pinta();
   });
 }
 else if (tipo === 'lectura') { // el modo vive en main.js (canal lectura = { desde }); aquí solo el botón, los minutos y abrir las 3 apps

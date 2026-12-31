@@ -237,3 +237,35 @@ Hoy hay tres periodos (`diaria`, `semana` con días fijos, `cada` N días desde 
 4. **Límites**: sincronización en `sync_movil.js` y `TaskSync.kt`, selector en la tarjeta «Horas por día», edición y avisos en el móvil.
 5. **Widget del móvil** con lo que queda de cada límite.
 6. Actualizar `docs/` de los dos repos, `npm test`, `npm run humo`, reinstalar y publicar versión.
+
+# Plan: límite de Instagram en el widget Juego, igual que Juego (2026-12-31)
+
+## Decisiones
+| Decisión | Elegida | Motivo |
+|---|---|---|
+| Dónde se ve | Bloque «INSTAGRAM» debajo de «JUEGO», con la misma forma: cifra grande, barra de hoy y semana L-D | Cabe en el ancho actual y ocupa el hueco de «Más usadas», que desaparece del widget |
+| Quién pide el límite | El PC (tarjeta como la de Juego) y el móvil (notificación que abre el editor) | Si se contesta en uno, el otro deja de preguntar al sincronizar |
+| Cada cuánto | La primera vez que se usa cada semana, con el plan anterior ya puesto; si nunca se ha decidido, una vez al día | Igual que Juego |
+| Botones − / + | Solo cambian hoy, de 15 en 15 min; mañana vuelve el plan | Igual que Juego |
+| Primera propuesta | 1 h todos los días, editable antes de guardar | Elegida por el usuario |
+| Al pasarse | El móvil avisa como ahora (5 min antes y al llegar) y el PC saca también su tarjeta, con «Entendido» y «+30 min» | Elegida por el usuario |
+| Otras apps y juegos del móvil | Una línea compacta debajo de Instagram, solo si tienen límite | |
+
+## Diseño técnico (propuesto, no preguntado)
+- **Límite solo de hoy**: campo opcional `dias: { 'AAAA-MM-DD': minutos }` en cada elemento de `limites_movil`, solo con los días de la semana en curso. El límite de un día es `dias[día]` o, si falta, el del plan. Guardar un plan nuevo quita los sueltos de hoy en adelante, como `ponPlan` en `juego.js`.
+- **¿Ya se ha contestado esta semana?** Sin campo nuevo: sí, si el `mod` del límite (o de su borrado, si se eligió «sin límite») es de esta semana. «Ahora no» y lo ya avisado se guardan solo en cada equipo.
+- **PC**: la comprobación va en `ticJuego` pero no exige estar jugando; exige una medición de hoy con uso de Instagram. Si coincide con la tarjeta de Juego, espera a que se cierre: nunca la sustituye.
+- **Sin medición de hoy**: el bloque conserva la semana y dice cuándo se actualizó; nunca enseña 0 por falta de datos. Los días sin medición salen con «·».
+- **Tarjeta**: `aviso_juego.js` recibe también de qué app es, para abrirse ya en Instagram y para que «+30 min» amplíe el límite correcto.
+
+## Riesgos y puntos abiertos
+- El uso del móvil llega al PC al sincronizar: la tarjeta del PC puede salir varios minutos tarde.
+- Una versión antigua de la otra app ignora `dias`: hay que actualizar PC y móvil juntos. Con el mismo `mod`, la fusión no debe perder `dias` (prueba obligatoria en los dos repos).
+- Con un límite muy por debajo del uso habitual habrá aviso casi a diario; si acaba ignorándose, subir el plan.
+- La notificación en el móvil real no se puede probar desde el PC.
+
+## Pasos
+1. **PC, lógica** (pruebas primero): `uso_movil.js` (semana de Instagram, `dias`, cuándo preguntar y avisar) y fusión en `sync_movil.js`.
+2. **PC, interfaz**: bloque en `graficos.js`, botones en `widget.js`, tarjeta en `aviso_juego.js` y `main.js`; humo con datos inventados.
+3. **Móvil** (pruebas primero): `dias` en `Limite`, `TaskSync.kt` y `LimitesStore.kt`; límite de hoy en `LimitesUso.minutos`; notificación semanal que abre el editor de Instagram con 1 h propuesta.
+4. **Cierre**: `docs/` de los dos repos, todas las pruebas, reinstalar en el PC y publicar las dos versiones.

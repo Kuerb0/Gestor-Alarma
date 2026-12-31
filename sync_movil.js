@@ -5,7 +5,7 @@
 // Formato (v1): { v:1, equipo, t: ms, tareas:[{id,texto,hecha,creada,mod,fecha?}], tareas_borradas:[{id,mod}], notas:[{id,texto,creada,mod}], notas_borradas:[{id,mod}] }
 // Campos opcionales (hábitos, siguen en v1; una app antigua los ignora): habitos:[{id,nombre,periodo,creada,mod,archivado?,objetivo?}], habitos_borradas:[{id,mod}],
 // habitos_marcas:[{id:'<h>|<AAAA-MM-DD>',h,d,e:'ok'|'skip'|'parcial',c?,mod}], habitos_marcas_borradas:[{id,mod}]. Quitar una marca es un borrado con `mod`. Periodos y marcas: ver habitos.js.
-// Campos opcionales (límites de apps del móvil): limites_movil:[{id:'juegos'|'app:<paquete>',nombre,plan:[7 minutos],mod}], limites_movil_borradas:[{id,mod}]; id de hasta 260. Ver uso_movil.js.
+// Campos opcionales (límites de apps del móvil): limites_movil:[{id:'juegos'|'app:<paquete>',nombre,plan:[7 minutos],mod,dias?:{'AAAA-MM-DD':minutos},elegido?:ms}], limites_movil_borradas:[{id,mod}]; id de hasta 260. Ver uso_movil.js.
 // Regla de fusión: por id gana el `mod` (ms) más reciente, sea un elemento o un borrado. Funciones puras: se prueban con node (tests/test_sync_movil.js).
 const fs = require('fs'), os = require('os'), path = require('path');
 
