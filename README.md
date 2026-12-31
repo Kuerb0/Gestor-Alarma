@@ -41,6 +41,8 @@ Más diagramas (módulos, vida de una alarma, agenda, sincronización con el mó
 
 **Widget Lectura:** «Empezar a leer» minimiza (no cierra) todo lo que no sea WhatsApp, ZapFast o YouTube Music hasta que lo vuelves a pulsar; debajo, tres botones para abrirlas. También está en la bandeja.
 
+**Widget Plan:** la sesión de estudio de hoy, con «Hecho», «Hoy no puedo» y «Abrir». El plan se escribe en `%APPDATA%\panel\plan.json` ([formato](docs/datos.md)).
+
 **Widget nuevo, al centro:** al sacar un widget de la galería o la bandeja sale en el centro del monitor principal y por delante de todo; arrástralo a su sitio. Al pasar a otra ventana vuelve al fondo.
 
 **Widgets: posición y tamaño.** Lo guardado manda y solo lo cambia el usuario: la posición se guarda al soltar el widget tras arrastrarlo y el tamaño al soltar un borde (o al duplicar); abrir solo marca `abierto: true` (la posición solo si no había ninguna) y cerrar solo `abierto: false`. Windows puede mover o reescalar las ventanas (pantalla que tarda en detectarse al arrancar, un juego que cambia la resolución, suspensión), y eso nunca se guarda: `recolocarWidgets()` (main.js, con la función pura `destinoWidget` de `posicion_widgets.js`) devuelve cada widget a lo guardado al cambiar las pantallas, al reanudar/desbloquear, al salir de pantalla completa y cada 30 s, sin tocar los que se están arrastrando. Si la posición guardada no cae en ninguna pantalla (p. ej. el monitor de la izquierda aún no existe), se usa una provisional sin guardarla y se recoloca cuando vuelva.
