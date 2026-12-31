@@ -18,6 +18,7 @@ Léelo antes de añadir un fichero o mover algo. La raíz es plana a propósito:
 | `posicion_widgets.js` | destino de un widget: lo guardado manda. |
 | `categorias_uso.js`, `uso.js` | reglas y tramos del seguimiento de uso de apps. |
 | `juego.js` | tiempo de juego de cada día de la semana a partir de los tramos de uso, límite de cada día (plan) y cuándo avisar. |
+| `plan_estudio.js` | widget Plan: sanea `plan.json`, reparte las sesiones pendientes por días (topes, pausas, «hoy no puedo») y apunta las hechas. |
 | `uso_movil.js` | uso de apps del móvil (`uso-movil.json`, solo lectura) y sus límites: saneado, resumen de hoy y opciones del selector (puro). |
 | `aviso_juego.html`, `aviso_juego.js` | tarjeta de aviso del tiempo de juego (`avisoJuego` en `main.js`): elegir límite o «te has pasado». |
 | `notas_arbol.js` | notas anidadas: árbol, orden por carpeta, mover sin ciclos, borrar subárbol, huérfanas a la raíz (puro). |

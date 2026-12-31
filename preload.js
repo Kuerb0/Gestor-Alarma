@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'habitos', 'juego', 'lectura', 'widget:tema', 'nota-abrir'];
+const CANALES = ['correo', 'meteo', 'sistema', 'estado', 'pestana', 'tema', 'actualizacion', 'widgets', 'widgetsCfg', 'nuevo-evento', 'notas', 'tareas', 'habitos', 'juego', 'lectura', 'plan', 'widget:tema', 'nota-abrir'];
 contextBridge.exposeInMainWorld('api', {
   on: (canal, fn) => { if (CANALES.includes(canal)) ipcRenderer.on(canal, (_, d) => fn(d)); },
   abrirCorreo: id => ipcRenderer.send('abrir-correo', id),
@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   habitosMarcar: (id, dia, e) => ipcRenderer.invoke('habitos:marcar', id, dia, e),
   lecturaPoner: v => ipcRenderer.send('lectura:poner', v), // empezar / terminar el modo lectura
   lecturaAbrir: app => ipcRenderer.invoke('lectura:abrir', app), // whatsapp | zapfast | ytmusic; devuelve '' o el motivo del fallo
+  planAccion: (que, id) => ipcRenderer.send('plan:accion', que, id), // hecho | deshacer | salto | abrir
   juegoLeer: () => ipcRenderer.invoke('juego:leer'),
   juegoLimite: min => ipcRenderer.invoke('juego:limite', min), // solo hoy; 0 = sin límite
   juegoPlan: p => ipcRenderer.invoke('juego:plan', p), // minutos de lunes a domingo

@@ -26,6 +26,7 @@ flowchart TD
         CU[categorias_uso.js]
         US[uso.js]
         JU[juego.js<br/>tiempo de juego y límites]
+        PE[plan_estudio.js<br/>reparto de sesiones y marcas]
         SY[sync_movil.js]
         UM[uso_movil.js<br/>uso de apps del móvil y límites]
         HB[habitos.js<br/>días, estados y racha]

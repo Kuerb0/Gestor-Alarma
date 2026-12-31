@@ -324,8 +324,8 @@ ipcMain.handle('lectura:abrir', (_, k) => new Promise(res => {
 // ---- widgets del escritorio: la gráfica del Tiempo, Sistema, Agenda o Notas en su propia ventanita transparente, arrastrable y sin ser «siempre encima»
 // (se queda con las demás ventanas). Puede haber varios del mismo tipo (también duplicados): cada uno tiene su id y su entrada en ajustes.widgets[id]
 // ({ tipo, cfg, estilo, x, y, ancho, alto, abierto }). El primero de cada tipo usa el propio tipo como id (así siguen valiendo los ajustes de antes).
-const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, lectura: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Lectura' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
-const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar', 'movil'], lectura: ['apps'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
+const WIDGETS = { tiempo: { ancho: { p: 300, m: 380, g: 520 }, nombre: 'Tiempo' }, sistema: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Sistema' }, agenda: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Agenda' }, notas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Notas' }, tareas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Tareas' }, habitos: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Hábitos' }, juego: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Juego' }, lectura: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Lectura' }, plan: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Plan' }, alarmas: { ancho: { p: 260, m: 320, g: 420 }, nombre: 'Alarmas' }, mini: { ancho: { p: 130, m: 160, g: 200 }, nombre: 'Mini' } };
+const CFG_BOOL = { tiempo: ['ciu', 'graf', 'ico', 'lluvia', 'tmp', 'res', 'det', 'dias'], sistema: ['cpu', 'ram', 'disco', 'disp', 'bat'], agenda: ['todo', 'lugar'], notas: ['fecha', 'nueva'], tareas: ['hechas', 'nueva'], habitos: ['racha'], juego: ['semana', 'juegos', 'ajustar', 'movil'], lectura: ['apps'], plan: ['pasos', 'sig'], alarmas: [], mini: [] }; // qué se puede mostrar/ocultar en cada widget
 const MODOS_AG = ['eventos', 'horas', 'siguiente', 'cuenta', 'cuentas', 'proximos', 'libre', 'reloj', 'anio', 'semana', 'mes', 'carga', 'etiquetas', 'semanah', 'dias'];
 const MINIS = require('./vistas_agenda').MINIS.map(m => m[0]); // widgets mini: cfg.que
 const pide45 = id => { const c = cfgWidget(id); return tipoDe(id) === 'alarmas' || (tipoDe(id) === 'agenda' ? ['cuenta', 'cuentas', 'proximos', 'mes', 'etiquetas'].includes(c.modo) : tipoDe(id) === 'mini' && c.que === 'dias'); }; // estos miran 45 días (Alarmas, 364: agenda de eventos con etiqueta alarma/atención)
@@ -430,7 +430,7 @@ function ponerWidget(id, v, c) { // abre (v) o quita el widget `id`; `c` (opcion
   widgets.set(id, w);
   cargarWidget(w, id);
   if (!HUMO && temaDe(id) === 'auto' && (temaComun || TEMAS.includes(gw(id).temaMedido))) temaEf.set(id, temaComun || gw(id).temaMedido); // abrir ya con el último tema medido
-  w.webContents.on('did-finish-load', () => { ['juego', 'lectura', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
+  w.webContents.on('did-finish-load', () => { ['juego', 'lectura', 'plan', 'tema', 'meteo', 'sistema', 'correo', 'notas', 'tareas', 'habitos'].forEach(c => cache[c] !== undefined && w.webContents.send(c, cache[c])); enviarTemaW(id); });
   // La ventana se muestra cuando el widget avisa (widget:listo) de que ya pintó datos reales; si no llega en 1,5 s, se muestra igual.
   const wcId = w.webContents.id; let tSeg = null;
   const mostrar = () => { if (!mostrarW.delete(wcId)) return; clearTimeout(tSeg); medirArranque(); if (!w.isDestroyed() && !widgetsOcultos) { w.showInactive(); medirLuego(id, 300); } };
@@ -951,6 +951,21 @@ ipcMain.handle('uso:datos', (_, desde, hasta) => { // tramos de [desde, hasta] (
     return { cats: cfg.categorias, tramos: l.filter(t => t && t.f > a && t.i < b).map(t => ({ i: t.i, f: t.f, n: t.n, c: CatUso.clasificar(t, cfg), d: t.d })) };
   } catch (e) { log('uso ' + e.message); return vacio; }
 });
+// ---- plan de estudio (plan_estudio.js): plan.json lo escribe el usuario y aquí solo se lee; las marcas van aparte, en plan_marcas.json
+const Plan = require('./plan_estudio'), rutaPlan = f => path.join(app.getPath('userData'), f);
+const leerPlanF = f => { try { return JSON.parse(fs.readFileSync(rutaPlan(f), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { if (e.code !== 'ENOENT') log(f + ' ' + e.message); return null; } };
+let planPrev = '';
+function pintarPlan() { // cada minuto y tras cada botón: así nota la medianoche y un plan.json nuevo; si no cambia nada, no se envía
+  const r = Plan.resumen(Plan.sanearPlan(leerPlanF('plan.json')), Plan.sanearMarcas(leerPlanF('plan_marcas.json')), diaUso(Date.now())), k = JSON.stringify(r);
+  if (k !== planPrev) { planPrev = k; enviar('plan', r); }
+}
+ipcMain.on('plan:accion', (_, que, id) => {
+  const hoy = diaUso(Date.now()), p = Plan.sanearPlan(leerPlanF('plan.json')), m = Plan.sanearMarcas(leerPlanF('plan_marcas.json'));
+  if (que === 'abrir') { const s = p && p.sesiones.find(x => x.id === id); if (s && s.url && !HUMO) shell.openExternal(s.url).catch(e => log('plan ' + e.message)); return; } // la dirección sale del plan ya saneado (solo https), no del widget
+  const n = que === 'hecho' ? Plan.marcar(p, m, id, hoy) : que === 'deshacer' ? Plan.deshacer(m, id, hoy) : que === 'salto' ? Plan.saltar(m, hoy) : m;
+  if (n !== m) try { escribirJson(rutaPlan('plan_marcas.json'), n); } catch (e) { log('plan ' + e.message); }
+  pintarPlan();
+});
 // ---- tiempo de juego (juego.js): sale de los tramos de uso ya clasificados; límites en %APPDATA%\panel\juego.json
 const Juego = require('./juego'), JUEGO = () => path.join(app.getPath('userData'), 'juego.json');
 let juegoEst = null, juegoPrev = { k: '', cfg: null, l: [] }, avisoW = null, tAviso = null;
@@ -1084,7 +1099,7 @@ app.whenReady().then(async () => {
   setInterval(recolocarWidgets, 30000);
   setInterval(sondear, 80);
   if (HUMO) { cargarDatosWidgets(); iniciarOcultos(); return humo().catch(e => { console.log('HUMO FALLA\nexcepción: ' + (e && e.stack || e)); app.exit(1); }); } // si la prueba lanza, sale en vez de quedarse colgada
-  vigilarCompleta(); vigilarFondoWidgets(); ticJuego(); setInterval(ticJuego, 15e3);
+  vigilarCompleta(); vigilarFondoWidgets(); ticJuego(); setInterval(ticJuego, 15e3); pintarPlan(); setInterval(pintarPlan, 6e4);
   iniciarOcultos(); pintarWidgets();
   estado(); if (ajustes.fijado) abrir();
   asegurarOutlook(); // lo guardado ya se cargó arriba; ahora se abre Outlook si hace falta (esa función ya hace la primera lectura al terminar)
@@ -1264,7 +1279,7 @@ async function humo() {
   // widgets del escritorio: se abren, pintan el mismo gráfico/barras que la pestaña, se ajustan de alto y se quitan con la ×
   // galería: 7 variantes con vista previa; pulsar una abre el widget con esa configuración
   await js(win, `document.querySelector('button[data-tab="widgets"]').click()`); await esp(500);
-  if (await js(win, `document.querySelectorAll('.wg').length`) !== 49 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
+  if (await js(win, `document.querySelectorAll('.wg').length`) !== 51 || await js(win, `document.querySelectorAll('.wg-v .fr-g, .wg-v .barra').length`) < 3) fallos.push('galería: faltan tarjetas o vistas previas');
   await captura('panel-widgets-galeria', win);
   { // auditoría: cada una de las 45 variantes se abre y no debe cortar su contenido (a lo ancho) ni dejar elementos fuera del widget
     const vs = JSON.parse(await js(win, `JSON.stringify(WVARIANTES)`)); const cortes = [];
@@ -1614,6 +1629,23 @@ async function humo() {
     await js(wl, `document.querySelector('.lc-b').click()`); await esp(300);
     if (await pul() !== 'false') fallos.push('widget Lectura: el botón no termina');
     ponerWidget('lectura', false); await esp(200); }
+  // widget Plan (datos inventados): sin plan, la sesión de hoy, «Hecho», «Deshacer» y «Hoy no puedo», y que se guarde
+  { pintarPlan(); ponerWidget('plan', true, { tam: 'm' }); await esp(900);
+    const wp = widgets.get('plan'), txtP = () => js(wp, `document.getElementById('w-c').textContent`), pulsa = async k => { await js(wp, `document.querySelector('[data-pl=${k}]').click()`); await esp(300); };
+    if (!/plan\.json/.test(await txtP())) fallos.push('widget Plan: sin plan no lo dice');
+    escribirJson(rutaPlan('plan.json'), { titulo: 'Plan de italiano', bloques: { a: 'Gramática' }, dias: [1, 2, 3, 4, 5, 6, 7], sesiones: ['Presente de los verbos regulares', 'Artículos y plurales', 'Pedir en un restaurante', 'Pasado próximo'].map((titulo, i) => ({ id: 's' + i, bloque: 'a', min: 40, titulo, pasos: ['Leer la lección ' + (i + 1), 'Hacer diez frases sin mirar'], hecho: 'escribes cinco frases seguidas sin fallos.', url: 'https://ejemplo.test/' + i })) });
+    pintarPlan(); await esp(1200);
+    if (!/0 de 4/.test(await txtP()) || !/Presente de los verbos/.test(await txtP()) || await n(wp, '.pl-p li') !== 2) fallos.push('widget Plan: no enseña la sesión de hoy');
+    await captura('widget-plan', wp);
+    await pulsa('hecho');
+    if (!/1 de 4/.test(await txtP()) || !/Lo de hoy ya está/.test(await txtP()) || !Plan.sanearMarcas(leerPlanF('plan_marcas.json')).hechas.s0) fallos.push('widget Plan: «Hecho» no marca o no guarda');
+    await esp(900); await captura('widget-plan-hecho', wp);
+    await pulsa('deshacer'); if (!/0 de 4/.test(await txtP())) fallos.push('widget Plan: «Deshacer» no quita la marca');
+    await pulsa('salto'); if (!/Hoy no puedes · siguiente, mañana/.test(await txtP())) fallos.push('widget Plan: «Hoy no puedo» no la pasa a mañana');
+    await pulsa('salto'); ponerWidget('plan', false); await esp(200); ponerWidget('plan', true, { tam: 'p', pasos: false, sig: false }); await esp(1500);
+    const wq = widgets.get('plan'); if (await n(wq, '.pl-p') !== 0 || await n(wq, '.pl-b') !== 3 || await js(wq, `[...document.querySelectorAll('.pl-b')].some(b => b.scrollWidth > b.clientWidth) || document.getElementById('w-c').scrollWidth > document.getElementById('w-c').clientWidth`)) fallos.push('widget Plan: en pequeño no caben los botones');
+    await captura('widget-plan-pequeno', wq);
+    ponerWidget('plan', false); await esp(200); }
   // widgets mini: 'paraguas' y 'semana' pintan su cuadro
   for (const q of ['paraguas', 'semana']) {
     ponerWidget('mini', true, { tam: 'm', que: q }); await esp(900);

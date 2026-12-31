@@ -138,7 +138,7 @@ function detalles(hs, o = {}) {
   return s ? `<div class="det">${s}</div>` : '';
 }
 // Galería de widgets (pestaña «Widgets»): cada variante = un tipo + su configuración completa. WANCHO = ancho real de la ventana (como en main.js).
-const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, habitos: { p: 260, m: 320, g: 420 }, juego: { p: 260, m: 320, g: 420 }, lectura: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
+const WANCHO = { tiempo: { p: 300, m: 380, g: 520 }, sistema: { p: 260, m: 320, g: 420 }, agenda: { p: 280, m: 340, g: 440 }, notas: { p: 260, m: 320, g: 420 }, tareas: { p: 260, m: 320, g: 420 }, habitos: { p: 260, m: 320, g: 420 }, juego: { p: 260, m: 320, g: 420 }, lectura: { p: 260, m: 320, g: 420 }, plan: { p: 260, m: 320, g: 420 }, alarmas: { p: 280, m: 340, g: 440 }, mini: { p: 130, m: 160, g: 200 } };
 const WVARIANTES = [
   { tipo: 'tiempo', nombre: 'Tiempo · Gráfico', cfg: { tam: 'p', ciu: false, graf: true, ico: false, lluvia: false, tmp: true, res: false, det: false, dias: false, ndias: 5 } },
   { tipo: 'tiempo', nombre: 'Tiempo · Ahora y próximos días', cfg: { tam: 'p', ciu: false, graf: false, ico: true, lluvia: true, tmp: true, res: true, det: false, dias: true, ndias: 3 } },
@@ -173,6 +173,8 @@ const WVARIANTES = [
   { tipo: 'juego', nombre: 'Juego · Solo hoy', cfg: { tam: 'p', semana: false, juegos: false, ajustar: false, movil: false } },
   { tipo: 'lectura', nombre: 'Lectura · Con apps', cfg: { tam: 'm', apps: true } },
   { tipo: 'lectura', nombre: 'Lectura · Solo botón', cfg: { tam: 'p', apps: false } },
+  { tipo: 'plan', nombre: 'Plan · Con pasos', cfg: { tam: 'm', pasos: true, sig: true } },
+  { tipo: 'plan', nombre: 'Plan · Solo hoy', cfg: { tam: 'p', pasos: false, sig: false } },
   { tipo: 'alarmas', nombre: 'Alarmas · Etiqueta alarma/atención', cfg: { tam: 'm', n: 5 } },
   { tipo: 'alarmas', nombre: 'Alarmas · Solo Atención', cfg: { tam: 'm', n: 5, solo: 'atencion' } },
   { tipo: 'mini', nombre: 'Mini · Siguiente (2×1)', cfg: { tam: 'm', que: 'siguiente2' } },
@@ -450,6 +452,22 @@ function htmlLectura(l, o = {}, ahora = Date.now()) {
   const si = !!(l && l.desde);
   return `<div class="wt-cab"><span class="wt-l">LECTURA</span></div><button class="lc-b" aria-pressed="${si}"><b>${si ? 'Leyendo · ' + durJuego(ahora - l.desde) : 'Empezar a leer'}</b><small>${si ? 'Pulsa para terminar' : 'Minimiza todo menos las 3 apps'}</small></button>` +
     (o.apps === false ? '' : `<div class="lc-as">${APPS_LC.map(([k, n]) => `<button class="lc-a" data-app="${k}">${n}</button>`).join('')}</div>`) + (o.msg ? `<div class="lc-m" role="status">${esc(o.msg)}</div>` : '');
+}
+
+// Plan de estudio (widget y galería). `r` = resumen de plan_estudio.js; los textos salen de plan.json: siempre esc(). `o.pasos` y `o.sig` = ver los pasos y las siguientes sesiones
+const diaPlan = (d, hoy) => { if (!d) return ''; const x = new Date(d + 'T12:00:00'), n = Math.round((x - new Date(hoy + 'T12:00:00')) / 864e5); return n === 0 ? 'hoy' : n === 1 ? 'mañana' : ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][x.getDay()] + ' ' + x.getDate() + '/' + (x.getMonth() + 1); };
+function htmlPlan(r, o = {}) {
+  if (!r) return ESQ;
+  if (r.estado === 'sin') return '<div class="wt-cab"><span class="wt-l">PLAN</span></div><div class="vacio">Aún no hay plan: falta plan.json en la carpeta de datos</div>';
+  const s = r.sesion, b = (k, t, c = '', id = '') => `<button class="pl-b${c}" data-pl="${k}" data-id="${id}">${t}</button>`;
+  const cab = `<div class="wt-cab"><span class="wt-l">${esc(r.titulo.toUpperCase())}</span><span class="pl-n">${r.hechas} de ${r.total}</span></div><div class="barra pl-pr"><progress max="${r.total}" value="${r.hechas}" aria-label="Sesiones hechas"></progress></div>`;
+  if (r.estado === 'fin') return cab + `<div class="pl-e">Plan terminado</div>${r.deshacer ? `<div class="pl-bs">${b('deshacer', 'Deshacer', '', r.deshacer)}</div>` : ''}`;
+  const cuando = diaPlan(s.dia, r.hoy), est = r.estado === 'hoy' ? 'Hoy' : (r.estado === 'hecho' ? 'Lo de hoy ya está' : r.salto ? 'Hoy no puedes' : r.pausa ? esc(r.pausa) : 'Hoy no toca') + (cuando ? ' · siguiente, ' + cuando : '');
+  const bot = r.estado === 'hecho' ? b('deshacer', 'Deshacer', '', r.deshacer) : b('hecho', 'Hecho', ' si', s.id) + (r.estado === 'hoy' ? b('salto', 'Hoy no puedo') : r.salto ? b('salto', 'Sí puedo') : '');
+  return cab + `<div class="pl-e">${est}</div><div class="pl-t">${esc(s.titulo)}</div><div class="pl-m">${[esc(s.bloque), s.min ? s.min + ' min' : ''].filter(Boolean).join(' · ')}</div>` +
+    (o.pasos === false ? '' : (s.pasos.length ? `<ol class="pl-p">${s.pasos.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '') + (s.hecho ? `<div class="pl-h"><b>Hecho cuando</b> ${esc(s.hecho)}</div>` : '')) +
+    `<div class="pl-bs">${bot}${s.url ? b('abrir', 'Abrir', '', s.id) : ''}</div>` +
+    (o.sig === false || !r.siguientes.length ? '' : `<div class="pl-s">${r.siguientes.slice(0, 3).map(x => `<div class="jg-l"><span>${esc(x.titulo)}</span><small>${diaPlan(x.dia, r.hoy)}</small></div>`).join('')}</div>`);
 }
 
 // Motor de alarmas para el panel (pestaña Inicio): `lista` = alarmas del motor, `ahora` en ms. El widget Alarmas ya no usa esto: pinta eventos de Outlook con etiqueta alarma/atención (vistas_agenda.js).

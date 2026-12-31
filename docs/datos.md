@@ -3,7 +3,7 @@
 Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlook*.ps1` o el transporte por carpeta en `main.js`. Los datos de ejemplo del repo son siempre inventados.
 
 ## Dónde se guarda (no se versiona)
-- `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, versión descartada…), `panel.log`, `tareas.json`, `notas.json`, `habitos.json`, `habitos_marcas.json`, `juego.json`, `instagram.json` (avisos de Instagram ya enseñados: `{ preguntado, avisado: {d, lim} }`), `limites_movil.json`, `uso_movil.json` y `sync_movil.json` (borrados locales). Desde 1.30 al arrancar se borran los restos de la antigua sync por GitHub (`github.bin` y `githubRepo`).
+- `%APPDATA%\panel`: `ajustes.json` (panel, widgets, ciudades, versión descartada…), `panel.log`, `tareas.json`, `notas.json`, `habitos.json`, `habitos_marcas.json`, `juego.json`, `plan.json`, `plan_marcas.json`, `instagram.json` (avisos de Instagram ya enseñados: `{ preguntado, avisado: {d, lim} }`), `limites_movil.json`, `uso_movil.json` y `sync_movil.json` (borrados locales). Desde 1.30 al arrancar se borran los restos de la antigua sync por GitHub (`github.bin` y `githubRepo`).
 - `%APPDATA%\gestor-alarmas`: `alarmas.json` (con `.bak`), `ajustes.json` (solo se leen `formato`, `ventanaDias`, `calendarioOutlook`, `etiquetas`, `ocultas`), `categorias.json` y `outlook-pendiente.json`.
 - `%LOCALAPPDATA%\Kuerb0\widgets-ocultos.json`: estado compartido de Ctrl+Alt+J.
 - Con `--humo` todo va a una carpeta temporal y no se sincroniza con el móvil.
@@ -30,3 +30,5 @@ Léelo antes de tocar cómo se guarda algo, `sync_movil.js`, `correo.js`, `outlo
 `pantalla_completa.ps1` emite líneas `U {json}`; `uso.js` las convierte en tramos por día (`AAAA-MM-DD.jsonl`) y `categorias_uso.js` los clasifica al leer, así que cambiar una regla reclasifica todo el historial.
 
 Tiempo de juego: el vigía añade `j` (nombre del juego) a la app activa si su ruta es de Steam, Xbox, Epic, GOG o Riot, o si está en la lista de juegos de Windows (`HKCU\System\GameConfigStore`). Cuenta solo la ventana activa; una regla de categoría del usuario manda sobre `j`, y los lanzadores (Steam, Epic) no cuentan. Los tramos anteriores a `j` solo cuentan si hay una regla que los pone en «Juegos». Límites y avisos ya dados en `%APPDATA%\panel\juego.json` (minutos; `0` = sin límite): `plan` son los 7 días, lunes a domingo, y se repite cada semana; `limites` son cambios sueltos de un día y mandan sobre el plan. No se sincroniza.
+
+Plan de estudio: `plan.json` lo escribe el usuario y la app solo lo lee (se relee cada minuto): `{ titulo, bloques: { clave: 'Nombre' }, dias: [1..7] (1 = lunes), porSemana, pausas: [{ desde, hasta, motivo }], sesiones: [{ id, bloque, min, titulo, pasos: [], hecho, url (solo https), desde }] }`; fechas `AAAA-MM-DD`, y `desde` = no antes de ese día. Las marcas van en `plan_marcas.json`: `{ hechas: { id: día }, salto: día }`. No se sincroniza con el móvil ni con ningún artefacto.

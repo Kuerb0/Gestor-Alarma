@@ -510,6 +510,13 @@ select.campo option { background: #111; color: #fff; }
 #w .lc-b[aria-pressed=true] { background: var(--acento); box-shadow: none; text-shadow: none; } #w .lc-b[aria-pressed=true] :is(b, small) { color: #fff; }
 .lc-as { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .lc-a { width: auto; height: 32px; padding: 0 4px; border-radius: 12px; font-size: 11px; white-space: nowrap; color: var(--txt); background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--b2); }
 .lc-m { margin-top: 8px; font-size: 11px; color: var(--rojo); }
+/* widget Plan (graficos.js htmlPlan) */
+.pl-n { font-size: 12px; font-weight: 600; color: var(--sec); } #w.t-plan .barra.pl-pr, .barra.pl-pr { margin: 8px 0 12px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; } #w .pl-pr progress, .pl-pr progress { margin: 0; height: 6px; }
+.pl-e { font-size: 12px; color: var(--sec); } .pl-t { margin-top: 2px; font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--txt); } .pl-m { margin-top: 3px; font-size: 12px; color: var(--sec); }
+.pl-p { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; line-height: 1.35; color: var(--txt); } .pl-h { margin-top: 8px; font-size: 12px; line-height: 1.35; color: var(--sec); } .pl-h b { color: var(--txt); font-weight: 600; }
+.pl-bs { display: flex; gap: 6px; margin-top: 12px; } .pl-b { flex: 1 1 auto; width: auto; height: 32px; padding: 0 6px; border-radius: 12px; font-size: 12px; white-space: nowrap; color: var(--txt); background: var(--vidrio); box-shadow: inset 0 0 0 1px var(--b2); }
+#w .pl-b.si { background: var(--acento); color: #fff; box-shadow: none; text-shadow: none; font-weight: 600; }
+.pl-s { display: grid; gap: 5px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--b1); font-size: 12px; color: var(--sec); } .pl-s small { flex: none; }
 /* widget Juego y su tarjeta de aviso (graficos.js htmlJuego, aviso_juego.js) */
 .jg-big { font-size: 34px; font-weight: 700; line-height: 1; margin: 2px 0 12px; } .jg-big.pasado, .jg-f.pasado small { color: var(--rojo); }
 .jg-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; } .jg-l > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jg-l b { color: var(--txt); font-weight: 600; white-space: nowrap; }

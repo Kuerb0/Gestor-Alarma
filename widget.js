@@ -1,10 +1,10 @@
 // Widget del escritorio: la misma gráfica que una pestaña del panel (tipo = tiempo | sistema), en su propia ventana.
 const $ = id => document.getElementById(id);
-const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas', 'mini', 'juego', 'lectura'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
-let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, habitos = null, juego = null, lectura = null, lcMsg = '', hbMsg = '', hbT = 0, hbSem = 0, firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
+const tipo = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'alarmas', 'mini', 'juego', 'lectura', 'plan'].includes(new URLSearchParams(location.search).get('tipo')) ? new URLSearchParams(location.search).get('tipo') : 'tiempo';
+let etiq = null, ultH = '', tic = 0, notas = null, tareas = null, habitos = null, juego = null, lectura = null, lcMsg = '', plan = null, hbMsg = '', hbT = 0, hbSem = 0, firmaAl = '', correo = null, meteo = null, meteoT = 0, diaSel = 0, sis = null, bateria = null, ciudadSel = '', miniAbre = false;
 try { ciudadSel = localStorage.getItem('wciudad') || ''; } catch {}
 document.getElementById('w').classList.toggle('mini', tipo === 'mini'); document.getElementById('w').classList.add('t-' + tipo);
-document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'habitos' || tipo === 'juego' || tipo === 'lectura' || tipo === 'alarmas');
+document.getElementById('w').classList.toggle('sis', tipo === 'sistema' || tipo === 'notas' || tipo === 'tareas' || tipo === 'habitos' || tipo === 'juego' || tipo === 'lectura' || tipo === 'plan' || tipo === 'alarmas');
 // Agenda por horas en horizontal: la primera vez (y al cambiar de día) deja a la vista la línea de «ahora» (o el primer evento); después respeta el desplazamiento del usuario
 let scClave = '';
 function centraAhora() {
@@ -33,6 +33,7 @@ function pintaVista() {
   else if (tipo === 'habitos') morph($('w-c'), htmlHabitos(habitos, hoyLocal(), { ...cfg, msg: hbMsg, desde: Habitos.sumaDias(hoyLocal(), 7 * hbSem - HB_ATRAS) })); // «hoy» se recalcula en cada pintado (cada 60 s y al recuperar el foco)
   else if (tipo === 'juego') morph($('w-c'), htmlJuego(juego, cfg));
   else if (tipo === 'lectura') morph($('w-c'), htmlLectura(lectura, { ...cfg, msg: lcMsg }));
+  else if (tipo === 'plan') morph($('w-c'), htmlPlan(plan, cfg));
   else if (tipo === 'alarmas') pintaAlarmasW();
   else morph($('w-c'), sis || bateria ? htmlSistema(sis, bateria, cfg) : ESQ);
 }
@@ -68,16 +69,16 @@ function pintaAlarmasW() {
 }
 function ticAl() { const ahora = new Date(); if (VistasAg.firmaAlarmasEv(correo, optsAl(), ahora) !== firmaAl) pintaAlarmasW(); else VistasAg.ticAlarmasEv($('w-c'), correo, optsAl(), ahora); }
 // ---- configuración: tamaño (pequeño/mediano/grande) y qué información se ve; se guarda en los ajustes y la ventana cambia de ancho sola
-const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'habitos' ? [['racha', 'Racha']] : tipo === 'juego' ? [['semana', 'Semana'], ['juegos', 'Juegos de hoy'], ['ajustar', 'Botones de límite'], ['movil', 'Instagram']] : tipo === 'lectura' ? [['apps', 'Botones de apps']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
+const SEC = tipo === 'notas' ? [['fecha', 'Fecha'], ['nueva', 'Añadir']] : tipo === 'tareas' ? [['hechas', 'Hechas'], ['nueva', 'Añadir']] : tipo === 'habitos' ? [['racha', 'Racha']] : tipo === 'juego' ? [['semana', 'Semana'], ['juegos', 'Juegos de hoy'], ['ajustar', 'Botones de límite'], ['movil', 'Instagram']] : tipo === 'lectura' ? [['apps', 'Botones de apps']] : tipo === 'plan' ? [['pasos', 'Pasos'], ['sig', 'Siguientes']] : tipo === 'agenda' ? [['todo', 'Todo el día'], ['lugar', 'Lugar']] : tipo === 'tiempo'
   ? [['ciu', 'Ciudades'], ['graf', 'Gráfico'], ['ico', 'Iconos'], ['lluvia', 'Lluvia'], ['tmp', 'Temp. cada 3 h'], ['res', 'Resumen'], ['det', 'Detalles'], ['dias', 'Próx. días']]
   : [['cpu', 'CPU'], ['ram', 'RAM'], ['disco', 'Disco'], ['disp', 'Dispositivos'], ['bat', 'Batería']];
-const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'habitos' ? { Mínimo: { racha: 0 }, Normal: { racha: 1 } } : tipo === 'juego' ? { Mínimo: { semana: 0, juegos: 0, ajustar: 0, movil: 0 }, Normal: { semana: 1, juegos: 0, ajustar: 1, movil: 1 }, Completo: { semana: 1, juegos: 1, ajustar: 1, movil: 1 } } : tipo === 'lectura' ? { Mínimo: { apps: 0 }, Normal: { apps: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
+const NIVELES = tipo === 'notas' ? { Mínimo: { fecha: 0, nueva: 0 }, Normal: { fecha: 1, nueva: 0 }, Completo: { fecha: 1, nueva: 1 } } : tipo === 'tareas' ? { Mínimo: { hechas: 0, nueva: 0 }, Normal: { hechas: 1, nueva: 0 }, Completo: { hechas: 1, nueva: 1 } } : tipo === 'habitos' ? { Mínimo: { racha: 0 }, Normal: { racha: 1 } } : tipo === 'juego' ? { Mínimo: { semana: 0, juegos: 0, ajustar: 0, movil: 0 }, Normal: { semana: 1, juegos: 0, ajustar: 1, movil: 1 }, Completo: { semana: 1, juegos: 1, ajustar: 1, movil: 1 } } : tipo === 'lectura' ? { Mínimo: { apps: 0 }, Normal: { apps: 1 } } : tipo === 'plan' ? { Mínimo: { pasos: 0, sig: 0 }, Normal: { pasos: 1, sig: 0 }, Completo: { pasos: 1, sig: 1 } } : tipo === 'agenda' ? { Mínimo: { todo: 0, lugar: 0 }, Normal: { todo: 1, lugar: 0 }, Completo: { todo: 1, lugar: 1 } } : tipo === 'tiempo' // atajos: de «solo lo básico» a «todo»
   ? { Mínimo: { ciu: 0, graf: 1, ico: 0, lluvia: 0, tmp: 0, res: 0, det: 0, dias: 0 }, Normal: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 0, dias: 1 }, Completo: { ciu: 1, graf: 1, ico: 1, lluvia: 1, tmp: 1, res: 1, det: 1, dias: 1 } }
   : { Mínimo: { cpu: 1, ram: 1, disco: 0, disp: 0, bat: 0 }, Normal: { cpu: 1, ram: 1, disco: 1, disp: 0, bat: 1 }, Completo: { cpu: 1, ram: 1, disco: 1, disp: 1, bat: 1 } };
 let cfg = { tam: 'm', que: 'hoy', n: 5, ndias: tipo === 'agenda' ? 3 : 5, modo: 'eventos', h0: tipo === 'agenda' ? 8 : 0, h1: tipo === 'agenda' ? 20 : 24 }; try { cfg = { ...cfg, ...JSON.parse(new URLSearchParams(location.search).get('cfg')) }; } catch {}
 // ---- controles visuales: letra (zoom fijo), opacidad (solo el fondo, variable --wop) y acento propio (null = el del panel)
 const ACENTOS = [['rojo', '#e5322d', 'Rojo'], ['naranja', '#f08a24', 'Naranja'], ['amarillo', '#f2c230', 'Amarillo'], ['verde', '#2fb36b', 'Verde'], ['azul', '#3b82f6', 'Azul'], ['violeta', '#8b5cf6', 'Violeta'], ['rosa', '#ec4899', 'Rosa'], ['blanco', '#f2f2f2', 'Blanco']]; // = ACENTOS de ajustes_widget.js (una prueba lo vigila)
-const CON_LETRA = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'juego', 'lectura', 'alarmas'].includes(tipo), LETRA_MIN = 70, LETRA_MAX = 200, LETRA_PASO = 5;
+const CON_LETRA = ['sistema', 'agenda', 'notas', 'tareas', 'habitos', 'juego', 'lectura', 'plan', 'alarmas'].includes(tipo), LETRA_MIN = 70, LETRA_MAX = 200, LETRA_PASO = 5;
 let acentoPanel = '';
 const letraFija = () => CON_LETRA && Number.isInteger(cfg.letra) && cfg.letra >= LETRA_MIN && cfg.letra <= LETRA_MAX;
 const opacCfg = () => Number.isFinite(cfg.opac) ? Math.max(30, Math.min(100, cfg.opac)) : 85;
@@ -169,7 +170,7 @@ document.querySelectorAll('[data-d]').forEach(g => {
   g.addEventListener('dblclick', () => { $('w').classList.remove('fijo'); api.widgetTam(null); });
 });
 // Escala con el ancho: el contenido (barras, cifras, agenda, filas…) crece o encoge según lo ancha que esté la ventana respecto a su ancho de serie (main.js, WIDGETS.ancho). El Tiempo y el mini ya se escalan solos (viewBox / cqmin).
-const ANCHO_BASE = (() => { const b = { p: 260, m: 320, g: 420 }; return { sistema: b, agenda: b, notas: b, tareas: b, habitos: b, juego: b, lectura: b, alarmas: b }; })(); // misma base para todos: a igual ancho, igual zoom y mismo tamaño de letra
+const ANCHO_BASE = (() => { const b = { p: 260, m: 320, g: 420 }; return { sistema: b, agenda: b, notas: b, tareas: b, habitos: b, juego: b, lectura: b, plan: b, alarmas: b }; })(); // misma base para todos: a igual ancho, igual zoom y mismo tamaño de letra
 function escala() {
   const b = ANCHO_BASE[tipo]; if (!b) return;
   const c = $('w-c'), MIN = .75, MAX = 1.6, // mismo tope para todos: así el texto de unos widgets no se dispara frente al de otros
@@ -296,6 +297,10 @@ else if (tipo === 'lectura') { // el modo vive en main.js (canal lectura = { des
     const a = e.target.closest('.lc-a'); if (!a) return;
     lcMsg = await api.lecturaAbrir(a.dataset.app); pinta(); if (lcMsg) setTimeout(() => { lcMsg = ''; pinta(); }, 5000);
   });
+}
+else if (tipo === 'plan') { // canal plan = resumen de plan_estudio.js; main.js reparte, guarda y abre el enlace
+  api.on('plan', r => { plan = r; pinta(); });
+  $('w-c').addEventListener('click', e => { const b = e.target.closest('.pl-b'); if (b) api.planAccion(b.dataset.pl, b.dataset.id); });
 }
 else if (tipo === 'mini') { // recibe agenda, tiempo, tareas y etiquetas «importantes»; cada 15 s se mira si hay que repintar (pinta compara antes de tocar el DOM)
   api.on('correo', r => { correo = r; pinta(); }); api.on('meteo', r => { meteo = r; pinta(); }); api.on('tareas', l => { tareas = l; pinta(); }); api.tareasLeer().then(l => { tareas = l; pinta(); }).catch(() => {});
